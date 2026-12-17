@@ -1,0 +1,195 @@
+/* =====================================================================
+   css/du-lieu-chuyen.css
+   Phần riêng của trang Dữ liệu chuyến:
+   - Bảng điều khiển (các thẻ chỉ số bo tròn, hiện đại)
+   - Bảng gọn cho màn hình: dòng dày hơn một chút, chữ nhỏ lại
+   Ô số liệu cũ (.luoi-chi-so) đã bỏ — không còn khai báo.
+   ===================================================================== */
+
+/* Ô "Mã xe" và "Biển số xe": khi một tài xế chạy nhiều xe, mỗi mã / mỗi
+   biển số xuống một dòng cho khỏi dính vào nhau. */
+.bang tbody td.o-nhieu-dong {
+  white-space: pre-line;
+}
+
+/* =====================================================================
+   BẢNG ĐIỀU KHIỂN: 6 thẻ chỉ số
+   ===================================================================== */
+.bang-dieu-khien {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 640px) {
+  .bang-dieu-khien {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  .bang-dieu-khien {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.the-chieu {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  background: var(--mau-nen-the);
+  border: 1px solid var(--mau-vien);
+  border-radius: 14px;
+  box-shadow: var(--bong);
+}
+
+/* Vệt màu nhẹ phía sau góc phải mỗi thẻ cho có chiều sâu. */
+.the-chieu::after {
+  content: '';
+  position: absolute;
+  top: -28px;
+  right: -28px;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: rgba(29, 78, 121, 0.08);
+  pointer-events: none;
+}
+
+.the-chieu--xanh::after { background: rgba(13, 124, 108, 0.10); }
+.the-chieu--la::after   { background: rgba(46, 125, 50, 0.10); }
+.the-chieu--tim::after  { background: rgba(2, 119, 189, 0.10); }
+.the-chieu--cam::after  { background: rgba(230, 126, 34, 0.12); }
+.the-chieu--to::after   { background: rgba(106, 27, 154, 0.10); }
+
+.the-chieu__dau {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.the-chieu__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #eef4fb;
+  color: #1d4e79;
+  flex: none;
+}
+
+.the-chieu__icon .bieu-tuong {
+  width: 15px;
+  height: 15px;
+}
+
+.the-chieu--xanh .the-chieu__icon { background: #e4f3f0; color: #0d7c6c; }
+.the-chieu--la   .the-chieu__icon { background: #e7f3e8; color: #2e7d32; }
+.the-chieu--tim  .the-chieu__icon { background: #e5f1fa; color: #0277bd; }
+.the-chieu--cam  .the-chieu__icon { background: #fdeede; color: #b35c00; }
+.the-chieu--to   .the-chieu__icon { background: #f1e7f6; color: #6a1b9a; }
+
+.the-chieu__nhan {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--mau-chu-mo);
+  text-transform: uppercase;
+}
+
+.the-chieu__gia-tri {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin-top: 2px;
+}
+
+.the-chieu__phu {
+  font-size: 0.68rem;
+  color: var(--mau-chu-mo);
+}
+
+/* =====================================================================
+   BẢNG GỌN: đủ 24 tài xế trên một màn hình
+   Dòng phải THẬT SỰ thấp: ép padding + line-height, ghi đè cả lớp
+   .bang--card và quy tắc trong @media của style.css (đặt cuối file,
+   cùng độ ưu tiên, sau được nên thắng).
+   ===================================================================== */
+.the--goon {
+  padding: 7px 9px;
+  margin-bottom: 8px;
+}
+
+.the--goon .the__dau {
+  margin-bottom: 4px;
+}
+
+.the--goon .the__dau h2 {
+  font-size: 0.9rem;
+}
+
+.bang--chen thead th {
+  padding: 3px 6px;
+  font-size: 0.6rem;
+  line-height: 1.2;
+}
+
+.bang--chen thead th,
+.bang--chen tbody td {
+  padding: 1px 6px;
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+/* Dòng chờ / dòng thông báo trống cũng rút gọn cho khỏi chiếm chỗ.
+   (style.css đặt padding 16px !important, nên cần !important để thắng.) */
+.bang--chen td.bang__trong,
+.bang--chen .bang__trong {
+  padding: 10px !important;
+  font-size: 0.78rem;
+}
+
+.bang--chen tbody td {
+  border-bottom-color: #eef2f6;
+}
+
+.bang--chen tbody tr:nth-child(even) {
+  background: #f7fafc;
+}
+
+.bang--chen tbody tr:hover {
+  background: #eef6fc;
+}
+
+/* Dòng Tổng của bảng dày do style.css (.bang tfoot td) lo: nền, chữ đậm,
+   vạch xanh trên. Bảng này dày nên chỉ cần thêm quy tắc ghi đè cỡ chữ ở
+   style.css (.bang--chen tfoot td), không khai lại ở đây. */
+
+.bang--be-tro tbody td:first-child {
+  border-left: 3px solid transparent;
+}
+
+.bang--be-tro tbody tr:nth-child(-n+3) td:first-child {
+  border-left-color: #f0a020;
+}
+
+/* Mã xe / biển số: gộp một dòng, cách bằng dấu phẩy cho gọn. */
+.bang--chen td.o-nhieu-dong {
+  white-space: normal;
+}
+
+/* Điện thoại: giữ bảng cuộn ngang được, không ép dòng cao thêm. */
+@media (max-width: 639px) {
+  .bang--chen thead th,
+  .bang--chen tbody td {
+    padding: 2px 6px;
+    font-size: 0.74rem;
+  }
+}

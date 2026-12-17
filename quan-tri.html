@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Quản trị · Cấp hàng bê tông TSG TNT</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <main class="noi-dung">
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Quản trị</h1>
+      </div>
+    </div>
+
+    <!-- Tab -->
+    <div class="danh-sach-tab" role="tablist">
+      <button class="tab dang-o" type="button" role="tab" data-tab="tai-khoan" aria-selected="true">Tài khoản</button>
+      <button class="tab" type="button" role="tab" data-tab="danh-muc" aria-selected="false">Danh mục</button>
+      <button class="tab" type="button" role="tab" data-tab="may" aria-selected="false">Máy cấp hàng</button>
+      <button class="tab" type="button" role="tab" data-tab="chu-ky" aria-selected="false" id="tab-chu-ky" hidden>Chữ ký</button>
+      <button class="tab" type="button" role="tab" data-tab="nhat-ky" aria-selected="false" id="tab-nhat-ky" hidden>Lịch sử thao tác</button>
+      <button class="tab" type="button" role="tab" data-tab="cai-dat" aria-selected="false" id="tab-cai-dat" hidden>Cài đặt database</button>
+    </div>
+
+    <!-- ================= TAB: TÀI KHOẢN ================= -->
+    <section id="khu-tai-khoan" role="tabpanel">
+      <div class="the">
+        <div class="the__dau">
+          <h2>Danh sách tài khoản</h2>
+          <button class="nut nut--chinh nut--icon" type="button" id="nut-mo-tao-tai-khoan"
+                  title="Tạo tài khoản" aria-label="Tạo tài khoản">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-khoan"></use></svg>
+          </button>
+        </div>
+        <div class="khung-bang">
+          <table class="bang bang--card" id="bang-tai-khoan">
+            <thead>
+              <tr>
+                <th>Họ tên</th>
+                <th>Email</th>
+                <th>Vai trò</th>
+                <th>Trạng thái</th>
+                <th class="phai">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Form tạo tài khoản -->
+      <div class="the" id="khu-tao-tai-khoan" hidden>
+        <div class="the__dau">
+          <h2>Tạo tài khoản mới</h2>
+          <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-dong-tao-tai-khoan"
+                  title="Đóng" aria-label="Đóng">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dong"></use></svg>
+          </button>
+        </div>
+
+        <form id="form-tao-tai-khoan" novalidate>
+          <div class="luoi luoi--2">
+            <div class="truong">
+              <label class="nhan" for="tk-ho-ten">Họ tên <span class="bat-buoc">*</span></label>
+              <input class="o-nhap" id="tk-ho-ten" type="text" autocomplete="off" placeholder="Nguyễn Văn An">
+              <p class="loi-truong" id="loi-tk-ho-ten" hidden></p>
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="tk-email">Email đăng nhập <span class="bat-buoc">*</span></label>
+              <input class="o-nhap" id="tk-email" type="email" inputmode="email"
+                     autocomplete="off" autocapitalize="none" spellcheck="false"
+                     placeholder="taixe1@congty.vn">
+              <p class="loi-truong" id="loi-tk-email" hidden></p>
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="tk-mat-khau">Mật khẩu ban đầu <span class="bat-buoc">*</span></label>
+              <input class="o-nhap" id="tk-mat-khau" type="text" autocomplete="new-password"
+                     placeholder="Ít nhất 6 ký tự">
+              <p class="loi-truong" id="loi-tk-mat-khau" hidden></p>
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="tk-vai-tro">Vai trò <span class="bat-buoc">*</span></label>
+              <select class="o-chon" id="tk-vai-tro">
+                <option value="tai_xe">Tài xế — chỉ thấy phiếu của mình</option>
+                <option value="dieu_do">Điều độ — đơn hàng, cấp hàng, chốt phiếu</option>
+                <option value="ke_toan">Kế toán — đơn hàng chính, xem và xuất báo cáo</option>
+                <option value="quan_tri">Quản trị viên — toàn quyền</option>
+              </select>
+              <p class="loi-truong" id="loi-tk-vai-tro" hidden></p>
+            </div>
+          </div>
+
+          <div class="hop-loi mt" id="loi-tao-tai-khoan" hidden></div>
+
+          <div class="hang-nut mt">
+            <button class="nut nut--chinh nut--icon" type="submit" id="nut-tao-tai-khoan"
+                    title="Tạo tài khoản" aria-label="Tạo tài khoản">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-khoan"></use></svg>
+            </button>
+            <button class="nut nut--vien nut--icon" type="button" id="nut-huy-tao-tai-khoan"
+                    title="Hủy" aria-label="Hủy">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dong"></use></svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= TAB: DANH MỤC ================= -->
+    <section id="khu-danh-muc" role="tabpanel" hidden>
+      <div class="the">
+        <div class="the__dau">
+          <h2>Danh mục</h2>
+        </div>
+
+        <!-- Khách hàng có trang riêng (cong-ty.html) và Công trình có trang
+             riêng (cong-trinh.html): bỏ hai tab này ở đây để mỗi loại dữ liệu
+             chỉ MỘT chỗ sửa, khỏi sửa ở nơi này rồi quên nơi kia. -->
+        <div class="danh-sach-tab" id="tab-danh-muc" role="tablist">
+          <button class="tab dang-o" type="button" role="tab" data-dm="mac_be_tong" aria-selected="true">Mác bê tông</button>
+          <button class="tab" type="button" role="tab" data-dm="tai_di_xe" aria-selected="false">Tài xế</button>
+          <button class="tab" type="button" role="tab" data-dm="xe" aria-selected="false">Xe</button>
+        </div>
+
+        <div class="the__dau mt">
+          <h3 id="tieu-de-danh-muc" class="mb-0">Mác bê tông</h3>
+          <div class="hang-nut">
+            <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
+              <input type="checkbox" id="hien-ngung-dung">
+              <span>Hiện mục đã ngừng dùng</span>
+            </label>
+            <button class="nut nut--chinh nut--icon nut--nho" type="button" id="nut-mo-them-danh-muc"
+                    title="Thêm mới" aria-label="Thêm mới">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-them"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="khung-bang">
+          <table class="bang bang--card" id="bang-danh-muc">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Form thêm / sửa danh mục -->
+      <div class="the" id="khu-form-danh-muc" hidden>
+        <div class="the__dau">
+          <h2 id="tieu-de-form-danh-muc">Thêm mới</h2>
+          <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-dong-form-danh-muc"
+                  title="Đóng" aria-label="Đóng">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dong"></use></svg>
+          </button>
+        </div>
+
+        <form id="form-danh-muc" novalidate>
+          <div class="luoi luoi--2" id="cac-truong-danh-muc"></div>
+          <div class="hop-loi mt" id="loi-danh-muc" hidden></div>
+          <div class="hang-nut mt">
+            <button class="nut nut--chinh nut--icon" type="submit" id="nut-luu-danh-muc"
+                    title="Lưu" aria-label="Lưu">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-luu"></use></svg>
+            </button>
+            <button class="nut nut--vien nut--icon" type="button" id="nut-huy-danh-muc"
+                    title="Hủy" aria-label="Hủy">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dong"></use></svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= TAB: MÁY CẤP HÀNG ================= -->
+    <section id="khu-may" role="tabpanel" hidden>
+      <div class="the noi-dung--hep" style="max-width:none;">
+        <h2>Máy cấp hàng này</h2>
+
+        <div class="hop-canh-bao mb-0" id="canh-bao-ma-may" hidden></div>
+
+        <div class="truong mt" style="max-width:280px;">
+          <label class="nhan" for="o-ma-may">Mã máy của máy này</label>
+          <input class="o-nhap" id="o-ma-may" type="text" maxlength="1"
+                 autocapitalize="characters" spellcheck="false"
+                 placeholder="A" style="text-transform:uppercase; font-size:1.5rem; text-align:center; font-weight:700;">
+        </div>
+
+        <div class="hang-nut mt">
+          <button class="nut nut--chinh nut--icon" type="button" id="nut-luu-ma-may"
+                  title="Lưu mã máy" aria-label="Lưu mã máy">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-luu"></use></svg>
+          </button>
+        </div>
+
+        <div class="the mt-lon" style="background:var(--mau-nen-dau-bang);">
+          <h3>Sổ mã máy đang dùng</h3>
+          <div class="khung-bang mt">
+            <table class="bang bang--card" id="bang-ma-may">
+              <thead>
+                <tr><th>Mã</th><th>Máy / người dùng</th><th class="phai">Thao tác</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="luoi luoi--2 mt">
+            <div class="truong">
+              <label class="nhan" for="so-ma-may-moi">Mã</label>
+              <input class="o-nhap" id="so-ma-may-moi" type="text" maxlength="1"
+                     style="text-transform:uppercase;" placeholder="B">
+            </div>
+            <div class="truong">
+              <label class="nhan" for="ten-ma-may-moi">Máy / người dùng</label>
+              <input class="o-nhap" id="ten-ma-may-moi" type="text" placeholder="Máy trạm 2 - chị Hoa">
+            </div>
+          </div>
+          <div class="hang-nut mt">
+            <button class="nut nut--vien nut--icon" type="button" id="nut-them-ma-may"
+                    title="Ghi vào sổ" aria-label="Ghi vào sổ">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-ghi-so"></use></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: CHỮ KÝ =================
+         Cài chữ ký người điều hành MỘT LẦN cho máy này. Form cấp hàng
+         tự lấy chữ ký đã cài, không bắt ký lại mỗi phiếu. -->
+    <section id="khu-chu-ky" role="tabpanel" hidden>
+      <div class="the">
+        <div class="the__dau">
+          <h2>Chữ ký người điều hành</h2>
+        </div>
+        <p class="goi-y" id="chu-ky-trang-thai"></p>
+
+        <div class="khung-ky">
+          <canvas id="canvas-chu-ky" class="khung-ky__canvas" aria-label="Ô vẽ chữ ký"></canvas>
+          <span class="khung-ky__goi-y" id="goi-y-chu-ky">Ký tại đây</span>
+        </div>
+
+        <div class="hang-nut mt">
+          <button class="nut nut--vien nut--icon" type="button" id="nut-xoa-chu-ky"
+                  title="Xóa nét vừa vẽ" aria-label="Xóa nét vừa vẽ">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-xoa-chu-ky"></use></svg>
+          </button>
+          <button class="nut nut--chinh nut--icon" type="button" id="nut-luu-chu-ky"
+                  title="Lưu chữ ký" aria-label="Lưu chữ ký">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-luu"></use></svg>
+          </button>
+        </div>
+
+        <div class="mt" id="xem-chu-ky-da-luu" hidden>
+          <img id="anh-chu-ky-da-luu" class="anh-chu-ky-da-luu" alt="Chữ ký đã cài">
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: LỊCH SỬ THAO TÁC ================= -->
+    <section id="khu-nhat-ky" role="tabpanel" hidden>
+      <div class="the">
+        <div class="the__dau">
+          <h2>Lịch sử thao tác</h2>
+          <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-tai-lai-nhat-ky"
+                  title="Tải lại" aria-label="Tải lại">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
+          </button>
+        </div>
+        <div class="khung-bang">
+          <table class="bang bang--card" id="bang-nhat-ky">
+            <thead>
+              <tr>
+                <th>Thời điểm</th>
+                <th>Người thực hiện</th>
+                <th>Hành động</th>
+                <th>Đối tượng</th>
+                <th>Chi tiết</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: CÀI ĐẶT DATABASE ================= -->
+    <section id="khu-cai-dat" role="tabpanel" hidden>
+      <div class="the">
+        <div class="the__dau">
+          <h2>Kiểm tra cài đặt database</h2>
+          <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-kiem-tra-db"
+                  title="Kiểm tra lại" aria-label="Kiểm tra lại">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-kiem-tra"></use></svg>
+          </button>
+        </div>
+        <div id="tom-tat-kiem-tra-db"></div>
+        <div id="ket-qua-kiem-tra-db" class="mt"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="js/trang-quan-tri.js"></script>
+</body>
+</html>

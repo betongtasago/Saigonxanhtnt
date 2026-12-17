@@ -1,0 +1,1351 @@
+﻿// =====================================================================
+// js/db.js
+// Lớp truy cập dữ liệu. Mọi câu truy vấn Supabase đi qua file này.
+//
+// Vì sao tách riêng: khi cần đổi cách lấy dữ liệu (thêm cache, đổi tên
+// cột, thêm retry), chỉ sửa một chỗ. Trang giao diện không biết SQL.
+//
+// Mọi hàm trả về { ok, data, loi } — không ném exception ra ngoài, để
+// giao diện luôn xử lý được lỗi thay vì trắng trang.
+// =====================================================================
+
+import { supabase } from './supabase-client.js';
+import { docSo } from './doc-so.js';
+
+// ---------------------------------------------------------------------
+// Tiện ích nội bộ
+// ---------------------------------------------------------------------
+
+/** Dịch lỗi Postgres/Supabase sang tiếng Việt kèm việc cần làm. */
+export function dichLoiDb(error, viecDangLam = '') {
+  if (!error) return '';
+
+  const m = (error.message || '').toLowerCase();
+  const ma = error.code || '';
+
+  // 23505: vi phạm ràng buộc duy nhất
+  if (ma === '23505' || m.includes('duplicate key')) {
+    if (m.includes('so_phieu')) return 'Số phiếu này đã tồn tại. Máy sẽ tự cấp số khác, thử lưu lại.';
+    if (m.includes('ten') || m.includes('bien_so') || m.includes('ma_mac') || m.includes('ho_ten')) {
+      return 'Tên này đã có trong danh mục.';
+    }
+    return 'Dữ liệu này đã tồn tại. Kiểm tra lại trước khi thêm mới.';
+  }
+
+  // 23503: vi phạm khóa ngoại
+  if (ma === '23503' || m.includes('foreign key')) {
+    return 'Mục này đang được phiếu khác dùng nên không xóa được. Hãy chuyển sang trạng thái "ngừng dùng" thay vì xóa.';
+  }
+
+  // 23502: thiếu giá trị bắt buộc (cột not null)
+  if (ma === '23502' || m.includes('not-null constraint')) {
+    const cot = (m.match(/column "([a-z_]+)"/) || [])[1];
+    return (
+      'Thiếu thông tin bắt buộc' + (cot ? ' (cột "' + cot + '")' : '') + '. ' +
+      'Kiểm tra lại các ô bắt buộc rồi lưu lại.'
+    );
+  }
+
+  // 23514: vi phạm ràng buộc kiểm tra
+  if (ma === '23514' || m.includes('violates check constraint')) {
+    if (m.includes('luong_xuat')) return 'Lượng xuất phải lớn hơn 0.';
+    if (m.includes('gio_den')) return 'Giờ đến không được sớm hơn giờ khởi hành.';
+    if (m.includes('cham_dut')) return 'Thời điểm chấm dứt không được sớm hơn thời điểm xả bơm.';
+    return 'Dữ liệu không hợp lệ. Kiểm tra lại các ô đã nhập.';
+  }
+
+  // RLS chặn: Postgres trả về 0 dòng thay vì báo lỗi, nhưng trigger thì báo
+  if (m.includes('permission denied') || m.includes('row-level security')) {
+    return 'Bạn không có quyền làm việc này. Liên hệ quản trị viên nếu cần.';
+  }
+
+  // Trigger tự viết trong 02-functions.sql ném ra thông báo tiếng Việt
+  if (m.includes('chỉ quản trị viên') || m.includes('chỉ được') || m.includes('không có quyền')) {
+    return error.message;
+  }
+
+  // PGRST205 / "schema cache": database chưa có bảng, hàm hoặc cột mà
+  // trang đang gọi — nghĩa là chưa chạy file SQL tương ứng. Nói thẳng
+  // tên file để người dùng khỏi phải đoán.
+  if (
+    ma === 'PGRST205' ||
+    ma === 'PGRST202' ||
+    m.includes('could not find the table') ||
+    m.includes('could not find the function') ||
+    m.includes('schema cache')
+  ) {
+    // Đọc tên bảng/hàm trong thông điệp gốc để chỉ đúng file SQL.
+    const tho = (error.message || '').toLowerCase();
+    if (tho.includes('don_hang')) {
+      return (
+        'Database chưa có phần đơn hàng. Mở Supabase → SQL Editor, chạy file ' +
+        'sql/09-don-hang.sql, rồi chạy sql/10-phieu-don-hang.sql, sql/11-lich-su-thao-tac.sql và sql/12-quyen-xoa-admin.sql. ' +
+        'Sau đó tải lại trang. Nếu đã chạy rồi thì vào Project Settings → API → Reload schema cache.'
+      );
+    }
+    return (
+      'Database chưa có bảng hoặc cột này. Mở Supabase → SQL Editor, chạy các file ' +
+      'trong thư mục sql theo thứ tự (01 → 12). Sau đó tải lại trang.'
+    );
+  }
+
+  if (m.includes('jwt') || m.includes('token')) {
+    return 'Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.';
+  }
+
+  if (m.includes('failed to fetch') || m.includes('network')) {
+    return 'Mất kết nối máy chủ. Kiểm tra mạng rồi thử lại.';
+  }
+
+  return (viecDangLam ? 'Không ' + viecDangLam + ' được. ' : 'Lỗi: ') + (error.message || 'không rõ nguyên nhân');
+}
+
+/**
+ * Bọc một truy vấn Supabase thành { ok, data, loi, ma, tho }.
+ *
+ * tho = thông điệp GỐC của Postgres, chưa dịch.
+ * Vì sao cần: dichLoiDb() dịch sang tiếng Việt ("Số phiếu này đã tồn tại"),
+ * nên muốn biết chính xác trùng ràng buộc nào thì phải đọc bản gốc —
+ * nó chứa tên ràng buộc, ví dụ "phieu_so_phieu_key" hay "phieu_pkey".
+ * Đoán qua bản dịch là đoán mò, và đoán sai ở đây làm mất phiếu.
+ */
+async function chay(truyVan, viecDangLam) {
+  try {
+    const { data, error } = await truyVan;
+    if (error) {
+      return {
+        ok: false,
+        data: null,
+        loi: dichLoiDb(error, viecDangLam),
+        ma: error.code || '',
+        tho: error.message || '',
+      };
+    }
+    return { ok: true, data, loi: '', ma: '', tho: '' };
+  } catch (e) {
+    return {
+      ok: false,
+      data: null,
+      loi: dichLoiDb(e, viecDangLam),
+      ma: e?.code || '',
+      tho: e?.message || '',
+    };
+  }
+}
+
+// =====================================================================
+// DANH MỤC
+// Năm danh mục dùng chung một bộ hàm, khác nhau ở tên bảng và cột tên.
+// =====================================================================
+
+export const DANH_MUC = {
+  khach_hang: {
+    nhan: 'Khách hàng',
+    cotTen: 'ten',
+    sapXep: 'ten',
+    truong: [
+      { ten: 'ma', nhan: 'Mã', kieu: 'text', batBuoc: false, goiY: 'KH001' },
+      { ten: 'ten', nhan: 'Tên khách hàng', kieu: 'text', batBuoc: true, goiY: 'Công ty TNHH...' },
+      { ten: 'dia_chi', nhan: 'Địa chỉ', kieu: 'text', batBuoc: false },
+      { ten: 'dien_thoai', nhan: 'Điện thoại', kieu: 'tel', batBuoc: false },
+    ],
+  },
+  cong_trinh: {
+    nhan: 'Công trình',
+    cotTen: 'ten',
+    sapXep: 'ten',
+    truong: [
+      { ten: 'ma', nhan: 'Mã', kieu: 'text', batBuoc: false, goiY: 'CT001' },
+      { ten: 'ten', nhan: 'Tên công trình', kieu: 'text', batBuoc: true },
+      { ten: 'khach_hang_id', nhan: 'Khách hàng', kieu: 'chon_khach_hang', batBuoc: true },
+      { ten: 'dia_diem', nhan: 'Địa điểm', kieu: 'text', batBuoc: false, goiY: 'Số nhà, đường, phường/xã, quận/huyện' },
+      // Km chuẩn từ nhà máy tới công trình. Khi cấp hàng, phiếu tự điền
+      // số km này; người cấp vẫn sửa được cho từng chuyến.
+      { ten: 'so_km', nhan: 'Số km (từ nhà máy)', kieu: 'so', batBuoc: false, goiY: 'Ví dụ: 12,5' },
+    ],
+  },
+  tai_di_xe: {
+    nhan: 'Tài xế',
+    cotTen: 'ho_ten',
+    sapXep: 'ho_ten',
+    truong: [
+      { ten: 'ma', nhan: 'Mã', kieu: 'text', batBuoc: false, goiY: 'TX001' },
+      { ten: 'ho_ten', nhan: 'Họ tên tài xế', kieu: 'text', batBuoc: true },
+      { ten: 'dien_thoai', nhan: 'Điện thoại', kieu: 'tel', batBuoc: false },
+      { ten: 'user_id', nhan: 'Tài khoản đăng nhập', kieu: 'chon_tai_khoan', batBuoc: false },
+    ],
+  },
+  xe: {
+    nhan: 'Xe',
+    cotTen: 'bien_so',
+    sapXep: 'bien_so',
+    truong: [
+      { ten: 'ma', nhan: 'Mã', kieu: 'text', batBuoc: false, goiY: 'XE001' },
+      { ten: 'bien_so', nhan: 'Biển số', kieu: 'text', batBuoc: true, goiY: '51C-123.45' },
+      // Dung tích thùng xe bồn (m3): 10 hoặc 8. Dùng để TỰ TÍNH chuyến
+      // lớn/nhỏ khi cấp hàng (>= 60% dung tích là chuyến lớn).
+      { ten: 'cong_suat_m3', nhan: 'Dung tích thùng (m3)', kieu: 'so', batBuoc: false, goiY: 'Ví dụ: 10 hoặc 8' },
+      { ten: 'tai_xe_id', nhan: 'Tài xế mặc định', kieu: 'chon_tai_xe', batBuoc: false },
+    ],
+  },
+  mac_be_tong: {
+    nhan: 'Mác bê tông',
+    cotTen: 'ten_mac',
+    sapXep: 'ma_mac',
+    truong: [
+      // Mã mác chỉ được lưu và hiển thị đúng giá trị nhập vào.
+      // Không suy luận ý nghĩa các ký tự.
+      { ten: 'ma_mac', nhan: 'Mã mác', kieu: 'text', batBuoc: true, goiY: 'M10S1028' },
+      { ten: 'ten_mac', nhan: 'Mác bê tông', kieu: 'text', batBuoc: true, goiY: 'M100R28' },
+      { ten: 'do_sut', nhan: 'Độ sụt', kieu: 'text', batBuoc: false, goiY: '10 +/-2' },
+      { ten: 'don_vi', nhan: 'Đơn vị', kieu: 'text', batBuoc: false, goiY: 'm3' },
+    ],
+  },
+};
+
+/**
+ * Đọc danh mục. Mac dinh chi lay muc dang dung (active = true).
+ *   await docDanhMuc('khach_hang')
+ *   await docDanhMuc('khach_hang', { gomNgungDung: true })
+ */
+export async function docDanhMuc(tenBang, { gomNgungDung = false } = {}) {
+  const cauHinh = DANH_MUC[tenBang];
+  if (!cauHinh) return { ok: false, data: [], loi: 'Danh mục không tồn tại: ' + tenBang };
+
+  let q = supabase.from(tenBang).select('*').order(cauHinh.sapXep, { ascending: true });
+  if (!gomNgungDung) q = q.eq('active', true);
+
+  const kq = await chay(q, 'tải danh mục ' + cauHinh.nhan);
+  return { ok: kq.ok, data: kq.data || [], loi: kq.loi };
+}
+
+/** Đọc toàn bộ 5 danh mục cùng lúc, trả về object theo tên bảng. */
+export async function docTatCaDanhMuc({ gomNgungDung = false } = {}) {
+  const ten = Object.keys(DANH_MUC);
+  const ketQua = await Promise.all(ten.map((t) => docDanhMuc(t, { gomNgungDung })));
+
+  const gop = {};
+  const loi = [];
+  ten.forEach((t, i) => {
+    gop[t] = ketQua[i].data;
+    if (!ketQua[i].ok) loi.push(ketQua[i].loi);
+  });
+  return { ok: loi.length === 0, data: gop, loi: loi.join(' ') };
+}
+
+/** Thêm mới một mục danh mục. */
+export async function themDanhMuc(tenBang, duLieu) {
+  const cauHinh = DANH_MUC[tenBang];
+  if (!cauHinh) return { ok: false, data: null, loi: 'Danh mục không tồn tại: ' + tenBang };
+
+  let sach;
+  try {
+    sach = lamSachDuLieu(cauHinh, duLieu);
+  } catch (e) {
+    return { ok: false, data: null, loi: e.message };
+  }
+  const thieu = kiemTraBatBuoc(cauHinh, sach);
+  if (thieu) return { ok: false, data: null, loi: thieu };
+
+  const kq = await chay(
+    supabase.from(tenBang).insert(sach).select().single(),
+    'thêm ' + cauHinh.nhan
+  );
+  return kq;
+}
+
+/** Sửa một mục danh mục theo id. */
+export async function suaDanhMuc(tenBang, id, duLieu) {
+  const cauHinh = DANH_MUC[tenBang];
+  if (!cauHinh) return { ok: false, data: null, loi: 'Danh mục không tồn tại: ' + tenBang };
+
+  let sach;
+  try {
+    sach = lamSachDuLieu(cauHinh, duLieu);
+  } catch (e) {
+    return { ok: false, data: null, loi: e.message };
+  }
+  const thieu = kiemTraBatBuoc(cauHinh, sach);
+  if (thieu) return { ok: false, data: null, loi: thieu };
+
+  const kq = await chay(
+    supabase.from(tenBang).update(sach).eq('id', id).select().single(),
+    'sửa ' + cauHinh.nhan
+  );
+  return kq;
+}
+
+/**
+ * Ngừng dùng / dùng lại một mục.
+ * Không xóa: phiếu cũ vẫn phải hiển thị đúng tên đã dùng.
+ */
+export async function doiTrangThaiDanhMuc(tenBang, id, active) {
+  const cauHinh = DANH_MUC[tenBang];
+  if (!cauHinh) return { ok: false, data: null, loi: 'Danh mục không tồn tại: ' + tenBang };
+
+  return chay(
+    supabase.from(tenBang).update({ active }).eq('id', id).select().single(),
+    active ? 'dùng lại ' + cauHinh.nhan : 'ngừng dùng ' + cauHinh.nhan
+  );
+}
+
+/**
+ * Xóa hẳn một mục. Chỉ thành công khi chưa phiếu nào dùng tới.
+ * Giao diện nên khuyến khích "ngừng dùng" thay vì xóa.
+ */
+export async function xoaDanhMuc(tenBang, id) {
+  const cauHinh = DANH_MUC[tenBang];
+  if (!cauHinh) return { ok: false, data: null, loi: 'Danh mục không tồn tại: ' + tenBang };
+
+  const kq = await chay(
+    supabase.from(tenBang).delete().eq('id', id).select('id'),
+    'xóa ' + cauHinh.nhan
+  );
+  if (kq.ok && (!kq.data || kq.data.length === 0)) {
+    return { ok: false, data: null, loi: 'Không xóa được mục này. Có thể bạn không có quyền.', ma: '', tho: '' };
+  }
+  return kq;
+}
+
+/** Chỉ giữ lại đúng các cột khai báo trong DANH_MUC, ép kiểu, cắt khoảng trắng. */
+function lamSachDuLieu(cauHinh, duLieu) {
+  const ra = {};
+  for (const t of cauHinh.truong) {
+    let v = duLieu[t.ten];
+    if (v === undefined) continue;
+    if (typeof v === 'string') v = v.trim();
+    // Cột số: nhận cả dấu phẩy thập phân kiểu Việt Nam ("12,5" -> 12.5).
+    // Rỗng thì gửi null (cột số được phép null); âm thì báo lỗi ngay.
+    if (t.kieu === 'so') {
+      if (v === '' || v === null) {
+        ra[t.ten] = null;
+        continue;
+      }
+      const n = docSo(v);
+      if (!Number.isFinite(n) || n < 0) {
+        throw new Error('"' + t.nhan + '" phải là số lớn hơn hoặc bằng 0.');
+      }
+      ra[t.ten] = n;
+      continue;
+    }
+    if (v === '') {
+      // Cột khóa ngoại (chọn từ danh mục khác) là uuid: chuỗi rỗng không hợp lệ,
+      // phải gửi null. Cột chữ thì khai báo not null default '' — gửi null sẽ
+      // bị Postgres từ chối, nên phải giữ chuỗi rỗng.
+      v = String(t.kieu || '').startsWith('chon_') ? null : '';
+    }
+    ra[t.ten] = v;
+  }
+  // Đơn vị mặc định m3 nếu để trống
+  if (cauHinh === DANH_MUC.mac_be_tong && !ra.don_vi) ra.don_vi = 'm3';
+  return ra;
+}
+
+function kiemTraBatBuoc(cauHinh, duLieu) {
+  for (const t of cauHinh.truong) {
+    if (!t.batBuoc) continue;
+    const v = duLieu[t.ten];
+    if (v === null || v === undefined || v === '') {
+      return 'Chưa nhập "' + t.nhan + '". Ô này bắt buộc.';
+    }
+  }
+  return '';
+}
+
+// =====================================================================
+// HỒ SƠ NGƯỜI DÙNG (trang quản trị)
+// =====================================================================
+
+/** Danh sách toàn bộ tài khoản. Chỉ quản trị viên đọc được (RLS). */
+export async function docTatCaHoSo() {
+  return chay(
+    supabase.from('profiles').select('id, email, ho_ten, vai_tro, active, created_at').order('created_at'),
+    'tải danh sách tài khoản'
+  );
+}
+
+/** Đổi vai trò / họ tên / khóa tài khoản. */
+export async function suaHoSo(id, thayDoi) {
+  const choPhep = {};
+  if (thayDoi.ho_ten !== undefined) choPhep.ho_ten = String(thayDoi.ho_ten).trim();
+  if (thayDoi.vai_tro !== undefined) choPhep.vai_tro = thayDoi.vai_tro;
+  if (thayDoi.active !== undefined) choPhep.active = !!thayDoi.active;
+
+  if (choPhep.ho_ten === '') {
+    return { ok: false, data: null, loi: 'Họ tên không được để trống.' };
+  }
+  return chay(
+    supabase.from('profiles').update(choPhep).eq('id', id).select().single(),
+    'cập nhật tài khoản'
+  );
+}
+
+// =====================================================================
+// NHẬT KÝ
+// =====================================================================
+
+export async function docNhatKy({ gioiHan = 300 } = {}) {
+  return chay(
+    supabase
+      .from('nhat_ky')
+      .select(
+        'id, bang, ban_ghi_id, hanh_dong, nguoi_ten, luc, ly_do, gia_tri_truoc, gia_tri_sau'
+      )
+      .order('luc', { ascending: false })
+      .limit(gioiHan),
+    'tải lịch sử thao tác'
+  );
+}
+
+/**
+ * Xóa MỘT dòng lịch sử thao tác (chỉ xóa thông báo log, giữ nguyên dữ
+ * liệu gốc). Chỉ quản trị viên — hàm SQL xoa_dong_nhat_ky (sql/20).
+ */
+export async function xoaDongNhatKy(id) {
+  if (!id) return { ok: false, loi: 'Thiếu dòng lịch sử cần xóa.' };
+  return chay(
+    supabase.rpc('xoa_dong_nhat_ky', { p_id: id }),
+    'xóa dòng lịch sử'
+  );
+}
+
+// =====================================================================
+// TÀI KHOẢN (gọi hàm SQL security definer trong sql/07-tao-tai-khoan.sql)
+//
+// Không dùng supabase.auth.signUp() ở đây: hàm đó sẽ đăng xuất quản trị
+// viên và đăng nhập thành người vừa tạo. Xem chú thích trong file SQL.
+// =====================================================================
+
+/**
+ * Quản trị viên tạo tài khoản mới.
+ * Trả về { ok, data: { id }, loi }.
+ */
+export async function taoTaiKhoan({ email, matKhau, hoTen, vaiTro }) {
+  const kq = await chay(
+    supabase.rpc('tao_tai_khoan', {
+      p_email: String(email || '').trim(),
+      p_mat_khau: String(matKhau || ''),
+      p_ho_ten: String(hoTen || '').trim(),
+      p_vai_tro: vaiTro,
+    }),
+    'tạo tài khoản'
+  );
+
+  if (!kq.ok) {
+    // Dịch riêng vài lỗi hay gặp của hàm này
+    const m = (kq.loi || '').toLowerCase();
+    if (m.includes('đã có tài khoản')) {
+      return { ok: false, data: null, loi: 'Email này đã có tài khoản. Dùng email khác hoặc đặt lại mật khẩu cho tài khoản cũ.' };
+    }
+    if (m.includes('ít nhất 6 ký tự')) {
+      return { ok: false, data: null, loi: 'Mật khẩu phải có ít nhất 6 ký tự.' };
+    }
+    if (m.includes('định dạng')) {
+      return { ok: false, data: null, loi: 'Email không đúng định dạng. Ví dụ: taixe1@congty.vn' };
+    }
+  }
+  return kq;
+}
+
+/** Quản trị viên xóa hẳn một tài khoản (gọi hàm SQL xoa_tai_khoan). */
+export async function xoaTaiKhoan(userId) {
+  if (!userId) return { ok: false, data: null, loi: 'Thiếu tài khoản cần xóa.', ma: '', tho: '' };
+
+  const kq = await chay(
+    supabase.rpc('xoa_tai_khoan', { p_user_id: userId }),
+    'xóa tài khoản'
+  );
+
+  if (!kq.ok) {
+    const m = (kq.loi || '').toLowerCase();
+    if (m.includes('tự xóa')) {
+      return { ok: false, data: null, loi: 'Không thể tự xóa tài khoản của chính mình.' };
+    }
+    if (m.includes('ít nhất một quản trị')) {
+      return { ok: false, data: null, loi: 'Phải còn ít nhất một quản trị viên đang hoạt động.' };
+    }
+    if (m.includes('không tìm thấy')) {
+      return { ok: false, data: null, loi: 'Không tìm thấy tài khoản này.' };
+    }
+  }
+  return kq;
+}
+
+/** Quản trị viên đặt lại mật khẩu cho một tài khoản. */
+export async function datLaiMatKhau(userId, matKhau) {
+  const kq = await chay(
+    supabase.rpc('dat_lai_mat_khau', {
+      p_user_id: userId,
+      p_mat_khau: String(matKhau || ''),
+    }),
+    'đặt lại mật khẩu'
+  );
+
+  if (!kq.ok && (kq.loi || '').toLowerCase().includes('ít nhất 6 ký tự')) {
+    return { ok: false, data: null, loi: 'Mật khẩu phải có ít nhất 6 ký tự.' };
+  }
+  return kq;
+}
+
+/**
+ * Danh sách tài khoản vai trò tài xế, để gắn vào danh mục Tài xế.
+ * Điều độ cũng gọi được (RLS của profiles không cho họ đọc bảng gốc).
+ * Chỉ trả về id và họ tên, không lộ email.
+ */
+export async function docTaiKhoanTaiXe() {
+  const kq = await chay(supabase.rpc('ds_tai_khoan_tai_xe'), 'tải danh sách tài khoản tài xế');
+  return { ok: kq.ok, data: kq.data || [], loi: kq.loi };
+}
+
+// =====================================================================
+// CẤU HÌNH MÁY (mã máy cấp hàng)
+// Lưu trong localStorage của từng máy, không lưu trên server: mỗi máy
+// một chữ cái riêng, và máy nào cũng phải tự biết mình là máy nào.
+// =====================================================================
+
+const KHOA_MA_MAY = 'tsgtnt.ma_may';
+
+export function docMaMay() {
+  try {
+    return localStorage.getItem(KHOA_MA_MAY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function luuMaMay(chu) {
+  const sach = String(chu || '').trim().toUpperCase().slice(0, 1);
+  if (!/^[A-Z]$/.test(sach)) {
+    return { ok: false, loi: 'Mã máy phải là một chữ cái từ A đến Z.' };
+  }
+  try {
+    localStorage.setItem(KHOA_MA_MAY, sach);
+    return { ok: true, loi: '' };
+  } catch {
+    return { ok: false, loi: 'Trình duyệt chặn lưu trữ. Không đổi được mã máy.' };
+  }
+}
+
+
+// =====================================================================
+// PHIẾU GIAO NHẬN BÊ TÔNG
+//
+// ĐÂY LÀ NGUỒN DỮ LIỆU DUY NHẤT CỦA HỆ THỐNG.
+// Chỉ trang cấp hàng ghi vào bảng phieu (qua các hàm dưới đây).
+// Trang báo cáo và bản in chỉ ĐỌC LẠI — không có đường nào để chúng
+// tự tính ra con số khác với số đã lưu.
+//
+// Cột cong_don KHÔNG nằm trong bảng phieu. Nó do view v_phieu tính
+// (sql/03-views.sql). Vì vậy mọi hàm đọc phiếu ở đây đều đọc từ v_phieu,
+// không đọc từ bảng gốc — nếu không sẽ thiếu cột cộng dồn.
+// =====================================================================
+
+/** Các cột được phép ghi khi tạo phiếu. Không có cong_don, không có version. */
+const COT_GHI_PHIEU = [
+  'id', 'so_phieu', 'ky_hieu', 'ngay_lap', 'so_trang',
+  'khach_hang_id', 'khach_hang_ten', 'cong_trinh_id', 'cong_trinh_ten',
+  'dia_diem', 'hang_muc', 'ngay_giao',
+  'mac_be_tong_id', 'ma_mac', 'mac_be_tong_ten', 'don_vi', 'do_sut',
+  'luong_xuat', 'ghi_chu',
+  'tai_xe_id', 'tai_xe_ten', 'xe_id', 'so_xe', 'niem_chi',
+  'gio_khoi_hanh', 'gio_den', 'gio_xa_bom', 'gio_cham_dut',
+  'so_km', 'bttd', 'loai_chuyen', 'loai_bom', 'nv_giao_nhan',
+  'chu_ky_nguoi_dieu_hanh', 'chu_ky_luc',
+  'trang_thai', 'ly_do_huy',
+  'thiet_bi', 'so_thu_tu',
+  'don_hang_id',
+  'created_at',
+];
+
+/**
+ * Cột được phép nhận null: khóa ngoại uuid, mốc thời gian và ngày lập.
+ * Các cột chữ còn lại khai báo `not null default ''`; gửi null vào đó là
+ * Postgres từ chối (23502).
+ */
+const COT_NULL_PHIEU = new Set([
+  'khach_hang_id', 'cong_trinh_id', 'mac_be_tong_id', 'tai_xe_id', 'xe_id', 'don_hang_id',
+  'ngay_lap',
+  'gio_khoi_hanh', 'gio_den', 'gio_xa_bom', 'gio_cham_dut', 'chu_ky_luc',
+  'chu_ky_nguoi_dieu_hanh', 'ly_do_huy',
+  'so_km', 'bttd', 'loai_chuyen', 'loai_bom',
+]);
+
+/** Chỉ giữ các cột hợp lệ, bỏ giá trị undefined, cắt khoảng trắng. */
+function lamSachPhieu(duLieu) {
+  const ra = {};
+  for (const cot of COT_GHI_PHIEU) {
+    const goc = duLieu[cot];
+    if (goc === undefined) continue;
+    let v = typeof goc === 'string' ? goc.trim() : goc;
+    // Số km: nhận "12,5" và "12.5", ép sang số; sai thì trả về null
+    // (cột cho phép null) thay vì làm Postgres từ chối cả phiếu.
+    if ((cot === 'so_km' || cot === 'bttd') && v !== null && v !== '') {
+      const n = docSo(v);
+      v = Number.isFinite(n) && n >= 0 ? n : null;
+    }
+    if (v === '') v = null;
+    // Cột chữ để trống thì gửi chuỗi rỗng, không gửi null.
+    if (v === null && !COT_NULL_PHIEU.has(cot)) v = '';
+    ra[cot] = v;
+  }
+  return ra;
+}
+
+/**
+ * Tạo phiếu mới.
+ *   id do trình duyệt sinh (crypto.randomUUID) -> đẩy lại nhiều lần
+ *   vẫn chỉ ra một phiếu, không nhân đôi.
+ *
+ * Trả về { ok, data, loi, ma }. ma = '23505' nghĩa là trùng số phiếu.
+ */
+export async function taoPhieu(duLieu) {
+  const sach = lamSachPhieu(duLieu);
+
+  // Bắt buộc phải có: id, số phiếu, ngày giao, lượng xuất
+  if (!sach.id) return { ok: false, data: null, loi: 'Thiếu mã phiếu. Tải lại trang rồi thử lại.', ma: '' };
+  if (!sach.so_phieu) return { ok: false, data: null, loi: 'Chưa có số phiếu.', ma: '' };
+  if (!sach.ngay_giao) return { ok: false, data: null, loi: 'Chưa chọn ngày giao bê tông.', ma: '' };
+
+  const luong = Number(sach.luong_xuat);
+  if (!Number.isFinite(luong) || luong <= 0) {
+    return { ok: false, data: null, loi: 'Lượng xuất phải là số lớn hơn 0.', ma: '' };
+  }
+  sach.luong_xuat = luong;
+
+  const kq = await chay(
+    supabase.from('phieu').insert(sach).select().single(),
+    'lưu phiếu'
+  );
+  return kq;
+}
+
+/**
+ * Đọc một phiếu theo id, kèm cột cộng dồn.
+ * Dùng để hiện lại ngay sau khi lưu, và để in.
+ *
+ * VÌ SAO ĐỌC BẢNG GỐC TRƯỚC: view v_phieu tạo bằng `select p.*` nên danh
+ * sách cột được chốt tại lúc tạo view. Một view cũ (tạo trước khi bảng
+ * phieu có ma_mac / mac_be_tong_ten / do_sut / hang_muc) sẽ thiếu đúng các
+ * cột đó dù bảng gốc vẫn có dữ liệu — phiếu in ra trống mã mác, mác bê
+ * tông, độ sụt, hạng mục. Lấy bản ghi từ bảng phieu, chỉ mượn thêm
+ * cong_don từ view, để bản in đúng dù view chưa được tạo lại.
+ */
+export async function docPhieu(id) {
+  const kq = await chay(
+    supabase.from('phieu').select('*').eq('id', id).maybeSingle(),
+    'tải phiếu'
+  );
+  if (!kq.ok || !kq.data) return kq;
+
+  const kqCong = await chay(
+    supabase.from('v_phieu').select('cong_don').eq('id', id).maybeSingle(),
+    'tải cộng dồn'
+  );
+  return {
+    ...kq,
+    data: {
+      ...kq.data,
+      cong_don: kqCong.ok && kqCong.data ? kqCong.data.cong_don : null,
+    },
+  };
+}
+
+/**
+ * Cập nhật phiếu có kiểm soát phiên bản.
+ *
+ * VÌ SAO CẦN version: hai người cùng mở một phiếu, cùng sửa. Người lưu
+ * sau sẽ ghi đè im lặng lên thay đổi của người trước. Cách chặn: chỉ
+ * cập nhật khi version trên server vẫn đúng bằng version máy đang giữ.
+ * Lệch nghĩa là có người đã sửa trước — báo cho người dùng biết, không
+ * ghi đè.
+ *
+ * Trả về { ok, data, loi, ma, xungDot }.
+ *   xungDot = true  -> phiếu đã bị người khác sửa, phải tải lại.
+ */
+export async function capNhatPhieu(id, duLieu, versionMongDoi) {
+  const sach = lamSachPhieu(duLieu);
+  // Không bao giờ gửi các cột này lên khi sửa
+  delete sach.id;
+  delete sach.created_at;
+  delete sach.version;
+
+  if (sach.luong_xuat !== undefined && sach.luong_xuat !== null) {
+    const luong = Number(sach.luong_xuat);
+    if (!Number.isFinite(luong) || luong <= 0) {
+      return { ok: false, data: null, loi: 'Lượng xuất phải là số lớn hơn 0.', ma: '', xungDot: false };
+    }
+    sach.luong_xuat = luong;
+  }
+
+  const { data, error } = await supabase
+    .from('phieu')
+    .update(sach)
+    .eq('id', id)
+    .eq('version', versionMongDoi)
+    .select();
+
+  if (error) {
+    return { ok: false, data: null, loi: dichLoiDb(error, 'cập nhật phiếu'), ma: error.code || '', xungDot: false };
+  }
+
+  // 0 dòng: hoặc phiếu đã bị người khác sửa (version lệch), hoặc RLS chặn
+  if (!data || data.length === 0) {
+    return {
+      ok: false,
+      data: null,
+      loi: '',
+      ma: '',
+      xungDot: true,
+    };
+  }
+
+  return { ok: true, data: data[0], loi: '', ma: '', xungDot: false };
+}
+
+/**
+ * Hủy phiếu. Chỉ quản trị viên (RLS + trigger chặn người khác).
+ * Không xóa dữ liệu: phiếu vẫn còn, chỉ đổi trạng thái và ghi lý do.
+ */
+export async function huyPhieu(id, lyDo, versionMongDoi) {
+  const ly = String(lyDo || '').trim();
+  if (!ly) return { ok: false, data: null, loi: 'Phải nhập lý do hủy để còn truy vết.', ma: '', xungDot: false };
+
+  return capNhatPhieu(id, { trang_thai: 'huy', ly_do_huy: ly }, versionMongDoi);
+}
+
+/**
+ * Xóa hẳn một phiếu. Chỉ quản trị viên (RLS + trigger trong
+ * 12-quyen-xoa-admin.sql). Lịch sử thao tác vẫn giữ bản ghi cũ.
+ */
+export async function xoaPhieu(id) {
+  if (!id) return { ok: false, data: null, loi: 'Thiếu phiếu cần xóa.', ma: '', tho: '' };
+
+  const kq = await chay(
+    supabase.from('phieu').delete().eq('id', id).select('id'),
+    'xóa phiếu'
+  );
+  if (kq.ok && (!kq.data || kq.data.length === 0)) {
+    return { ok: false, data: null, loi: 'Không xóa được phiếu. Có thể bạn không có quyền.', ma: '', tho: '' };
+  }
+  return kq;
+}
+
+/** Chốt phiếu: nhap -> chot. Điều độ và quản trị viên. */
+export async function chotPhieu(id, versionMongDoi) {
+  return capNhatPhieu(id, { trang_thai: 'chot' }, versionMongDoi);
+}
+
+/**
+ * Đọc danh sách phiếu cho trang báo cáo và danh sách phiếu gần đây.
+ * Luôn đọc từ v_phieu để có cong_don.
+ *
+ * loc = { tuNgay, denNgay, khachHangId, congTrinhId, macId, taiXeId,
+ *         trangThai, timKiem, gioiHan }
+ */
+export async function docDanhSachPhieu(loc = {}) {
+  let q = supabase.from('v_phieu').select('*');
+
+  if (loc.tuNgay) q = q.gte('ngay_giao', loc.tuNgay);
+  if (loc.denNgay) q = q.lte('ngay_giao', loc.denNgay);
+  if (loc.khachHangId) q = q.eq('khach_hang_id', loc.khachHangId);
+  if (loc.congTrinhId) q = q.eq('cong_trinh_id', loc.congTrinhId);
+  if (loc.macId) q = q.eq('mac_be_tong_id', loc.macId);
+  if (loc.taiXeId) q = q.eq('tai_xe_id', loc.taiXeId);
+  if (loc.trangThai) q = q.eq('trang_thai', loc.trangThai);
+
+  if (loc.timKiem) {
+    // Tìm theo số phiếu, khách hàng, công trình, biển số, tài xế
+    const tu = String(loc.timKiem).trim().replace(/[%,]/g, '');
+    if (tu) {
+      q = q.or(
+        [
+          'so_phieu.ilike.%' + tu + '%',
+          'khach_hang_ten.ilike.%' + tu + '%',
+          'cong_trinh_ten.ilike.%' + tu + '%',
+          'so_xe.ilike.%' + tu + '%',
+          'tai_xe_ten.ilike.%' + tu + '%',
+        ].join(',')
+      );
+    }
+  }
+
+  q = q.order('ngay_giao', { ascending: false }).order('so_thu_tu', { ascending: false });
+
+  if (loc.gioiHan) q = q.limit(loc.gioiHan);
+
+  return chay(q, 'tải danh sách phiếu');
+}
+
+/**
+ * Tổng khối lượng (không tính hủy) theo từng ngày trong một khoảng.
+ * Dùng cho lũy kế tháng / năm: đọc view tổng hợp theo ngày, nhẹ.
+ * { tuNgay, denNgay } -> data = [{ ngay_giao, so_chuyen, tong_khoi_luong }]
+ */
+export async function tongKhoiLuong({ tuNgay, denNgay } = {}) {
+  if (!tuNgay || !denNgay) return { ok: false, data: null, loi: 'Thiếu khoảng ngày.', ma: '', tho: '' };
+
+  return chay(
+    supabase
+      .from('v_tong_hop_theo_ngay')
+      .select('ngay_giao, so_chuyen, tong_khoi_luong')
+      .gte('ngay_giao', tuNgay)
+      .lte('ngay_giao', denNgay),
+    'tính lũy kế khối lượng'
+  );
+}
+
+/**
+ * Đọc các phiếu của cùng một công trình + mác bê tông, để tính trước
+ * cộng dồn khi đang nhập (trước khi lưu).
+ *
+ * Dùng khi người dùng cần thấy "cộng dồn sẽ là bao nhiêu" ngay trên form.
+ * Sau khi lưu, con số thật vẫn lấy từ view — hàm này chỉ để xem trước.
+ */
+export async function docCongDonHienTai(congTrinhId, macId) {
+  if (!congTrinhId || !macId) return { ok: true, data: 0, loi: '' };
+
+  const { data, error } = await supabase
+    .from('v_phieu')
+    .select('luong_xuat')
+    .eq('cong_trinh_id', congTrinhId)
+    .eq('mac_be_tong_id', macId)
+    .neq('trang_thai', 'huy');
+
+  if (error) return { ok: false, data: 0, loi: dichLoiDb(error, 'tính cộng dồn') };
+
+  const tong = (data || []).reduce((s, r) => s + Number(r.luong_xuat || 0), 0);
+  return { ok: true, data: tong, loi: '' };
+}
+
+/**
+ * Số thứ tự tiếp theo cho một máy, lấy từ server.
+ * Dùng khi máy chưa có bộ đếm cục bộ (lần đầu cấp hàng trên máy đó).
+ */
+export async function soThuTuTiepTheoTuServer(thietBi) {
+  const kq = await chay(
+    supabase.rpc('so_thu_tu_tiep_theo', { p_thiet_bi: String(thietBi || 'A') }),
+    'lấy số thứ tự'
+  );
+  if (!kq.ok) return { ok: false, data: 0, loi: kq.loi };
+  return { ok: true, data: Number(kq.data) || 1, loi: '' };
+}
+
+/** Kiểm tra số phiếu đã tồn tại trên server chưa. */
+export async function soPhieuDaTonTai(soPhieu) {
+  const kq = await chay(
+    supabase.rpc('so_phieu_da_ton_tai', { p_so: String(soPhieu || '') }),
+    'kiểm tra số phiếu'
+  );
+  if (!kq.ok) return { ok: false, daTonTai: false, loi: kq.loi };
+  return { ok: true, daTonTai: kq.data === true, loi: '' };
+}
+
+// =====================================================================
+// ĐƠN HÀNG
+//
+// Đơn hàng là KẾ HOẠCH giao bê tông, đứng trước phiếu. Hai loại:
+//   chinh      — kế toán và điều độ lập
+//   phat_sinh  — điều độ lập; có thể sao chép từ một đơn chính
+//
+// Số đơn (DH0001 / PS0001) do trigger trong database cấp. Client không
+// gửi số lên, nên hai người lập cùng lúc cũng không trùng số.
+// =====================================================================
+
+/** Các cột được phép ghi khi tạo hoặc sửa đơn hàng. */
+const COT_GHI_DON = [
+  'loai', 'don_goc_id',
+  'khach_hang_id', 'khach_hang_ten', 'cong_trinh_id', 'cong_trinh_ten',
+  'dia_diem', 'hang_muc', 'ngay_giao',
+  'mac_be_tong_id', 'ma_mac', 'mac_be_tong_ten', 'do_sut', 'don_vi',
+  'khoi_luong', 'bttd', 'loai_bom', 'nv_giao_nhan', 'ghi_chu',
+];
+
+/** Cột số của đơn: rỗng -> null, "12,5" -> 12.5, sai định dạng -> báo lỗi. */
+const COT_SO_DON = new Set(['khoi_luong', 'bttd']);
+
+/** Cột khóa ngoại: chuỗi rỗng phải thành null, không thì Postgres báo lỗi uuid. */
+const COT_ID_DON = ['don_goc_id', 'khach_hang_id', 'cong_trinh_id', 'mac_be_tong_id'];
+
+/**
+ * Chỉ giữ cột hợp lệ, bỏ undefined, cắt khoảng trắng.
+ *
+ * Ô chữ để trống thì gửi chuỗi rỗng, KHÔNG gửi null: các cột chữ trong
+ * bảng là not null default '', gửi null là Postgres từ chối và người
+ * dùng mất cả đơn chỉ vì không nhập địa điểm.
+ */
+function lamSachDon(duLieu) {
+  const ra = {};
+  for (const cot of COT_GHI_DON) {
+    let v = duLieu[cot];
+    if (v === undefined) continue;
+    if (typeof v === 'string') v = v.trim();
+    if (v === '' && COT_ID_DON.includes(cot)) v = null;
+    // Cột số: nhận "12,5" và "12.5"; rỗng -> null.
+    if (COT_SO_DON.has(cot) && v !== null && v !== '') {
+      const n = docSo(v);
+      ra[cot] = Number.isFinite(n) ? n : null;
+      continue;
+    }
+    ra[cot] = v;
+  }
+  return ra;
+}
+
+/** Kiểm tra dữ liệu đơn hàng trước khi gửi lên server. */
+function kiemTraDon(sach) {
+  if (!sach.ngay_giao) return 'Chưa chọn ngày giao bê tông.';
+  const khoiLuong = Number(sach.khoi_luong);
+  if (!Number.isFinite(khoiLuong) || khoiLuong <= 0) {
+    return 'Khối lượng đặt hàng phải là số lớn hơn 0.';
+  }
+  return '';
+}
+
+/**
+ * Tạo một đơn hàng.
+ * duLieu = { loai, ngay_giao, khoi_luong, khach_hang_..., cong_trinh_..., ... }
+ */
+export async function taoDonHang(duLieu) {
+  const sach = lamSachDon(duLieu);
+
+  if (sach.loai !== 'chinh' && sach.loai !== 'phat_sinh') {
+    return { ok: false, data: null, loi: 'Loại đơn không hợp lệ.', ma: '' };
+  }
+
+  const loiKiemTra = kiemTraDon(sach);
+  if (loiKiemTra) return { ok: false, data: null, loi: loiKiemTra, ma: '' };
+  sach.khoi_luong = Number(sach.khoi_luong);
+
+  return chay(supabase.from('don_hang').insert(sach).select().single(), 'lưu đơn hàng');
+}
+
+/**
+ * Thêm nhanh một công trình từ trang Đơn hàng, khi người dùng gõ một tên
+ * công trình chưa có trong danh mục.
+ *
+ * Chỉ gửi các cột bắt buộc; mã (ma) để database tự điền giá trị mặc định.
+ * Nhờ vậy công trình có id thật, và cộng dồn của phiếu vẫn tính đúng nhóm.
+ */
+export async function taoNhanhCongTrinh({ ten, khachHangId, diaDiem, soKm }) {
+  const sach = {
+    ten: String(ten || '').trim(),
+    khach_hang_id: khachHangId || null,
+    dia_diem: String(diaDiem || '').trim(),
+  };
+  // Km chuẩn của công trình (nếu có): nhận cả "12,5" và "12.5".
+  if (soKm !== undefined && soKm !== null && String(soKm).trim() !== '') {
+    const n = docSo(soKm);
+    sach.so_km = Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  if (!sach.ten) return { ok: false, data: null, loi: 'Chưa nhập tên công trình.', ma: '' };
+
+  return chay(supabase.from('cong_trinh').insert(sach).select().single(), 'thêm công trình');
+}
+
+/**
+ * Đọc các phiếu đã cấp cho một đơn hàng.
+ * Đọc từ bảng gốc, không đọc view v_phieu: view không có cột don_hang_id
+ * (view tạo bằng select p.* trước khi cột này ra đời).
+ */
+export async function docPhieuCuaDonHang(donHangId, { gioiHan = 200 } = {}) {
+  if (!donHangId) return { ok: true, data: [], loi: '', ma: '', tho: '' };
+
+  return chay(
+    supabase
+      .from('phieu')
+      .select(
+        'id, so_phieu, ngay_giao, luong_xuat, don_vi, tai_xe_id, tai_xe_ten, ' +
+          'xe_id, so_xe, niem_chi, ghi_chu, so_km, bttd, loai_chuyen, loai_bom, nv_giao_nhan, ' +
+          'gio_khoi_hanh, gio_den, gio_xa_bom, gio_cham_dut, ' +
+          'chu_ky_luc, version, trang_thai, created_at'
+      )
+      .eq('don_hang_id', donHangId)
+      .order('created_at', { ascending: true })
+      .limit(gioiHan),
+    'tải phiếu của đơn hàng'
+  );
+}
+
+/**
+ * Đọc danh sách CHUYẾN cho trang Dữ liệu chuyến.
+ *
+ * Mỗi chuyến là một phiếu trong bảng phieu. Đọc thẳng bảng gốc phieu —
+ * CÙNG bảng và cùng bộ cột mà trang in phiếu đọc (docPhieu) — nên trang
+ * dữ liệu chuyến và phiếu in không thể lệch nhau, kể cả khi view v_phieu
+ * chưa được tạo lại sau khi bảng phieu thêm cột mới.
+ *
+ * loc = { tuNgay, denNgay, taiXeId, trangThai, gioiHan }
+ */
+const COT_CHUYEN =
+  'id, so_phieu, ngay_giao, khach_hang_ten, cong_trinh_ten, hang_muc, ' +
+  'ma_mac, mac_be_tong_ten, do_sut, don_vi, luong_xuat, so_km, bttd, loai_chuyen, loai_bom, nv_giao_nhan, cong_trinh_id, dia_diem, ghi_chu, ' +
+  'tai_xe_id, tai_xe_ten, xe_id, so_xe, niem_chi, ' +
+  'gio_khoi_hanh, gio_den, gio_xa_bom, gio_cham_dut, ' +
+  'trang_thai, don_hang_id, created_at';
+
+export async function docDanhSachChuyen(loc = {}) {
+  let q = supabase.from('phieu').select(COT_CHUYEN);
+
+  if (loc.tuNgay) q = q.gte('ngay_giao', loc.tuNgay);
+  if (loc.denNgay) q = q.lte('ngay_giao', loc.denNgay);
+  if (loc.taiXeId) q = q.eq('tai_xe_id', loc.taiXeId);
+  if (loc.trangThai) q = q.eq('trang_thai', loc.trangThai);
+
+  q = q.order('ngay_giao', { ascending: false }).order('created_at', { ascending: false });
+  if (loc.gioiHan) q = q.limit(loc.gioiHan);
+
+  return chay(q, 'tải dữ liệu chuyến');
+}
+
+/**
+ * Đọc các đơn hàng còn hiệu lực, để chọn khi lập phiếu.
+ * Gồm cả đơn chính và đơn phát sinh; chỉ lấy các cột cần điền vào form.
+ */
+export async function docDonHangDangMo({ gioiHan = 200 } = {}) {
+  return chay(
+    supabase
+      .from('don_hang')
+      .select(
+        'id, so_don, loai, don_goc_so, khach_hang_id, khach_hang_ten, cong_trinh_id, ' +
+          'cong_trinh_ten, dia_diem, hang_muc, ngay_giao, mac_be_tong_id, ma_mac, ' +
+          'mac_be_tong_ten, do_sut, don_vi, bttd, loai_bom, nv_giao_nhan'
+      )
+      .eq('trang_thai', 'moi')
+      .order('created_at', { ascending: false })
+      .limit(gioiHan),
+    'tải danh sách đơn hàng'
+  );
+}
+
+/** Đọc danh sách đơn hàng của một loại, mới nhất trước. */
+export async function docDanhSachDonHang(loc = {}) {
+  let q = supabase.from('don_hang').select('*');
+
+  if (loc.loai) q = q.eq('loai', loc.loai);
+
+  // Đơn đã hủy KHÔNG nằm trong danh sách làm việc: nó chuyển sang mục
+  // Lịch sử thao tác, nơi có thể khôi phục lại. Đơn đã "xóa" cũng vậy.
+  // Muốn lấy cả hai thì truyền gomHuy: true.
+  if (!loc.gomHuy) q = q.or('trang_thai.eq.moi,trang_thai.is.null');
+
+  // Lọc đúng ngày giao (màn hình tìm đơn theo ngày).
+  if (loc.ngayGiao) q = q.eq('ngay_giao', loc.ngayGiao);
+
+  // Lọc theo tên công ty: chứa đoạn người dùng gõ, không phân biệt hoa thường.
+  if (loc.congTy) {
+    const tu = String(loc.congTy).trim().replace(/[%,]/g, '');
+    if (tu) q = q.ilike('khach_hang_ten', '%' + tu + '%');
+  }
+
+  if (loc.timKiem) {
+    const tu = String(loc.timKiem).trim().replace(/[%,]/g, '');
+    if (tu) {
+      q = q.or(
+        [
+          'so_don.ilike.%' + tu + '%',
+          'khach_hang_ten.ilike.%' + tu + '%',
+          'cong_trinh_ten.ilike.%' + tu + '%',
+          'ma_mac.ilike.%' + tu + '%',
+        ].join(',')
+      );
+    }
+  }
+
+  // Sắp theo NGÀY GIAO: mới nhất trước; cùng ngày thì đơn tạo sau trước.
+  // Danh sách luôn theo ngày như người dùng vẫn nhìn trên phiếu.
+  q = q
+    .order('ngay_giao', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (loc.gioiHan) q = q.limit(loc.gioiHan);
+
+  return chay(q, 'tải danh sách đơn hàng');
+}
+
+/** Sửa một đơn hàng. Không gửi số đơn: trigger giữ nguyên số cũ. */
+export async function suaDonHang(id, duLieu) {
+  const sach = lamSachDon(duLieu);
+  delete sach.loai;
+  delete sach.don_goc_id;
+
+  const loiKiemTra = kiemTraDon(sach);
+  if (loiKiemTra) return { ok: false, data: null, loi: loiKiemTra, ma: '' };
+  sach.khoi_luong = Number(sach.khoi_luong);
+
+  return chay(supabase.from('don_hang').update(sach).eq('id', id).select().single(), 'cập nhật đơn hàng');
+}
+
+/**
+ * Hủy đơn hàng. Không xóa dữ liệu: đổi trạng thái và ghi lý do.
+ * Kế toán chỉ hủy được đơn chính (RLS trong 09-don-hang.sql chặn).
+ */
+export async function huyDonHang(id, lyDo) {
+  const ly = String(lyDo || '').trim();
+  if (!ly) return { ok: false, data: null, loi: 'Phải nhập lý do hủy để còn truy vết.', ma: '' };
+
+  return chay(
+    supabase.from('don_hang').update({ trang_thai: 'huy', ly_do_huy: ly }).eq('id', id).select().single(),
+    'hủy đơn hàng'
+  );
+}
+
+/**
+ * Khôi phục đơn đã hủy về trạng thái Mới (ban đầu).
+ * Chỉ là cập nhật trạng thái, không xóa dữ liệu; trigger trong
+ * sql/11-lich-su-thao-tac.sql ghi lại thao tác vào lịch sử.
+ */
+/**
+ * Khôi phục đơn đã hủy HOẶC đã "xóa" về trạng thái Mới (ban đầu).
+ * Chỉ là cập nhật trạng thái, không xóa dữ liệu; trigger trong
+ * sql/11-lich-su-thao-tac.sql ghi lại thao tác vào lịch sử.
+ */
+export async function khoiPhucDonHang(id) {
+  if (!id) return { ok: false, data: null, loi: 'Thiếu đơn cần khôi phục.', ma: '' };
+
+  return chay(
+    supabase
+      .from('don_hang')
+      .update({ trang_thai: 'moi', ly_do_huy: null })
+      .in('trang_thai', ['huy', 'xoa'])
+      .eq('id', id)
+      .select()
+      .single(),
+    'khôi phục đơn hàng'
+  );
+}
+
+/**
+ * "Xóa" một đơn hàng = đánh dấu trang_thai = 'xoa' (KHÔNG xóa dữ liệu).
+ * Đơn biến khỏi danh sách làm việc, hiện trong Lịch sử thao tác kèm nút
+ * khôi phục. Trạng thái 'xoa' cần sql/21-khoi-phuc-don.sql trong database.
+ * Phiếu của đơn vẫn còn nguyên — khôi phục đơn là mọi thứ về như cũ.
+ *
+ * { han: true } — xóa HẲN khỏi database (chỉ quản trị viên, cần
+ * grant DELETE trong sql/12-quyen-xoa-admin.sql). Không khôi phục được,
+ * nên chỉ dùng khi đơn chưa có chuyến hoặc đã xóa chuyến xong.
+ */
+export async function xoaDonHang(id, { han = false } = {}) {
+  if (!id) return { ok: false, data: null, loi: 'Thiếu đơn cần xóa.', ma: '', tho: '' };
+
+  if (han) {
+    const kq = await chay(
+      supabase
+        .from('don_hang')
+        .delete()
+        .eq('id', id)
+        .select('id'),
+      'xóa hẳn đơn hàng'
+    );
+    if (kq.ok && (!kq.data || kq.data.length === 0)) {
+      return {
+        ok: false,
+        data: null,
+        loi: 'Không xóa được đơn. Cần quyền quản trị viên (xóa hẳn).',
+        ma: '',
+        tho: '',
+      };
+    }
+    return kq;
+  }
+
+  const kq = await chay(
+    supabase
+      .from('don_hang')
+      .update({ trang_thai: 'xoa' })
+      .eq('id', id)
+      .select()
+      .single(),
+    'xóa đơn hàng'
+  );
+  if (kq.ok && !kq.data) {
+    return { ok: false, data: null, loi: 'Không xóa được đơn hàng. Có thể bạn không có quyền, hoặc database chưa chạy sql/21-khoi-phuc-don.sql.', ma: '', tho: '' };
+  }
+  return kq;
+}
+
+/**
+ * Tạo đơn phát sinh bằng cách SAO CHÉP một đơn chính.
+ *
+ * Việc chép nằm trong hàm sao_chep_don_hang của database
+ * (sql/09-don-hang.sql): chỉ có một danh sách cột được chép, và hàm
+ * chạy dưới quyền người gọi nên RLS vẫn chặn kế toán.
+ */
+export async function taoBanSaoDonHang(idDonGoc) {
+  return chay(
+    supabase.rpc('sao_chep_don_hang', { p_id: idDonGoc }),
+    'tạo đơn phát sinh'
+  );
+}
+
+// =====================================================================
+// KIỂM TRA CÀI ĐẶT DATABASE
+//
+// Vì sao cần: thiếu một bảng hay một hàm thì lỗi chỉ hiện ra khi mở đúng
+// trang dùng bảng/hàm đó, và thông điệp gốc của Postgres là tiếng Anh.
+// Hàm dưới đây thử từng đối tượng một, rồi nói rõ thiếu cái gì và phải
+// chạy file SQL nào.
+//
+// CÁCH THỬ: gọi đúng thứ mà trang sẽ gọi, nhưng bằng tham số vô hại.
+//   - Bảng/cột/view: đọc 1 dòng. RLS chặn thì trả về 0 dòng, vẫn là "có".
+//   - Hàm: gọi với tham số sai để hàm dừng ngay ở bước kiểm tra đầu vào,
+//     không ghi gì. Ví dụ tao_tai_khoan nhận email rỗng -> báo sai định
+//     dạng và dừng trước khi tạo tài khoản.
+//   - sao_chep_don_hang nhận id không tồn tại -> báo "không tìm thấy".
+//
+// Chỉ khi Postgres trả về đúng nhóm lỗi "không có trong schema cache"
+// thì mới coi là THIẾU. Lỗi khác (mất mạng, không đủ quyền) báo riêng,
+// để không dọa người dùng phải chạy lại SQL khi thật ra chỉ cần đăng nhập lại.
+// =====================================================================
+
+const ID_RONG = '00000000-0000-0000-0000-000000000000';
+
+const DOI_TUONG_CAI_DAT = [
+  // ---------- Bảng ----------
+  { nhom: 'Bảng', ten: 'profiles', file: '01-schema.sql', thu: () => supabase.from('profiles').select('id').limit(1) },
+  { nhom: 'Bảng', ten: 'khach_hang', file: '01-schema.sql', thu: () => supabase.from('khach_hang').select('id').limit(1) },
+  { nhom: 'Bảng', ten: 'cong_trinh', file: '01-schema.sql', thu: () => supabase.from('cong_trinh').select('id').limit(1) },
+  { nhom: 'Bảng', ten: 'tai_di_xe', file: '01-schema.sql', thu: () => supabase.from('tai_di_xe').select('id').limit(1) },
+  { nhom: 'Bảng', ten: 'xe', file: '01-schema.sql', thu: () => supabase.from('xe').select('id').limit(1) },
+  { nhom: 'Bảng', ten: 'mac_be_tong', file: '01-schema.sql', thu: () => supabase.from('mac_be_tong').select('id').limit(1) },
+  { nhom: 'Bảng', ten: 'phieu', file: '01-schema.sql', thu: () => supabase.from('phieu').select('id').limit(1) },
+  { nhom: 'Bảng', ten: 'nhat_ky', file: '01-schema.sql', thu: () => supabase.from('nhat_ky').select('id').limit(1) },
+  { nhom: 'Bảng', ten: 'don_hang', file: '09-don-hang.sql', thu: () => supabase.from('don_hang').select('id').limit(1) },
+
+  // ---------- Cột ----------
+  {
+    nhom: 'Cột',
+    ten: 'phieu.don_hang_id',
+    file: '10-phieu-don-hang.sql',
+    thu: () => supabase.from('phieu').select('don_hang_id').limit(1),
+  },
+  {
+    // Trạng thái 'xoa' của đơn (xóa-mềm để khôi phục được): thử update
+    // một dòng KHÔNG tồn tại — id rỗng không bao giờ khớp đơn thật.
+    // Thiếu constraint cũ thì Postgres báo lỗi 23514 -> được đếm là thiếu.
+    nhom: 'Cột',
+    ten: "don_hang.trang_thai = 'xoa'",
+    file: '21-khoi-phuc-don.sql',
+    thu: () => supabase.from('don_hang').update({ trang_thai: 'xoa' }).eq('id', ID_RONG).select('id'),
+  },
+  {
+    nhom: 'Hàm',
+    ten: 'xoa_dong_nhat_ky()',
+    file: '20-xoa-nhat-ky.sql',
+    // Id không tồn tại: hàm chạy xong không xóa gì, chỉ kiểm tra có gọi được.
+    thu: () => supabase.rpc('xoa_dong_nhat_ky', { p_id: -1 }),
+  },
+
+  // ---------- View ----------
+  { nhom: 'View', ten: 'v_phieu', file: '03-views.sql', thu: () => supabase.from('v_phieu').select('id').limit(1) },
+  { nhom: 'View', ten: 'v_tong_hop_cong_trinh_mac', file: '03-views.sql', thu: () => supabase.from('v_tong_hop_cong_trinh_mac').select('cong_trinh_ten').limit(1) },
+  { nhom: 'View', ten: 'v_tong_hop_tai_xe', file: '03-views.sql', thu: () => supabase.from('v_tong_hop_tai_xe').select('tai_xe_ten').limit(1) },
+  { nhom: 'View', ten: 'v_tong_hop_theo_ngay', file: '03-views.sql', thu: () => supabase.from('v_tong_hop_theo_ngay').select('ngay_giao').limit(1) },
+
+  // ---------- Hàm ----------
+  { nhom: 'Hàm', ten: 'la_quan_tri()', file: '02-functions.sql', thu: () => supabase.rpc('la_quan_tri') },
+  { nhom: 'Hàm', ten: 'ds_tai_khoan_tai_xe()', file: '07-tao-tai-khoan.sql', thu: () => supabase.rpc('ds_tai_khoan_tai_xe') },
+  {
+    nhom: 'Hàm',
+    ten: 'tao_tai_khoan()',
+    file: '07-tao-tai-khoan.sql',
+    // Email rỗng: hàm báo "Email không đúng định dạng" rồi dừng, chưa tạo gì.
+    thu: () =>
+      supabase.rpc('tao_tai_khoan', {
+        p_email: '',
+        p_mat_khau: '',
+        p_ho_ten: '',
+        p_vai_tro: 'tai_xe',
+      }),
+  },
+  {
+    nhom: 'Hàm',
+    ten: 'dat_lai_mat_khau()',
+    file: '07-tao-tai-khoan.sql',
+    // Mật khẩu rỗng: hàm báo phải dài 6 ký tự rồi dừng, chưa đổi gì.
+    thu: () => supabase.rpc('dat_lai_mat_khau', { p_user_id: ID_RONG, p_mat_khau: '' }),
+  },
+  {
+    nhom: 'Hàm',
+    ten: 'so_thu_tu_tiep_theo()',
+    file: '03-views.sql',
+    thu: () => supabase.rpc('so_thu_tu_tiep_theo', { p_thiet_bi: 'Z' }),
+  },
+  { nhom: 'Hàm', ten: 'so_phieu_da_ton_tai()', file: '03-views.sql', thu: () => supabase.rpc('so_phieu_da_ton_tai', { p_so: '' }) },
+  {
+    nhom: 'Hàm',
+    ten: 'sao_chep_don_hang()',
+    file: '09-don-hang.sql',
+    // Id không tồn tại: hàm báo "Không tìm thấy đơn gốc" rồi dừng, chưa chép gì.
+    thu: () => supabase.rpc('sao_chep_don_hang', { p_id: ID_RONG }),
+  },
+  {
+    nhom: 'Hàm',
+    ten: 'xoa_tai_khoan()',
+    file: '12-quyen-xoa-admin.sql',
+    // Id không tồn tại: hàm báo "Không tìm thấy tài khoản này" rồi dừng, chưa xóa gì.
+    thu: () => supabase.rpc('xoa_tai_khoan', { p_user_id: ID_RONG }),
+  },
+];
+
+/** true nếu lỗi nghĩa là Postgres KHÔNG có đối tượng này. */
+function laLoiThieuDoiTuong(kq) {
+  const ma = kq.ma || '';
+  const m = (kq.tho || '').toLowerCase();
+  return (
+    ma === 'PGRST205' || // không thấy bảng trong schema cache
+    ma === 'PGRST202' || // không thấy hàm trong schema cache
+    ma === 'PGRST204' || // không thấy cột
+    ma === '42P01' || // undefined_table
+    ma === '42703' || // undefined_column
+    ma === '42883' || // undefined_function
+    ma === '23514' || // check_violation: constraint cũ chưa cho phép 'xoa'
+    m.includes('schema cache') ||
+    m.includes('does not exist') ||
+    m.includes('could not find')
+  );
+}
+
+/**
+ * Chạy kiểm tra cài đặt. Trả về:
+ *   { ok, data: { tong, thieu: [{nhom, ten, file}], loi: [{ten, loi}] } }
+ * ok = false chỉ khi không gọi được máy chủ.
+ */
+export async function kiemTraCaiDatDatabase() {
+  const thieu = [];
+  const loi = [];
+
+  const ketQua = await Promise.all(
+    DOI_TUONG_CAI_DAT.map(async (muc) => {
+      const kq = await chay(Promise.resolve(muc.thu()), 'kiểm tra ' + muc.ten);
+      return { muc, kq };
+    })
+  );
+
+  let matKetNoi = 0;
+
+  for (const { muc, kq } of ketQua) {
+    if (kq.ok) continue;
+
+    if (laLoiThieuDoiTuong(kq)) {
+      thieu.push({ nhom: muc.nhom, ten: muc.ten, file: muc.file });
+    } else if ((kq.tho || '').toLowerCase().includes('failed to fetch')) {
+      matKetNoi += 1;
+      loi.push({ ten: muc.ten, loi: kq.loi });
+    }
+    // Lỗi khác (RLS, phiên hết hạn...) không phải là thiếu cài đặt:
+    // đối tượng vẫn có, chỉ là không đọc được lúc này. Bỏ qua.
+  }
+
+  if (matKetNoi === DOI_TUONG_CAI_DAT.length) {
+    return {
+      ok: false,
+      data: null,
+      loi: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+    };
+  }
+
+  return {
+    ok: true,
+    data: { tong: DOI_TUONG_CAI_DAT.length, thieu, loi },
+    loi: '',
+  };
+}

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Đăng nhập · Cấp hàng bê tông TSG TNT</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="trang-dang-nhap">
+
+  <div class="dang-nhap-khung">
+
+    <main class="hop-dang-nhap">
+      <!-- Logo dùng đúng file logo ở header (LOGO_PHIEU trong js/config.js),
+           trang-dang-nhap.js sẽ gán lại src để hai nơi luôn giống nhau. -->
+      <img src="assets/logo-tsg-tnt.webp" alt="TSG-TNT" class="hop-dang-nhap__logo" id="logo">
+      <p class="hop-dang-nhap__ten">Công ty Cổ phần SX KD DV Bê tông TSG TNT</p>
+      <p class="hop-dang-nhap__phu">Hệ thống cấp hàng bê tông trộn sẵn</p>
+
+      <!-- Cảnh báo cấu hình: hiện khi chưa dán URL / anon key vào js/config.js -->
+      <div class="hop-loi" id="canh-bao-cau-hinh" hidden>
+        <strong>Chưa cấu hình kết nối.</strong>
+        Mở file <code>js/config.js</code>, dán <code>SUPABASE_URL</code> và
+        <code>SUPABASE_ANON_KEY</code> lấy từ Supabase Dashboard
+        (Project Settings → API). Lưu file rồi tải lại trang này.
+      </div>
+
+      <!-- Cảnh báo chung: tài khoản bị khóa, hết phiên, không đủ quyền -->
+      <div class="hop-canh-bao" id="canh-bao-chung" hidden></div>
+
+      <form id="form-dang-nhap" novalidate>
+        <div class="truong">
+          <label class="nhan" for="email">Email</label>
+          <input
+            class="o-nhap"
+            id="email"
+            name="email"
+            type="email"
+            inputmode="email"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="ten@congty.vn"
+            required>
+          <p class="loi-truong" id="loi-email" hidden></p>
+        </div>
+
+        <div class="truong mt">
+          <label class="nhan" for="mat-khau">Mật khẩu</label>
+          <input
+            class="o-nhap"
+            id="mat-khau"
+            name="mat-khau"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Nhập mật khẩu"
+            required>
+          <p class="loi-truong" id="loi-mat-khau" hidden></p>
+        </div>
+
+        <div class="hop-loi mt" id="loi-dang-nhap" hidden></div>
+
+        <button class="nut nut--chinh nut--icon nut--lon nut--dang-nhap" type="submit" id="nut-dang-nhap"
+                title="Đăng nhập" aria-label="Đăng nhập">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dang-nhap"></use></svg>
+        </button>
+      </form>
+    </main>
+
+  </div>
+
+  <footer class="chan-trang">
+    <span class="chan-trang__cong-ty" id="chan-trang-ten">CÔNG TY CỔ PHẦN SX KD DV BÊ TÔNG TSG TNT</span>
+    <span class="chan-trang__phai">
+      <span class="chan-trang__phien-ban">Phiên bản 0.2.0</span>
+      <span class="chan-trang__ban-quyen">© 2026 by LVT</span>
+    </span>
+  </footer>
+
+  <script type="module" src="js/trang-dang-nhap.js"></script>
+</body>
+</html>

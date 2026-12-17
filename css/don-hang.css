@@ -1,0 +1,219 @@
+/* =====================================================================
+   css/don-hang.css
+   Giao diện riêng của trang Đơn hàng.
+   Phần dùng chung (nút, ô nhập, bảng, tab, thông báo) đã có trong
+   style.css. File này chỉ thêm những thứ riêng của trang này.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. KHUNG TÌM ĐƠN HÀNG — ngày giao + tên công ty
+   Trên PC: hai ô nằm một hàng, nút Tìm / Xóa trắng bên phải.
+   Trên điện thoại: xếp dọc, nút chia đều bề ngang cho dễ bấm.
+   --------------------------------------------------------------------- */
+/* Cuộn tới form phiếu không bị thanh trên dính che mất nhãn ô đầu */
+#form-cap-hang {
+  scroll-margin-top: 60px;
+}
+
+.khu-tim .the__dau {
+  margin-bottom: 5px;
+}
+
+.form-tim {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px 8px;
+  align-items: end;
+}
+
+.form-tim .truong {
+  margin: 0;
+}
+
+.form-tim__nut {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.form-tim__nut .nut {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 720px) {
+  .form-tim {
+    grid-template-columns: minmax(170px, 220px) minmax(240px, 1fr) auto;
+  }
+
+  .form-tim__nut .nut {
+    flex: 0 0 auto;
+  }
+}
+
+/* ----- MÀN HÌNH DỌC (điện thoại): gọn một dòng -----
+   Ô ngày chiếm phần lớn bề ngang, hai nút Vuông nhỏ nằm phải.
+   Bỏ tiêu đề "Tìm đơn hàng" cho đỡ chiếm chỗ. */
+@media (max-width: 719px) {
+  .khu-tim .the__dau {
+    display: none;
+  }
+
+  .form-tim {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 6px;
+  }
+
+  .form-tim .truong {
+    min-width: 0;
+  }
+
+  .form-tim .o-nhap {
+    width: 100%;
+    min-height: 40px;
+  }
+
+  .form-tim__nut {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  /* Hai nút Vuông: 40px là cỡ bấm một tay khi đeo găng */
+  .form-tim__nut .nut--icon {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+}
+
+/* ----- TIÊU ĐỀ CĂN ĐÚNG VỚI NỘI DUNG Ô DƯỚI NÓ -----
+   style.css để tiêu đề mặc định canh TRÁI, nhưng các ô dữ liệu đã đổi
+   sang canh giữa từ trước. Ghi đè ở đây (file này nạp sau) để cột với
+   nội dung thẳng hàng nhau. Nút thao tác vẫn canh phải. */
+.bang--card thead th {
+  text-align: center;
+}
+
+.bang--card thead th:last-child {
+  text-align: right;
+}
+
+/* ----- NÚT THU GỌN MỤC TÌM ĐƠN HÀNG -----
+   Màn hình nhỏ: bấm "Thu gọn" để ẩn ô tìm, bấm "Hiện" để mở lại.
+   Trạng thái mở/gọn lưu trong phiên trình duyệt (sessionStorage). */
+.khu-tim .the__dau {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.khu-tim.gop .form-tim {
+  display: none;
+}
+
+.khu-tim.gop .the__dau {
+  margin-bottom: 0;
+}
+
+.khu-tim .the__dau h2 {
+  margin: 0;
+}
+
+/* ----- ĐANG CẤP HÀNG: ẩn mục tìm đơn hàng -----
+   Bật khi mở khu cấp hàng, tắt khi đóng (js/trang-don-hang.js). */
+.khu-tim.an-khi-cap-hang {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------
+   2. SỐ ĐƠN VÀ ĐƠN GỐC
+   Nhãn trạng thái dùng lại .nhan-trang-thai của style.css.
+   --------------------------------------------------------------------- */
+
+/* Số đơn: in đậm, dễ đọc, không xuống dòng */
+.so-don {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* Dòng ghi nguồn của đơn phát sinh */
+.nguon-don {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.67rem;
+  color: var(--mau-chu-mo);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------
+   3. CỤM NÚT TRONG BẢNG
+   --------------------------------------------------------------------- */
+.nut-hang {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* ---------------------------------------------------------------------
+   4. CHỮ BẤM ĐƯỢC TRONG BẢNG
+   Số đơn và tên công ty bấm được để mở khu cấp hàng. Trông như chữ,
+   không như nút, để bảng không rối mắt.
+   --------------------------------------------------------------------- */
+.nut-chu {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--mau-chinh);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.nut-chu:hover,
+.nut-chu:focus-visible {
+  color: var(--mau-chinh-dam);
+  text-decoration-thickness: 2px;
+}
+
+.nut-chu--dam {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------
+   5. TÓM TẮT ĐƠN TRONG KHU CẤP HÀNG
+   --------------------------------------------------------------------- */
+.cap-hang-tom-tat__muc {
+  display: inline-block;
+  margin: 0 12px 2px 0;
+  font-size: 0.82rem;
+}
+
+.cap-hang-tom-tat__nhan {
+  color: var(--mau-chu-mo);
+}
+
+/* Form cấp hàng cách phần tóm tắt một khoảng cho dễ đọc */
+#form-cap-hang {
+  margin-top: var(--khoang);
+}
+
+/* Khu cấp hàng và form tạo đơn nổi bật hơn thẻ danh sách */
+#khu-cap-hang,
+#khu-form {
+  border-color: #c9dbeb;
+  box-shadow: 0 0 0 3px rgba(21, 94, 140, 0.06), var(--bong);
+}
+
+/* ---------------------------------------------------------------------
+   6. MÀN HÌNH HẸP
+   --------------------------------------------------------------------- */
+@media (max-width: 720px) {
+  .nut-hang { justify-content: flex-start; }
+}

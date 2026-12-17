@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Công ty · Cấp hàng bê tông TSG TNT</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/don-hang.css">
+</head>
+<body>
+
+  <main class="noi-dung">
+
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Công ty</h1>
+      </div>
+      <div class="hang-nut">
+        <button class="nut nut--chinh nut--icon" type="button" id="nut-them-cong-ty"
+                title="Thêm công ty" aria-label="Thêm công ty">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-them"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="hop-canh-bao" id="khong-du-quyen" hidden>
+      <strong>Vai trò của bạn không sửa được danh sách công ty.</strong>
+      Nhờ quản trị viên hoặc điều độ thêm tên công ty mới.
+    </div>
+
+    <section class="the" id="khu-danh-sach">
+      <div class="the__dau">
+        <h2>Danh sách công ty</h2>
+        <div class="hang-nut">
+          <input class="o-nhap o-nhap--tim" id="cong-ty-tim" type="search"
+                 placeholder="Tìm tên, mã, điện thoại" aria-label="Tìm công ty">
+          <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
+            <input type="checkbox" id="hien-ngung-dung">
+            <span>Hiện công ty đã ngừng dùng</span>
+          </label>
+        </div>
+      </div>
+      <div class="khung-bang">
+        <table class="bang bang--card" id="bang-cong-ty">
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Tên công ty</th>
+              <th>Địa chỉ</th>
+              <th>Điện thoại</th>
+              <th>Trạng thái</th>
+              <th class="phai">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Form thêm / sửa công ty -->
+    <section class="the" id="khu-form-cong-ty" hidden>
+      <div class="the__dau">
+        <h2 id="tieu-de-form-cong-ty">Thêm công ty mới</h2>
+        <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-dong-form-cong-ty"
+                title="Đóng" aria-label="Đóng">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dong"></use></svg>
+        </button>
+      </div>
+
+      <form id="form-cong-ty" novalidate>
+        <div class="luoi luoi--2">
+          <div class="truong">
+            <label class="nhan" for="ct-ma">Mã công ty</label>
+            <input class="o-nhap" id="ct-ma" type="text" autocomplete="off" placeholder="KH001">
+            <p class="loi-truong" id="loi-ct-ma" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ct-ten">Tên công ty <span class="bat-buoc">*</span></label>
+            <input class="o-nhap" id="ct-ten" type="text" autocomplete="off"
+                   placeholder="Công ty TNHH...">
+            <p class="loi-truong" id="loi-ct-ten" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ct-dia-chi">Địa chỉ</label>
+            <input class="o-nhap" id="ct-dia-chi" type="text" autocomplete="off"
+                   placeholder="Số nhà, đường, phường/xã, quận/huyện">
+            <p class="loi-truong" id="loi-ct-dia-chi" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ct-dien-thoai">Điện thoại</label>
+            <input class="o-nhap" id="ct-dien-thoai" type="tel" autocomplete="off" placeholder="028...">
+            <p class="loi-truong" id="loi-ct-dien-thoai" hidden></p>
+          </div>
+        </div>
+
+        <div class="hop-loi mt" id="loi-cong-ty" hidden></div>
+
+        <div class="hang-nut mt">
+          <button class="nut nut--chinh nut--icon" type="submit" id="nut-luu-cong-ty"
+                  title="Lưu" aria-label="Lưu">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-luu"></use></svg>
+          </button>
+          <button class="nut nut--vien nut--icon" type="button" id="nut-huy-cong-ty"
+                  title="Hủy" aria-label="Hủy">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dong"></use></svg>
+          </button>
+        </div>
+      </form>
+    </section>
+
+  </main>
+
+  <script type="module" src="js/trang-cong-ty.js"></script>
+</body>
+</html>

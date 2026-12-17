@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Dữ liệu chuyến · Cấp hàng bê tông TSG TNT</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Dùng lại ô số liệu tổng hợp, nút số phiếu và dòng tổng của trang báo cáo -->
+  <link rel="stylesheet" href="css/bao-cao.css">
+  <link rel="stylesheet" href="css/du-lieu-chuyen.css">
+</head>
+<body>
+
+  <main class="noi-dung">
+
+    <!-- ============================================================
+         ĐẦU TRANG
+         ============================================================ -->
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Dữ liệu chuyến</h1>
+      </div>
+      <div class="dau-trang__cap-nhat">
+        <span class="chu-mo chu-nho" id="trang-thai-cap-nhat">—</span>
+        <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-tai-lai"
+                title="Tải lại" aria-label="Tải lại">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         KHÔNG ĐỦ QUYỀN XEM CHUYẾN CỦA TẤT CẢ TÀI XẾ
+         ============================================================ -->
+    <div class="hop-canh-bao mt" id="khong-co-quyen" hidden>
+      <strong>Vai trò của bạn không xem được dữ liệu chuyến của tất cả tài xế.</strong>
+      Dữ liệu chuyến dành cho quản trị viên, điều độ và kế toán.
+      Bạn vẫn xem và in được phiếu của mình ở trang
+      <a href="bao-cao.html">Báo cáo</a>.
+    </div>
+
+    <div id="khu-chuyen">
+
+      <!-- ============================================================
+           BẢNG ĐIỀU KHIỂN: số liệu tổng hợp TRÊN TẤT CẢ ĐƠN HÀNG
+           (không lọc theo ngày — mọi phiếu còn hiệu lực trong hệ thống)
+           ============================================================ -->
+      <section class="bang-dieu-khien" aria-label="Tổng quan chuyến">
+        <div class="the-chieu">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="assets/icons.svg#ico-xe"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Tổng số chuyến</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-so-chuyen">—</strong>
+          <span class="the-chieu__phu">không tính chuyến đã hủy</span>
+        </div>
+
+        <div class="the-chieu the-chieu--xanh">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="assets/icons.svg#ico-ghi-so"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Tổng khối lượng</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-khoi-luong">—</strong>
+          <span class="the-chieu__phu">cộng tất cả đơn hàng</span>
+        </div>
+
+        <div class="the-chieu the-chieu--la">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="assets/icons.svg#ico-loc"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Lớn / Nhỏ</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-lon-nho">—</strong>
+          <span class="the-chieu__phu">theo loại xe 8 m3 / 10 m3</span>
+        </div>
+
+        <div class="the-chieu the-chieu--tim">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="assets/icons.svg#ico-xe"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Tổng km</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-km">—</strong>
+          <span class="the-chieu__phu" id="chi-so-km-phu">tổng km các chuyến đã nhập</span>
+        </div>
+
+        <div class="the-chieu the-chieu--cam">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="assets/icons.svg#ico-tai-khoan"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">BTTD</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-bttd">—</strong>
+          <span class="the-chieu__phu">BTTD cộng dồn các chuyến</span>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           CHỌN KIỂU BẢNG
+           ============================================================ -->
+      <div class="danh-sach-tab" id="tab-chuyen" role="tablist">
+        <button class="tab dang-o" type="button" role="tab" data-xem="tai-xe" aria-selected="true">Tổng hợp theo tài xế</button>
+        <button class="tab" type="button" role="tab" data-xem="chi-tiet" aria-selected="false">Chi tiết chuyến</button>
+      </div>
+
+      <!-- ============================================================
+           BẢNG DỮ LIỆU CHUYẾN
+           ============================================================ -->
+      <section class="the the--goon">
+        <div class="the__dau">
+          <h2 id="tieu-de-bang">Tổng hợp theo tài xế</h2>
+          <span class="chu-mo chu-nho" id="so-dong-bang"></span>
+        </div>
+
+        <div class="khung-bang">
+          <table class="bang bang--card bang--chen bang--be-tro" id="bang-chuyen">
+            <thead></thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script type="module" src="js/trang-du-lieu-chuyen.js"></script>
+</body>
+</html>

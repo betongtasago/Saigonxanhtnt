@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Công trình · Cấp hàng bê tông TSG TNT</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/don-hang.css">
+</head>
+<body>
+
+  <main class="noi-dung">
+
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Công trình</h1>
+      </div>
+      <div class="hang-nut">
+        <button class="nut nut--chinh nut--icon" type="button" id="nut-them-cong-trinh"
+                title="Thêm công trình" aria-label="Thêm công trình">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-them"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="hop-canh-bao" id="khong-du-quyen" hidden>
+      <strong>Vai trò của bạn không sửa được danh sách công trình.</strong>
+      Nhờ quản trị viên hoặc điều độ thêm và chỉnh số km cho từng công trình.
+    </div>
+
+    <section class="the" id="khu-danh-sach">
+      <div class="the__dau">
+        <h2>Công trình — địa điểm — số km</h2>
+        <div class="hang-nut">
+          <input class="o-nhap o-nhap--tim" id="cong-trinh-tim" type="search"
+                 placeholder="Tìm tên công trình, địa điểm, công ty, km" aria-label="Tìm công trình">
+          <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
+            <input type="checkbox" id="hien-ngung-dung">
+            <span>Hiện mục đã ngừng dùng</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="khung-bang">
+        <table class="bang bang--card" id="bang-cong-trinh">
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Công ty</th>
+              <th>Tên công trình</th>
+              <th>Địa điểm</th>
+              <th class="giua">Số km</th>
+              <th class="giua">Trạng thái</th>
+              <th class="phai">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Form thêm / sửa công trình -->
+    <section class="the" id="khu-form-cong-trinh" hidden>
+      <div class="the__dau">
+        <h2 id="tieu-de-form-cong-trinh">Thêm công trình mới</h2>
+        <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-dong-form-cong-trinh"
+                title="Đóng" aria-label="Đóng">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dong"></use></svg>
+        </button>
+      </div>
+
+      <form id="form-cong-trinh" novalidate>
+        <div class="luoi luoi--2">
+          <div class="truong">
+            <label class="nhan" for="ct-ma">Mã</label>
+            <input class="o-nhap" id="ct-ma" type="text" autocomplete="off" placeholder="CT001">
+            <p class="loi-truong" id="loi-ct-ma" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ct-cong-ty">Công ty <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="ct-cong-ty" required>
+              <option value="">— Chọn công ty —</option>
+            </select>
+            <p class="loi-truong" id="loi-ct-cong-ty" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ct-ten">Tên công trình <span class="bat-buoc">*</span></label>
+            <input class="o-nhap" id="ct-ten" type="text" autocomplete="off"
+                   placeholder="Ví dụ: Đường Nguyễn Du">
+            <p class="loi-truong" id="loi-ct-ten" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ct-dia-diem">Địa điểm <span class="bat-buoc">*</span></label>
+            <input class="o-nhap" id="ct-dia-diem" type="text" autocomplete="off"
+                   placeholder="Số nhà, đường, phường/xã, quận/huyện">
+            <p class="loi-truong" id="loi-ct-dia-diem" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ct-so-km">Số km (từ nhà máy)</label>
+            <input class="o-nhap o-nhap--so" id="ct-so-km" type="text" inputmode="decimal"
+                   autocomplete="off" placeholder="Ví dụ: 12,5">
+            <p class="loi-truong" id="loi-ct-so-km" hidden></p>
+          </div>
+        </div>
+
+        <div class="hop-loi mt" id="loi-cong-trinh" hidden></div>
+
+        <div class="hang-nut mt">
+          <button class="nut nut--chinh nut--icon" type="submit" id="nut-luu-cong-trinh"
+                  title="Lưu" aria-label="Lưu">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-luu"></use></svg>
+          </button>
+          <button class="nut nut--vien nut--icon" type="button" id="nut-huy-cong-trinh"
+                  title="Hủy" aria-label="Hủy">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-dong"></use></svg>
+          </button>
+        </div>
+      </form>
+    </section>
+
+  </main>
+
+  <script type="module" src="js/trang-cong-trinh.js"></script>
+</body>
+</html>

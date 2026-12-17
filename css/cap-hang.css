@@ -1,0 +1,275 @@
+/* =====================================================================
+   css/cap-hang.css
+   Giao diện riêng của trang cấp hàng.
+   Phần dùng chung (nút, ô nhập, bảng, thông báo) đã có trong style.css.
+   File này chỉ thêm những thứ riêng của trang này.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. BĂNG BÁO MẠNG
+   Nằm trên cùng, luôn thấy dù cuộn tới đâu. Chỉ hiện khi cần.
+   --------------------------------------------------------------------- */
+.bang-mang {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--mau-vien);
+}
+
+.bang-mang--mat-mang {
+  background: var(--mau-canh-bao-nhat);
+  color: var(--mau-canh-bao);
+  border-bottom-color: #e6c86a;
+}
+
+.bang-mang--cho-gui {
+  background: var(--mau-chinh-nhat);
+  color: var(--mau-chinh-dam);
+  border-bottom-color: #b9d3e6;
+}
+
+.bang-mang--loi {
+  background: var(--mau-loi-nhat);
+  color: var(--mau-loi);
+  border-bottom-color: #f0b8b3;
+}
+
+.bang-mang__chu {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------------
+   2. ĐẦU TRANG — ô số phiếu sắp lập
+   --------------------------------------------------------------------- */
+.dau-trang__so {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  padding: 4px 10px;
+  border: 1px solid #cfe0ee;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ffffff, #f2f8fc);
+  box-shadow: var(--bong);
+}
+
+.dau-trang__so-nhan {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mau-chu-mo);
+  font-weight: 700;
+}
+
+.dau-trang__so-gia-tri {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  color: var(--mau-chinh-dam);
+  line-height: 1.2;
+}
+
+/* ---------------------------------------------------------------------
+   3. LƯỚI FORM
+   --------------------------------------------------------------------- */
+.luoi--2 {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .luoi--2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Ô chiếm cả hai cột */
+.truong--rong {
+  grid-column: 1 / -1;
+}
+
+/* Ô số: chữ to, dễ đọc khi nhập trên điện thoại */
+.o-nhap--so {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+/* Ô chỉ đọc: trông như chữ, không như ô nhập được */
+.o-nhap[readonly] {
+  background: var(--mau-nen-dau-bang);
+  color: var(--mau-chu-mo);
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------------
+   4. CHỮ KÝ
+   Khung vẽ và khung xem chữ ký đã cài nằm trong css/style.css
+   (trang Quản trị cũng dùng khung vẽ nhưng không nạp file này).
+   --------------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------------
+   5. THANH LƯU
+   Dính đáy màn hình trên điện thoại để không phải cuộn tìm nút Lưu.
+   --------------------------------------------------------------------- */
+.thanh-luu {
+  position: sticky;
+  bottom: 6px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--khoang);
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 5px 9px;
+  border: 1px solid var(--mau-vien);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 -4px 24px -8px rgba(16, 24, 40, 0.18), 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+
+.thanh-luu__trai {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nut--lon {
+  min-height: 40px;
+  padding-left: 16px;
+  padding-right: 16px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: 9px;
+}
+
+@media (max-width: 520px) {
+  .thanh-luu {
+    bottom: 4px;
+    padding: 6px;
+  }
+
+  .thanh-luu > .hang-nut {
+    width: 100%;
+  }
+
+  .thanh-luu > .hang-nut .nut {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   6. THẺ PHIẾU VỪA LẬP
+   --------------------------------------------------------------------- */
+.the-phieu {
+  border: 1px solid var(--mau-vien);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.the-phieu__dau {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, #eef9f3, var(--mau-thanh-cong-nhat));
+  border-bottom: 1px solid #bfe0cd;
+}
+
+.the-phieu__so {
+  font-size: 1rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--mau-thanh-cong);
+}
+
+.the-phieu__than {
+  padding: 8px 10px;
+}
+
+.the-phieu__luoi {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px 16px;
+}
+
+@media (min-width: 640px) {
+  .the-phieu__luoi {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.the-phieu__dong {
+  display: flex;
+  gap: 6px;
+  font-size: 0.82rem;
+  min-width: 0;
+}
+
+.the-phieu__nhan {
+  flex: 0 0 40%;
+  color: var(--mau-chu-mo);
+}
+
+.the-phieu__gia-tri {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+/* ---------------------------------------------------------------------
+   7. BẢNG TRÊN ĐIỆN THOẠI
+   style.css đã có lớp bang--card. Ở đây chỉ chỉnh vài chỗ riêng.
+   --------------------------------------------------------------------- */
+#bang-gan-day td:last-child,
+#bang-cho-gui td:last-child {
+  white-space: nowrap;
+}
+
+/* Số phiếu bấm được */
+.nut-so-phieu {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid #b9d3e6;
+  border-radius: 6px;
+  background: var(--mau-chinh-nhat);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mau-chinh-dam);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.nut-so-phieu:hover {
+  background: #d7e8f5;
+  border-color: var(--mau-chinh);
+}
+
+/* ---------------------------------------------------------------------
+   8. IN — trang cấp hàng không cần in
+   --------------------------------------------------------------------- */
+@media print {
+  .bang-mang,
+  .thanh-luu,
+  .dau-trang__so {
+    display: none !important;
+  }
+}

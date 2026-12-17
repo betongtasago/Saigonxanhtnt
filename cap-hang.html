@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Cấp hàng · Cấp hàng bê tông TSG TNT</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/cap-hang.css">
+</head>
+<body>
+
+  <!-- Băng báo mạng: hiện khi mất mạng hoặc còn phiếu chờ gửi -->
+  <div class="bang-mang" id="bang-mang" hidden>
+    <span class="bang-mang__chu" id="bang-mang-chu"></span>
+    <button class="nut nut--nho nut--vien nut--icon" type="button" id="nut-day-lai" hidden
+            title="Gửi lại ngay" aria-label="Gửi lại ngay">
+      <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-gui"></use></svg>
+    </button>
+  </div>
+
+  <main class="noi-dung">
+
+    <!-- ============================================================
+         ĐẦU TRANG
+         ============================================================ -->
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Cấp hàng</h1>
+      </div>
+      <div class="dau-trang__so">
+        <span class="dau-trang__so-nhan">Số phiếu sắp lập</span>
+        <strong class="dau-trang__so-gia-tri" id="so-phieu-sap-lap">—</strong>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         CẢNH BÁO KHI KHÔNG ĐƯỢC CẤP HÀNG
+         ============================================================ -->
+    <div class="hop-canh-bao mt" id="khong-duoc-cap-hang" hidden>
+      <strong>Vai trò của bạn không được lập phiếu.</strong>
+      Chỉ quản trị viên và điều độ được cấp hàng. Bạn vẫn xem và in được phiếu
+      ở trang <a href="bao-cao.html">Báo cáo</a>.
+    </div>
+
+    <!-- ============================================================
+         FORM CẤP HÀNG
+         ============================================================ -->
+    <form id="form-phieu" novalidate hidden>
+
+      <!-- ---------- 1. KHÁCH HÀNG / CÔNG TRÌNH ---------- -->
+      <section class="the">
+        <div class="the__dau">
+          <h2>1. Khách hàng và công trình</h2>
+        </div>
+
+        <div class="luoi luoi--2">
+          <div class="truong truong--rong" id="khu-don-hang">
+            <label class="nhan" for="don-hang">Đơn hàng</label>
+            <select class="o-chon" id="don-hang">
+              <option value="">— Không chọn đơn —</option>
+            </select>
+            <p class="loi-truong" id="loi-don-hang" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="cong-trinh">Công trình <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="cong-trinh" required>
+              <option value="">— Chọn công trình —</option>
+            </select>
+            <p class="loi-truong" id="loi-cong-trinh" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="khach-hang">Khách hàng <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="khach-hang" required>
+              <option value="">— Chọn khách hàng —</option>
+            </select>
+            <p class="loi-truong" id="loi-khach-hang" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="dia-diem">Địa điểm</label>
+            <input class="o-nhap" id="dia-diem" type="text" placeholder="Số nhà, đường, phường/xã, quận/huyện">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="hang-muc">Hạng mục</label>
+            <input class="o-nhap" id="hang-muc" type="text" placeholder="Ví dụ: Móng, sàn tầng 2, cột">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ngay-giao">Ngày giao bê tông <span class="bat-buoc">*</span></label>
+            <input class="o-nhap" id="ngay-giao" type="date" required>
+            <p class="loi-truong" id="loi-ngay-giao" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 2. HÀNG HÓA ---------- -->
+      <section class="the">
+        <div class="the__dau">
+          <h2>2. Hàng hóa</h2>
+        </div>
+
+        <div class="luoi luoi--2">
+          <div class="truong">
+            <label class="nhan" for="mac-be-tong">Mác bê tông <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="mac-be-tong" required>
+              <option value="">— Chọn mác —</option>
+            </select>
+            <p class="loi-truong" id="loi-mac-be-tong" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ma-mac">Mã mác</label>
+            <input class="o-nhap" id="ma-mac" type="text" readonly tabindex="-1">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="do-sut">Độ sụt</label>
+            <input class="o-nhap" id="do-sut" type="text" placeholder="10 +/-2">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="don-vi">Đơn vị</label>
+            <input class="o-nhap" id="don-vi" type="text" value="m3">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="luong-xuat">Lượng xuất <span class="bat-buoc">*</span></label>
+            <input class="o-nhap o-nhap--so" id="luong-xuat" type="text" inputmode="decimal"
+                   placeholder="Ví dụ: 7,5" required>
+            <p class="loi-truong" id="loi-luong-xuat" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="so-km">Số km chuyến</label>
+            <!-- Số km theo ĐỊA CHỈ công trình đang chọn, không theo công ty:
+                 một công ty có thể đổ bê tông ở nhiều địa chỉ, mỗi địa
+                 chỉ một số km riêng. Tự điền từ danh mục công trình, sửa
+                 được cho từng chuyến. Lưu vào phiếu để trang Dữ liệu
+                 chuyến tổng hợp km. -->
+            <input class="o-nhap o-nhap--so" id="so-km" type="text" inputmode="decimal"
+                   placeholder="Ví dụ: 12,5">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="cong-don">Cộng dồn</label>
+            <div class="gia-tri-tinh" id="cong-don">—</div>
+          </div>
+
+          <div class="truong truong--rong">
+            <label class="nhan" for="ghi-chu">Ghi chú</label>
+            <input class="o-nhap" id="ghi-chu" type="text" placeholder="Ghi chú cho chuyến này (nếu có)">
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 3. VẬN CHUYỂN ---------- -->
+      <section class="the">
+        <div class="the__dau">
+          <h2>3. Vận chuyển</h2>
+        </div>
+
+        <div class="luoi luoi--2">
+          <div class="truong">
+            <label class="nhan" for="tai-xe">Tên tài xế <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="tai-xe" required>
+              <option value="">— Chọn tài xế —</option>
+            </select>
+            <p class="loi-truong" id="loi-tai-xe" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="so-xe">Số xe <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="so-xe" required>
+              <option value="">— Chọn xe —</option>
+            </select>
+            <p class="loi-truong" id="loi-so-xe" hidden></p>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="niem-chi">Niêm chì</label>
+            <input class="o-nhap" id="niem-chi" type="text" placeholder="Số niêm chì">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="gio-khoi-hanh">Giờ khởi hành</label>
+            <input class="o-nhap" id="gio-khoi-hanh" type="time">
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 4. CHỮ KÝ NGƯỜI ĐIỀU HÀNH ----------
+           Chữ ký được cài một lần ở trang Quản trị → Chữ ký. -->
+      <section class="the">
+        <div class="the__dau">
+          <h2>4. Chữ ký người điều hành</h2>
+        </div>
+        <div class="chu-ky-da-cai">
+          <span class="chu-ky-da-cai__nhan">Chữ ký đã cài</span>
+          <img id="anh-chu-ky" class="chu-ky-da-cai__anh" alt="Chữ ký người điều hành" hidden>
+          <span class="goi-y mb-0" id="chua-cai-chu-ky">Chưa cài chữ ký.</span>
+        </div>
+      </section>
+
+      <!-- ---------- 5. LƯU ---------- -->
+      <div class="thanh-luu">
+        <div class="thanh-luu__trai">
+          <span class="nhan-trang-thai nhan-trang-thai--nhap">Nháp</span>
+          <span class="chu-mo chu-nho" id="trang-thai-luu">Chưa lưu</span>
+        </div>
+        <div class="hang-nut">
+          <button class="nut nut--vien nut--icon" type="button" id="nut-lam-moi"
+                  title="Làm mới form" aria-label="Làm mới form">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-lam-moi"></use></svg>
+          </button>
+          <button class="nut nut--chinh nut--icon nut--lon" type="submit" id="nut-luu"
+                  title="Lưu phiếu" aria-label="Lưu phiếu">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-luu"></use></svg>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- ============================================================
+         PHIẾU VỪA LẬP + DANH SÁCH GẦN ĐÂY
+         ============================================================ -->
+    <section class="the mt-lon" id="khu-vua-luu" hidden>
+      <div class="the__dau">
+        <h2>Phiếu vừa lập</h2>
+      </div>
+      <div id="noi-dung-vua-luu"></div>
+    </section>
+
+    <section class="the mt-lon">
+      <div class="the__dau">
+        <h2>Phiếu gần đây</h2>
+        <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-tai-lai"
+                title="Tải lại" aria-label="Tải lại">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
+        </button>
+      </div>
+      <div class="khung-bang">
+        <table class="bang bang--card" id="bang-gan-day">
+          <thead>
+            <tr>
+              <th>Số phiếu</th>
+              <th>Ngày giao</th>
+              <th>Khách hàng</th>
+              <th>Công trình</th>
+              <th>Mác</th>
+              <th class="phai">Lượng xuất</th>
+              <th>Trạng thái</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         PHIẾU CHỜ GỬI
+         ============================================================ -->
+    <section class="the mt-lon" id="khu-cho-gui" hidden>
+      <div class="the__dau">
+        <h2>Phiếu chờ gửi</h2>
+        <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-day-het"
+                title="Gửi tất cả" aria-label="Gửi tất cả">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-gui"></use></svg>
+        </button>
+      </div>
+      <div class="khung-bang">
+        <table class="bang bang--card" id="bang-cho-gui">
+          <thead>
+            <tr>
+              <th>Số phiếu</th>
+              <th>Ngày giao</th>
+              <th>Khách hàng</th>
+              <th class="phai">Lượng xuất</th>
+              <th>Lần thử</th>
+              <th>Lỗi gần nhất</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="js/trang-cap-hang.js"></script>
+</body>
+</html>

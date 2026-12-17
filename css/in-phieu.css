@@ -1,0 +1,394 @@
+/* =====================================================================
+   css/in-phieu.css
+   Tờ phiếu giao nhận bê tông để in — theo mẫu giấy của công ty.
+
+   KHỔ GIẤY: LETTER (8.5 x 11 inch), DỌC — cho máy in kim Epson.
+   Muốn đổi khổ giấy, sửa đúng hai chỗ:
+     1. khối @page  ->  size: Letter portrait;   (hoặc A4 portrait)
+     2. .to-in      ->  width / min-height của tờ giấy xem trước
+
+   Vì sao dùng Letter cho máy in kim: máy Epson (LQ-310, LX-300...)
+   khổ giấy mặc định trong Driver là Letter, lề hẹp. Để Letter ở đây
+   thì máy không tự thu nhỏ hay đẩy nội dung lệch sang trang khác.
+
+   Ba nguyên tắc của bản in:
+   1. Chữ đen trên nền trắng, không màu, không nền xám — máy in kim
+      chỉ in một màu, và in ra vẫn đọc rõ.
+   2. Mọi số liệu lấy ĐÚNG giá trị đã lưu trong phiếu. Không tính lại.
+   3. Dòng kẻ đủ đậm để ký tay và đóng dấu lên trên vẫn thấy rõ.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. THANH CÔNG CỤ (chỉ trên màn hình)
+   --------------------------------------------------------------------- */
+.trang-in {
+  background: #e9eef3;
+}
+
+.thanh-cong-cu {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--khoang);
+  flex-wrap: wrap;
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--mau-vien);
+  box-shadow: 0 2px 10px -6px rgba(16, 24, 40, 0.2);
+}
+
+@media (max-width: 639px) {
+  .thanh-cong-cu {
+    padding: 5px 10px;
+  }
+
+  .thanh-cong-cu .hang-nut {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+.trang-in .hop-loi {
+  max-width: 216mm;
+  margin: var(--khoang) auto;
+}
+
+/* ---------------------------------------------------------------------
+   2. TỜ PHIẾU — trên màn hình trông như tờ giấy thật
+   LETTER: 8.5in = 215.9mm, 11in = 279.4mm
+   --------------------------------------------------------------------- */
+.to-in {
+  position: relative;
+  width: 216mm;
+  min-height: 279mm;
+  margin: 10px auto;
+  padding: 10mm 12mm;
+  background: #fff;
+  border: 1px solid var(--mau-vien);
+  border-radius: 6px;
+  box-shadow: var(--bong-noi);
+  color: #000;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 11pt;
+  line-height: 1.3;
+}
+
+/* Điện thoại: thu nhỏ tờ giấy cho vừa màn hình, chỉ để xem trước */
+@media (max-width: 860px) {
+  .to-in {
+    width: 100%;
+    min-height: 0;
+    padding: var(--khoang);
+    font-size: 9pt;
+  }
+
+  .dau-phieu { grid-template-columns: 18% 1fr 20%; }
+  .dau-phieu__cong-ty { font-size: 9.5pt; }
+  .dau-phieu__loai { font-size: 11pt; }
+
+  .dong-tt__nhan { width: 40%; }
+  .dong-tt { flex-wrap: wrap; }
+
+  /* Bảng hàng hóa: giữ 7 cột nhưng chữ nhỏ lại cho khỏi tràn */
+  .bang-in { font-size: 8pt; }
+
+  .khu-ky { grid-template-columns: 1fr; gap: 4mm; }
+  .o-ky { min-height: 22mm; }
+
+  .dau-huy { font-size: 34pt; }
+}
+
+/* ---------------------------------------------------------------------
+   3. ĐẦU PHIẾU — logo | tên công ty và tên phiếu | 4 dòng số phiếu
+   --------------------------------------------------------------------- */
+.dau-phieu {
+  display: grid;
+  /* Chia theo phần trăm để tờ phiếu co giãn được ở mọi bề rộng.
+     14% + 17% tương đương 30mm + 34mm trên khổ Letter. */
+  grid-template-columns: 14% 1fr 17%;
+  gap: 0;
+  align-items: stretch;
+  border: 1pt solid #000;
+  margin-bottom: 0;
+}
+
+.dau-phieu__logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2mm;
+  border-right: 1pt solid #000;
+}
+
+.dau-phieu__logo img {
+  display: block;
+  /* Logo TSG-TNT có cả tên công ty và khẩu hiệu bên dưới, nên cần
+     cao hơn logo cũ để dòng chữ nhỏ vẫn đọc được khi in. */
+  max-width: 26mm;
+  max-height: 20mm;
+  object-fit: contain;
+}
+
+.dau-phieu__giua {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.dau-phieu__cong-ty {
+  padding: 1.5mm 2mm;
+  font-size: 12.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  border-bottom: 1pt solid #000;
+}
+
+.dau-phieu__loai {
+  padding: 1.5mm 2mm;
+  font-size: 15pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dau-phieu__so {
+  display: flex;
+  flex-direction: column;
+  border-left: 1pt solid #000;
+  font-size: 9pt;
+}
+
+.dong-so {
+  display: flex;
+  gap: 1.5mm;
+  padding: 0.6mm 2mm;
+  border-bottom: 0.75pt solid #000;
+  line-height: 1.35;
+}
+
+.dong-so:last-child { border-bottom: none; }
+
+.dong-so__nhan { flex: none; }
+.dong-so__gia-tri { font-weight: 700; }
+
+/* ---------------------------------------------------------------------
+   4. KHỐI THÔNG TIN — nhãn bên trái, hai chấm, giá trị bên phải
+   (giống mẫu giấy: không kẻ khung từng ô)
+   --------------------------------------------------------------------- */
+.khoi-thong-tin {
+  margin-top: 3mm;
+  padding-bottom: 1mm;
+  border-bottom: 1pt solid #000;
+}
+
+.dong-tt {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5mm;
+  padding: 0.5mm 0;
+  font-size: 11pt;
+  line-height: 1.45;
+}
+
+.dong-tt__nhan {
+  flex: none;
+  width: 20%;
+  min-width: 30mm;
+  font-weight: 700;
+}
+
+.dong-tt__ngan { flex: none; }
+
+.dong-tt__gia-tri {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* ---------------------------------------------------------------------
+   5. BẢNG (hàng hóa và vận chuyển)
+   --------------------------------------------------------------------- */
+.bang-in {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 10.5pt;
+}
+
+.bang-in th,
+.bang-in td {
+  padding: 1.6mm 2mm;
+  border: 1pt solid #000;
+  vertical-align: middle;
+  word-wrap: break-word;
+}
+
+.bang-in th {
+  font-size: 10pt;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+.bang-in .giua { text-align: center; }
+.bang-in .phai { text-align: right; }
+
+/* Bảng hàng hóa: dòng số liệu cao hơn để ghi tay thêm được */
+.bang-hang .dong-hang td { height: 9mm; }
+
+.bang-hang .dong-tong td {
+  font-weight: 700;
+  text-align: center;
+}
+
+.bang-hang .dong-tong .phai { text-align: right; }
+
+/* Độ rộng cột theo phần trăm (không dùng mm) để bảng không bị bóp
+   méo khi xem trên màn hình hẹp. Cột "Mác Bê Tông" nhận phần còn lại. */
+.bang-hang .cot-ma { width: 14%; }
+.bang-hang .cot-dv { width: 9%; }
+.bang-hang .cot-sut { width: 10%; }
+.bang-hang .cot-luong { width: 14%; }
+.bang-hang .cot-cong { width: 12%; }
+.bang-hang .cot-gc { width: 9%; }
+
+/* Bảng vận chuyển */
+.bang-vc { margin-top: 5mm; }
+.bang-vc .cot-vc1 { width: 42%; }
+.bang-vc .cot-vc2 { width: 36%; }
+.bang-vc .cot-vc3 { width: 22%; }
+
+.bang-vc td { height: 8mm; }
+
+.nhan-vc { font-weight: 700; }
+
+/* Ô trống bên phải: để trống cho ghi tay, vẫn có khung */
+.bang-vc .o-trong { height: auto; }
+
+/* ---------------------------------------------------------------------
+   6. KHU CHỮ KÝ — ba cột, không kẻ khung (giống mẫu giấy)
+   --------------------------------------------------------------------- */
+.khu-ky {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  margin-top: 8mm;
+  /* Không cắt khu chữ ký sang trang khác */
+  break-inside: avoid;
+}
+
+.o-ky {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 34mm;
+  padding: 0 3mm;
+  text-align: center;
+}
+
+.o-ky__chuc-danh {
+  font-size: 11pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.o-ky__goi-y {
+  font-size: 10pt;
+  font-style: italic;
+}
+
+.o-ky__trong,
+.o-ky__anh {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  flex: 1 1 auto;
+  margin-top: 2mm;
+}
+
+.o-ky__anh img {
+  max-width: 100%;
+  max-height: 24mm;
+  object-fit: contain;
+}
+
+/* ---------------------------------------------------------------------
+   7. GHI CHÚ HỦY VÀ DẤU HỦY
+   --------------------------------------------------------------------- */
+.khu-huy {
+  margin-top: 4mm;
+  padding: 2mm 3mm;
+  border: 1pt solid #000;
+  font-size: 10.5pt;
+}
+
+/* Dấu ĐÃ HỦY: in mờ chéo, không che số liệu */
+.dau-huy {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-30deg);
+  font-size: 64pt;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: rgba(0, 0, 0, 0.16);
+  border: 6pt solid rgba(0, 0, 0, 0.16);
+  padding: 4mm 10mm;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------
+   8. IN RA GIẤY
+   --------------------------------------------------------------------- */
+@media print {
+  /* LETTER cho máy in kim Epson. Đổi thành A4 portrait nếu dùng A4. */
+  @page {
+    size: Letter portrait;
+    margin: 8mm 10mm;
+  }
+
+  html,
+  body {
+    background: #fff;
+  }
+
+  .thanh-cong-cu,
+  .hop-loi {
+    display: none !important;
+  }
+
+  .to-in {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* Không để khối nào bị cắt đôi giữa hai trang */
+  .dau-phieu,
+  .khoi-thong-tin,
+  .bang-vc,
+  .khu-ky,
+  .khu-huy {
+    break-inside: avoid;
+  }
+
+  .dau-huy {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

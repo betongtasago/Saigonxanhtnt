@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="110" viewBox="0 0 320 110" role="img" aria-label="TSG-TNT">
+  <rect width="320" height="110" fill="#ffffff"/>
+  <!-- Vòng cung xanh: bản tạm, thay bằng logo thật của công ty -->
+  <g fill="none" stroke="#1f5f8b" stroke-width="7" stroke-linecap="round">
+    <path d="M40 58c0-16 13-29 29-29s29 13 29 29"/>
+    <path d="M52 58c0-9 7-17 17-17s17 8 17 17"/>
+  </g>
+  <circle cx="69" cy="52" r="6" fill="#1f5f8b"/>
+  <text x="118" y="52" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" fill="#1f5f8b" letter-spacing="1">TSG-TNT</text>
+  <text x="120" y="76" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#5b6470" letter-spacing="0.5">CÔNG TY CỔ PHẦN ĐẦU TƯ TSGTNT</text>
+</svg>

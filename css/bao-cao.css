@@ -1,0 +1,117 @@
+/* =====================================================================
+   css/bao-cao.css — trang Báo cáo và Dữ liệu chuyến
+   (1) Thanh tìm gọn giống trang Đơn hàng
+   (2) Số liệu căn giữa ngay dưới tiêu đề cột
+   ===================================================================== */
+
+/* ----- 1. FORM TÌM GỌN: lưới ngang trên một hàng, nút sát phải ----- */
+/* Giống .form-tim của trang Đơn hàng: trên màn rộng các ô nằm chung một
+   hàng, nút Tìm / Xóa trắng nằm cuối hàng. */
+.form-loc-gon {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px 8px;
+  align-items: end;
+}
+
+.form-loc-gon .truong {
+  margin: 0;
+}
+
+.form-loc-gon__nut {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.form-loc-gon__nut .nut {
+  flex: 1 1 auto;
+}
+
+/* Màn trung: từ ngày + đến ngày + tìm kiếm chung một hàng */
+@media (min-width: 720px) {
+  .form-loc-gon {
+    grid-template-columns: repeat(2, minmax(150px, 200px)) 1fr auto;
+  }
+
+  /* Dữ liệu chuyến: 2 ô ngày + 1 chọn tài xế + nút */
+  .form-loc-gon--3 {
+    grid-template-columns: repeat(2, minmax(150px, 200px)) minmax(180px, 1fr) auto;
+  }
+
+  .form-loc-gon__nut .nut {
+    flex: 0 0 auto;
+  }
+}
+
+/* Màn rộng: Báo cáo có thêm 5 ô chọn -> xuống hàng第二, vẫn gọn */
+@media (min-width: 1100px) {
+  .form-loc-gon {
+    grid-template-columns:
+      repeat(2, minmax(150px, 190px)) minmax(190px, 1fr)
+      repeat(4, minmax(150px, 200px)) auto;
+  }
+}
+
+/* ----- 2. SỐ LIỆU CĂN GIỮA DƯỚI TIÊU ĐỀ CỘT ----- */
+/* Cột số (th có class .phai) hiện căn giữa tiêu đề; ô số bên dưới đã
+   căn phải theo .phai. Căn giữa cả tiêu đề lẫn ô số để số nằm ngay
+   dưới chữ tiêu đề cho dễ đọc. */
+.bang thead th.phai,
+.bang thead th.giua {
+  text-align: center;
+}
+
+.bang tbody td.phai,
+.bang tfoot td.phai,
+.bang tbody td.giua,
+.bang tfoot td.giua {
+  text-align: center;
+}
+
+/* ----- 3. TRANG BÁO CÁO: bảng gọn + tên công ty bấm được ----- */
+/* Bảng báo cáo dùng lớp .the--goon (khai báo ở du-lieu-chuyen.css).
+   Tên công ty là nút chữ: giống chữ thường nhưng màu xanh và gạch
+   chân mờ, bấm vào hiện danh sách chuyến của công ty. */
+.lien-ket-ten {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: #1d4e79;
+  text-align: left;
+  cursor: pointer;
+  border-bottom: 1px dotted #1d4e79;
+}
+
+.lien-ket-ten:hover {
+  color: #0d7c6c;
+  border-bottom-color: #0d7c6c;
+}
+
+/* Nút "Xuất Excel": chữ phải hiện đủ, không ép thành nút vuông.
+   (.nut--icon trong style.css đặt width theo chiều cao nút.) */
+.nut--vien-chu {
+  width: auto;
+  min-height: var(--cao-nut);
+  padding: 0 12px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Dòng Tổng cũng căn giữa theo cột số */
+.bang tfoot td.phai {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Trên điện thoại bảng dạng thẻ (td có data-label): nhãn trái, giá trị
+   phải như cũ — không ép giữa để khỏi lệch nhãn. */
+@media (max-width: 719px) {
+  .bang--card thead th.phai,
+  .bang--card tbody td.phai,
+  .bang--card tfoot td.phai {
+    text-align: right;
+  }
+}

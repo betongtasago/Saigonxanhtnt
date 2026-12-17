@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Báo cáo ngày · Cấp hàng bê tông TSG TNT</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/du-lieu-chuyen.css">
+  <link rel="stylesheet" href="css/bao-cao.css">
+</head>
+<body>
+
+  <main class="noi-dung">
+
+    <!-- ============================================================
+         ĐẦU TRANG
+         ============================================================ -->
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Báo cáo ngày</h1>
+      </div>
+      <div class="dau-trang__cap-nhat">
+        <span class="chu-mo chu-nho" id="trang-thai-cap-nhat">—</span>
+        <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-lam-moi"
+                title="Tải lại" aria-label="Tải lại">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         KHÔNG ĐỦ QUYỀN XEM BÁO CÁO
+         ============================================================ -->
+    <div class="hop-canh-bao mt" id="khong-co-quyen" hidden>
+      <strong>Vai trò của bạn không được xem báo cáo.</strong>
+      Báo cáo dành cho quản trị viên, điều độ và kế toán.
+      Bạn vẫn xem và in được phiếu của mình ở trang
+      <a href="don-hang.html">Đơn hàng</a>.
+    </div>
+
+    <div id="khu-bao-cao">
+
+      <!-- ============================================================
+           CHỌN NGÀY — chỉ MỘT ngày, không bộ lọc khác
+           ============================================================ -->
+      <section class="the mt khu-tim">
+        <div class="the__dau">
+          <h2>Chọn ngày báo cáo</h2>
+          <div class="hang-nut">
+            <button class="nut nut--vien nut--nho" type="button" id="nut-hom-nay">Hôm nay</button>
+            <button class="nut nut--chinh nut--vien-chu" type="button" id="nut-xuat-excel"
+                    title="Xuất Excel theo mẫu báo cáo sản xuất">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-xuat"></use></svg>
+              Xuất Excel
+            </button>
+          </div>
+        </div>
+
+        <form id="form-loc" class="form-loc-gon" novalidate>
+          <div class="truong">
+            <label class="nhan" for="ngay-bao-cao">Ngày giao bê tông</label>
+            <input class="o-nhap" id="ngay-bao-cao" type="date" required>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="loc-tim-kiem">Tìm nhanh</label>
+            <input class="o-nhap" id="loc-tim-kiem" type="search"
+                   placeholder="Công ty, công trình, mác, NV giao nhận, tài xế">
+          </div>
+
+          <div class="form-loc-gon__nut">
+            <button class="nut nut--chinh nut--icon" type="submit" id="nut-loc"
+                    title="Tìm" aria-label="Tìm">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tim"></use></svg>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ============================================================
+           BẢNG ĐIỀU KHIỂN: KL SẢN XUẤT NGÀY / LŨY KẾ THÁNG / LŨY KẾ NĂM
+           (thẻ cùng kiểu với trang Dữ liệu chuyến)
+           ============================================================ -->
+      <section class="bang-dieu-khien" aria-label="Khối lượng sản xuất">
+        <div class="the-chieu the-chieu--xanh">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="assets/icons.svg#ico-bay-ngay"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">KL sản xuất ngày</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-khoi-luong">—</strong>
+          <span class="the-chieu__phu" id="chi-so-ngay-phu">không tính chuyến đã hủy</span>
+        </div>
+
+        <div class="the-chieu the-chieu--la">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="assets/icons.svg#ico-thang-nay"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Lũy kế tháng</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-luy-ke-thang">—</strong>
+          <span class="the-chieu__phu" id="chi-so-thang-phu">từ đầu tháng đến ngày đang xem</span>
+        </div>
+
+        <div class="the-chieu the-chieu--to">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="assets/icons.svg#ico-lich"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Lũy kế năm</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-luy-ke-nam">—</strong>
+          <span class="the-chieu__phu" id="chi-so-nam-phu">từ đầu năm đến ngày đang xem</span>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           BẢNG BÁO CÁO NGÀY (dùng bảng gọn .the--goon của Dữ liệu chuyến)
+           ============================================================ -->
+      <section class="the the--goon">
+        <div class="the__dau">
+          <h2 id="tieu-de-bang">Báo cáo cấp bê tông trong ngày</h2>
+          <span class="chu-mo chu-nho" id="so-dong-bang"></span>
+        </div>
+
+        <div class="khung-bang">
+          <table class="bang bang--card" id="bang-bao-cao">
+            <thead></thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script type="module" src="js/trang-bao-cao.js"></script>
+</body>
+</html>

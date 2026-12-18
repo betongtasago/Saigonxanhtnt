@@ -30,9 +30,12 @@
 
   <!-- ============================================================
        TỜ PHIẾU CÂN XE — in khổ LETTER, máy in kim.
-       - Toàn bộ nội dung dồn lên 1/2 trang đầu; chữ ký nằm ngay
-         dưới khối thông tin, không đẩy xuống cuối trang.
-       - Hàng "Số Xe / Biển số xe" nằm cùng hàng với "Số phiếu".
+       Bố cục theo mẫu chỉnh tay 18/12/2026:
+       - Số phiếu: canh giữa, một mình ngay dưới tiêu đề.
+       - Số Xe (biển số): dòng đầu bảng, bên PHẢI, cùng hàng với
+         Khách Hàng.
+       - Khách Hàng: ô giá trị rộng, tên dài xuống dòng.
+       - Chữ ký NGƯỜI CÂN XE | TÀI XẾ | THỦ KHO: ngay dưới bảng.
        ============================================================ -->
   <main class="to-in" id="to-in" hidden>
 
@@ -44,11 +47,9 @@
 
     <h1 class="tieu-de-can">PHIẾU CÂN XE</h1>
 
-    <!-- ---------- Số phiếu + Số xe + Biển số: cùng MỘT hàng ---------- -->
+    <!-- ---------- Số phiếu: canh giữa ---------- -->
     <div class="dau-so-phieu">
-      <span class="o-so-phieu">Số phiếu: <strong id="so-phieu">—</strong></span>
-      <span class="o-so-xe">Số Xe: <strong id="so-xe"></strong></span>
-      <span class="o-bien-so">Biển số xe: <strong id="bien-so-xe"></strong></span>
+      Số phiếu: <strong id="so-phieu">—</strong>
     </div>
 
     <!-- ---------- Thông tin chính: 2 cột, KHÔNG kẻ bảng ---------- -->
@@ -62,21 +63,22 @@
         <col class="cot-gtri">
       </colgroup>
       <tbody>
+        <!-- Dòng 1: Khách Hàng (trải ngang) | Số Xe : biển số -->
         <tr>
           <td class="nhan">Khách Hàng</td>
           <td class="dau">:</td>
           <td class="gia-tri" id="id-khach-hang"><span id="khach-hang"></span></td>
-          <td class="nhan">Tên Kho</td>
+          <td class="nhan">Số Xe</td>
           <td class="dau">:</td>
-          <td class="gia-tri" id="ten-kho"></td>
+          <td class="gia-tri" id="id-so-xe"><span id="so-xe"></span></td>
         </tr>
         <tr>
           <td class="nhan">Tên Hàng</td>
           <td class="dau">:</td>
           <td class="gia-tri" id="id-ten-hang"><span id="ten-hang"></span></td>
-          <td></td>
-          <td></td>
-          <td></td>
+          <td class="nhan">Tên Kho</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="ten-kho"></td>
         </tr>
         <tr>
           <td class="nhan">Khối Lượng Tổng :</td>

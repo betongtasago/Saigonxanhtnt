@@ -1,0 +1,232 @@
+/* =====================================================================
+   css/in-can-xe.css
+   Tờ phiếu cân xe để in — theo mẫu giấy của công ty.
+
+   KHỔ GIẤY: A4 portrait (210mm x 297mm) — máy in thường.
+   Muốn đổi khổ giấy, sửa đúng hai chỗ:
+     1. khối @page  ->  size: A4 portrait;   (hoặc Letter)
+     2. .to-in      ->  width / min-height của tờ giấy xem trước
+
+   Ba nguyên tắc của bản in:
+   1. Chữ đen trên nền trắng, không màu, không nền xám — máy in đen trắng.
+   2. Mọi số liệu lấy ĐÚNG giá trị đã lưu trong can_xe. Không tính lại.
+   3. Dòng kẻ đủ đậm để ký tay và đóng dấu lên trên vẫn thấy rõ.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. THANH CÔNG CỤ (chỉ trên màn hình)
+   --------------------------------------------------------------------- */
+.trang-in {
+  background: #e9eef3;
+}
+
+.thanh-cong-cu {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--khoang);
+  flex-wrap: wrap;
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--mau-vien);
+  box-shadow: 0 2px 10px -6px rgba(16, 24, 40, 0.2);
+}
+
+@media (max-width: 639px) {
+  .thanh-cong-cu {
+    padding: 5px 10px;
+  }
+
+  .thanh-cong-cu .hang-nut {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+.trang-in .hop-loi {
+  max-width: 216mm;
+  margin: var(--khoang) auto;
+}
+
+/* ---------------------------------------------------------------------
+   2. TỜ PHIẾU — trên màn hình trông như tờ giấy thật
+   A4: 210mm x 297mm
+   --------------------------------------------------------------------- */
+.to-in {
+  position: relative;
+  width: 210mm;
+  min-height: 297mm;
+  margin: 10px auto;
+  padding: 15mm 20mm;
+  background: #fff;
+  border: 1px solid var(--mau-vien);
+  border-radius: 6px;
+  box-shadow: var(--bong-noi);
+  color: #000;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 11pt;
+  line-height: 1.4;
+}
+
+/* Điện thoại: thu nhỏ tờ giấy cho vừa màn hình, chỉ để xem trước */
+@media (max-width: 860px) {
+  .to-in {
+    width: 100%;
+    min-height: 0;
+    padding: var(--khoang);
+    font-size: 9pt;
+  }
+
+  .dau-trang-can__cong-ty { font-size: 10pt; }
+  .tieu-de-can { font-size: 14pt; }
+
+  .bang-can { font-size: 9pt; }
+  .bang-can td { padding: 1.2mm; }
+}
+
+/* ---------------------------------------------------------------------
+   3. ĐẦU TRANG — công ty và địa chỉ
+   --------------------------------------------------------------------- */
+.dau-trang-can {
+  text-align: center;
+  margin-bottom: 4mm;
+}
+
+.dau-trang-can__cong-ty {
+  font-size: 12pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  margin-bottom: 1mm;
+}
+
+.dau-trang-can__dia-chi {
+  font-size: 10pt;
+}
+
+/* ---------------------------------------------------------------------
+   4. TIÊU ĐỀ VÀ SỐ PHIẾU
+   --------------------------------------------------------------------- */
+.tieu-de-can {
+  font-size: 16pt;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin: 6mm 0 3mm;
+}
+
+.so-phieu-can {
+  text-align: center;
+  font-size: 11pt;
+  margin-bottom: 5mm;
+}
+
+.so-phieu-can strong {
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------
+   5. BẢNG THÔNG TIN
+   --------------------------------------------------------------------- */
+.bang-can {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11pt;
+  margin-bottom: 4mm;
+}
+
+.bang-can td {
+  padding: 1.8mm 2mm;
+  border: 1pt solid #000;
+  vertical-align: middle;
+}
+
+.bang-can .nhan {
+  font-weight: 700;
+  width: 30%;
+}
+
+.bang-can .gia-tri {
+  text-align: left;
+}
+
+.bang-can .so-lon {
+  font-size: 12pt;
+  font-weight: 700;
+}
+
+/* Bảng mốc thời gian */
+.bang-can--gio {
+  margin-bottom: 6mm;
+}
+
+.bang-can--gio .nhan {
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------
+   6. GHI CHÚ
+   --------------------------------------------------------------------- */
+.khoi-ghi-chu {
+  margin-top: 6mm;
+  padding: 3mm;
+  border: 1pt solid #000;
+  min-height: 20mm;
+}
+
+.khoi-ghi-chu__tieu-de {
+  font-size: 11pt;
+  font-weight: 700;
+  margin-bottom: 2mm;
+}
+
+.khoi-ghi-chu__noi-dung {
+  font-size: 10.5pt;
+  min-height: 14mm;
+}
+
+/* ---------------------------------------------------------------------
+   7. IN RA GIẤY
+   --------------------------------------------------------------------- */
+@media print {
+  /* A4 portrait cho máy in thường. Đổi thành Letter nếu cần. */
+  @page {
+    size: A4 portrait;
+    margin: 10mm 15mm;
+  }
+
+  html,
+  body {
+    background: #fff;
+  }
+
+  .thanh-cong-cu,
+  .hop-loi {
+    display: none !important;
+  }
+
+  .to-in {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* Không để khối nào bị cắt đôi giữa hai trang */
+  .dau-trang-can,
+  .tieu-de-can,
+  .bang-can,
+  .khoi-ghi-chu {
+    break-inside: avoid;
+  }
+}

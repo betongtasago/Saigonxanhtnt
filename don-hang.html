@@ -287,6 +287,19 @@
               <th class="phai">Số km</th>
               <th>Tài xế</th>
               <th>Số xe</th>
+              <th>Cân</th>
+              <th>Trạng thái</th>
+              <th></th>
+            </tr>
+          </thead>
+          <thead>
+            <tr>
+              <th>Số phiếu</th>
+              <th>Ngày giao</th>
+              <th class="phai">Lượng xuất</th>
+              <th class="phai">Số km</th>
+              <th>Tài xế</th>
+              <th>Số xe</th>
               <th>Trạng thái</th>
               <th></th>
             </tr>
@@ -294,6 +307,70 @@
           <tbody></tbody>
         </table>
       </div>
+
+      <!-- ---------- Form nhập phiếu cân (ẩn mặc định, hiện khi bấm nút) ---------- -->
+      <div class="form-can-xe" id="form-can-xe" hidden>
+        <h3 class="mt-lon">Nhập phiếu cân cho chuyến</h3>
+        <form id="cap-hang-can-form" novalidate>
+          <div class="luoi luoi--2">
+            <div class="truong">
+              <label class="nhan" for="can-so-can">Số phiếu cân <span class="bat-buoc">*</span></label>
+              <input class="o-nhap" id="can-so-can" type="text" placeholder="Ví dụ: 169195" required>
+              <p class="loi-truong" id="loi-can-so-can" hidden></p>
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="can-loai-can">Loại cân <span class="bat-buoc">*</span></label>
+              <select class="o-chon" id="can-loai-can" required>
+                <option value="xuat">Xuất</option>
+                <option value="nhap">Nhập</option>
+              </select>
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="can-khoi-luong-tong">Khối Lượng Tổng (kg) <span class="bat-buoc">*</span></label>
+              <input class="o-nhap o-nhap--so" id="can-khoi-luong-tong" type="text" inputmode="decimal"
+                     placeholder="Ví dụ: 33909" required>
+              <p class="goi-y">Cân + hàng, đọc trên cân. Ví dụ: 33,909 kg hoặc 33909</p>
+              <p class="loi-truong" id="loi-can-khoi-luong-tong" hidden></p>
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="can-khoi-luong-xe">Khối Lượng Xe (kg) <span class="bat-buoc">*</span></label>
+              <input class="o-nhap o-nhap--so" id="can-khoi-luong-xe" type="text" inputmode="decimal"
+                     placeholder="Ví dụ: 14370" required>
+              <p class="goi-y">Bì xe rỗng, đọc trên cân. Ví dụ: 14,370 kg hoặc 14370</p>
+              <p class="loi-truong" id="loi-can-khoi-luong-xe" hidden></p>
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="can-ngay-vao">Ngày cân vào</label>
+              <input class="o-nhap" id="can-ngay-vao" type="datetime-local">
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="can-ngay-ra">Ngày cân ra</label>
+              <input class="o-nhap" id="can-ngay-ra" type="datetime-local">
+            </div>
+
+            <div class="truong">
+              <label class="nhan" for="can-ten-kho">Tên kho</label>
+              <input class="o-nhap" id="can-ten-kho" type="text" placeholder="(thường để trống)">
+            </div>
+
+            <div class="truong truong--rong">
+              <label class="nhan" for="can-ghi-chu">Ghi chú</label>
+              <input class="o-nhap" id="can-ghi-chu" type="text" placeholder="Ghi chú cho phiếu cân này (nếu có)">
+            </div>
+          </div>
+
+          <div class="hang-nut mt-lon">
+            <button class="nut nut--vien nut--lon" type="button" id="nut-huy-can">Hủy</button>
+            <button class="nut nut--chinh nut--lon" type="submit" id="nut-luu-can">Lưu phiếu cân</button>
+          </div>
+        </form>
+      </div>
+
     </section>
 
     <!-- ============================================================

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>In phiếu cân · Cấp hàng bê tông TSG TNT</title>
+  <!-- Icon tieu de trang (favicon): thu nho tu assets/icon.png, 64px ~5KB -->
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/in-can-xe.css">
+</head>
+<body class="trang-in">
+
+  <!-- ============================================================
+       THANH CÔNG CỤ — chỉ hiện trên màn hình, không in
+       ============================================================ -->
+  <div class="thanh-cong-cu">
+    <a class="nut nut--vien nut--icon" href="don-hang.html" title="Về trang đơn hàng" aria-label="Về trang đơn hàng">
+      <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-quay-lai"></use></svg>
+    </a>
+    <div class="hang-nut">
+      <button class="nut nut--chinh nut--icon" type="button" id="nut-in" title="In phiếu cân" aria-label="In phiếu cân">
+        <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-in"></use></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Thông báo khi không mở được phiếu cân -->
+  <div class="hop-loi" id="thong-bao" hidden></div>
+
+  <!-- ============================================================
+       TỜ PHIẾU CÂN XE — theo mẫu giấy của công ty
+       ============================================================ -->
+  <main class="to-in" id="to-in" hidden>
+
+    <!-- ---------- Công ty (in đậm, trên tiêu đề) ---------- -->
+    <div class="dau-trang-can">
+      <div class="dau-trang-can__cong-ty" id="ten-cong-ty">CÔNG TY CỔ PHẦN SX KD DV BÊ TÔNG TSG TNT</div>
+      <div class="dau-trang-can__dia-chi" id="dia-chi">Địa chỉ: Lô B3-4, Đường DB2, KCN Thành Thành Công, P.Trảng Bàng, Tỉnh Tây Ninh.</div>
+    </div>
+
+    <h1 class="tieu-de-can">PHIẾU CÂN XE</h1>
+    <div class="so-phieu-can">
+      Số phiếu: <strong id="so-phieu">—</strong>
+    </div>
+
+    <!-- ---------- Thông tin chính ---------- -->
+    <table class="bang-can">
+      <colgroup>
+        <col class="cot-nhan">
+        <col>
+        <col class="cot-nhan">
+        <col>
+      </colgroup>
+      <tbody>
+        <tr>
+          <td class="nhan">Khách Hàng</td>
+          <td class="gia-tri">:</td>
+          <td class="gia-tri" id="khach-hang"></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td class="nhan">Tên hàng</td>
+          <td>:</td>
+          <td class="gia-tri" id="ten-hang"></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td class="nhan">Số Xe</td>
+          <td>:</td>
+          <td class="gia-tri" id="so-xe"></td>
+          <td class="nhan">Tên Kho</td>
+        </tr>
+        <tr>
+          <td class="nhan">Khối Lượng Tổng</td>
+          <td>:</td>
+          <td class="gia-tri so-lon" id="khoi-luong-tong"></td>
+          <td class="gia-tri" id="ten-kho"></td>
+        </tr>
+        <tr>
+          <td class="nhan">Khối Lượng Xe</td>
+          <td>:</td>
+          <td class="gia-tri so-lon" id="khoi-luong-xe"></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td class="nhan">Khối Lượng Hàng</td>
+          <td>:</td>
+          <td class="gia-tri so-lon" id="khoi-luong-hang"></td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- ---------- Mốc thời gian ---------- -->
+    <table class="bang-can bang-can--gio">
+      <colgroup>
+        <col class="cot-nhan">
+        <col>
+        <col class="cot-nhan">
+        <col>
+      </colgroup>
+      <tbody>
+        <tr>
+          <td class="nhan">Ngày Cân Vào</td>
+          <td>:</td>
+          <td class="gia-tri" id="ngay-can-vao"></td>
+          <td class="nhan">giờ cân vào</td>
+        </tr>
+        <tr>
+          <td class="nhan">Ngày Cân Ra</td>
+          <td>:</td>
+          <td class="gia-tri" id="ngay-can-ra"></td>
+          <td class="nhan">giờ cân ra</td>
+        </tr>
+        <tr>
+          <td class="nhan">Loại cân</td>
+          <td>:</td>
+          <td class="gia-tri" id="loai-can"></td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- ---------- Ghi chú ---------- -->
+    <div class="khoi-ghi-chu">
+      <div class="khoi-ghi-chu__tieu-de">GHI CHÚ</div>
+      <div class="khoi-ghi-chu__noi-dung" id="ghi-chu"></div>
+    </div>
+
+  </main>
+
+  <script type="module" src="js/trang-in-can-xe.js"></script>
+</body>
+</html>

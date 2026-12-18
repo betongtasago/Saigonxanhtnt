@@ -1048,6 +1048,155 @@ export async function docDanhSachChuyen(loc = {}) {
   return chay(q, 'tải dữ liệu chuyến');
 }
 
+
+// =====================================================================
+// PHIẾU CÂN XE — đọc và ghi bảng can_xe
+//
+// VÌ SAO TÁCH RIÊNG KHỎI PHIẾU:
+//   Phiếu cân do CÂN CÂY CÂN phát ra, không phải do công ty lập. Số liệu
+//   cân không thuộc về chứng từ giao nhận, và có thể phải sửa sau khi cân
+//   lại. Tách bảng riêng: sửa số cân không làm đụng phiếu giao nhận, và
+//   ngược lại.
+//
+// KHỐI LƯỢNG HÀNG KHÔNG Ở ĐÂY:
+//   cột khoi_luong_hang do Postgres TỰ TRỪ (generated ... stored) từ
+//   khoi_luong_tong - khoi_luong_xe. Xem sql/25-phiieu-can-xe.sql.
+//   Code ở đây không được phép gửi cột đó lên — gửi là lỗi 42501 hoặc
+//   Postgres từ chối vì cột generated không ghi được.
+// =====================================================================
+
+/** Cột được phép ghi vào can_xe. khoi_luong_hang KHÔNG có ở đây. */
+const COT_GHI_CAN = [
+  'id', 'don_hang_id', 'phieu_id',
+  'so_can', 'loai_can', 'ngay_can_vao', 'ngay_can_ra',
+  'khoi_luong_tong', 'khoi_luong_xe',
+  'ten_kho', 'ghi_chu',
+  'nguoi_tao_ten', 'created_by',
+];
+
+/** Cột cho phép null (khác với chuỗi rỗng). */
+const COT_NULL_CAN = new Set([
+  'don_hang_id', 'phieu_id', 'ngay_can_vao', 'ngay_can_ra',
+  'khoi_luong_tong', 'khoi_luong_xe', 'created_by',
+]);
+
+/**
+ * Làm sạch dữ liệu phiếu cân trước khi gửi lên.
+ * - Số kg: nhận "33909", "33.909,5", "33909.5" (xem js/doc-so.js).
+ *   Sai thì trả null — cột cho phép null — thay vì để Postgres từ chối cả
+ *   bản ghi.
+ * - Giữ 3 chữ số thập phân: cân cây cân đến gam (33,909 kg = 33 kg 909 g).
+ */
+function lamSachCan(duLieu) {
+  const ra = {};
+  for (const cot of COT_GHI_CAN) {
+    const goc = duLieu[cot];
+    if (goc === undefined) continue;
+    let v = typeof goc === 'string' ? goc.trim() : goc;
+
+    if (cot === 'khoi_luong_tong' || cot === 'khoi_luong_xe') {
+      const n = docSo(v);
+      v = Number.isFinite(n) && n >= 0 ? Math.round(n * 1000) / 1000 : null;
+    }
+
+    if (v === '') v = null;
+    // Cột chữ để trống thì gửi chuỗi rỗng, không gửi null.
+    if (v === null && !COT_NULL_CAN.has(cot)) v = '';
+    ra[cot] = v;
+  }
+  return ra;
+}
+
+/**
+ * Lập một phiếu cân mới. id do Postgres cấp (gen_random_uuid).
+ * Trả về { ok, data, loi, ma }. ma = '23505' là trùng một chuyến đã cân.
+ */
+export async function taoPhiieuCan(duLieu) {
+  const sach = lamSachCan(duLieu);
+
+  if (!sach.don_hang_id) {
+    return { ok: false, data: null, loi: 'Thiếu đơn hàng của chuyến.', ma: '', tho: '' };
+  }
+  // Không có số kg nào thì chưa có gì để in — chặn sớm cho có câu báo rõ.
+  if (sach.khoi_luong_tong === null && sach.khoi_luong_xe === null) {
+    return {
+      ok: false,
+      data: null,
+      loi: 'Chưa nhập Khối Lượng Tổng hoặc Khối Lượng Xe.',
+      ma: '',
+      tho: '',
+    };
+  }
+
+  const kq = await chay(
+    supabase.from('can_xe').insert(sach).select('*').single(),
+    'lập phiếu cân'
+  );
+  if (!kq.ok) return kq;
+  return kemAmThanh(kq);
+}
+
+/** Sửa một phiếu cân đã lập. */
+export async function suaPhiieuCan(id, duLieu) {
+  const sach = lamSachCan(duLieu);
+  delete sach.id;
+
+  if (!Object.keys(sach).length) {
+    return { ok: false, data: null, loi: 'Không có gì để cập nhật.', ma: '', tho: '' };
+  }
+
+  const kq = await chay(
+    supabase.from('can_xe').update(sach).eq('id', id).select('*').single(),
+    'cập nhật phiếu cân'
+  );
+  if (!kq.ok) return kq;
+  return kemAmThanh(kq);
+}
+
+/** Xóa phiếu cân. Chỉ quản trị viên xóa được (RLS chặn). */
+export async function xoaPhiieuCan(id) {
+  const kq = await chay(
+    supabase.from('can_xe').delete().eq('id', id).select('id'),
+    'xóa phiếu cân'
+  );
+  if (!kq.ok) return kq;
+  return kemAmThanh(kq, { xoa: true });
+}
+
+/**
+ * Đọc các phiếu cân của một đơn hàng. Phiếu cân luôn gắn với một đơn,
+ * nên donHangId bắt buộc.
+ */
+export async function docPhieuCuaDonCan(donHangId) {
+  if (!donHangId) return { ok: true, data: [], loi: '', ma: '', tho: '' };
+
+  return chay(
+    supabase
+      .from('can_xe')
+      .select(
+        'id, don_hang_id, phieu_id, so_can, loai_can, ngay_can_vao, ngay_can_ra, ' +
+          'khoi_luong_tong, khoi_luong_xe, khoi_luong_hang, ten_kho, ghi_chu, ' +
+          'nguoi_tao_ten, created_at, updated_at'
+      )
+      .eq('don_hang_id', donHangId)
+      .order('created_at', { ascending: true }),
+    'tải phiếu cân của đơn hàng'
+  );
+}
+
+/**
+ * Gom danh sách phiếu cân thành Map theo phieu_id, để bảng phiếu tra
+ * nhanh thay vì gọi lại database cho từng dòng.
+ * Phiếu chưa gắn vào chuyến nào (phieu_id null) thì bỏ qua.
+ */
+export function mapPhieuCanTheoPhieu(dsCan) {
+  const map = new Map();
+  for (const c of dsCan || []) {
+    if (c && c.phieu_id) map.set(c.phieu_id, c);
+  }
+  return map;
+}
+
 /**
  * Đọc các đơn hàng còn hiệu lực, để chọn khi lập phiếu.
  * Gồm cả đơn chính và đơn phát sinh; chỉ lấy các cột cần điền vào form.

@@ -183,16 +183,21 @@
     </section>
 
 
-    <!-- ================= TAB: CHẤM CÔNG THEO THÁNG =================
+    <!-- ================= TAB: CHẤM CÔNG THEO NGÀY =================
          Tab riêng, không nằm trong Danh mục: đây là dữ liệu hành chính
          theo từng tháng của từng tài xế, thay đổi theo mỗi tháng — khác
          loại dữ liệu danh mục chỉ đổi khi có người sửa danh mục.
+
+         Lưới ngày do js/cham-cong.js dựng: người chấm bấm vào từng ngày
+         để tích Công / Nghỉ / Không phép / Trễ / Về sớm. Số liệu tự
+         đếm, không ai gõ số.
          -->
 
     <section id="khu-cham-cong" role="tabpanel" hidden>
       <div class="the">
         <div class="the__dau">
-          <h2>Chấm công theo tháng</h2>
+          <h2>Chấm công theo ngày</h2>
+
           <div class="hang-nut">
             <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
               <span>Tháng</span>
@@ -206,18 +211,25 @@
                     title="Tháng sau" aria-label="Tháng sau">
               <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
             </button>
+
+            <!-- Hai kiểu xem. Bảng "Cả năm" cho thấy 12 tháng của một
+                 người trên một màn hình, dùng để tra và đối chiếu. -->
+            <button class="nut nut--vien nut--nho dang-o" type="button" id="nut-che-do-thang">
+              Một tháng
+            </button>
+            <button class="nut nut--vien nut--nho" type="button" id="nut-che-do-nam">
+              Cả năm
+            </button>
           </div>
         </div>
 
         <p class="chu-nho mb-0" id="cham-cong-tom-tat"></p>
 
-        <div class="khung-bang">
-          <table class="bang bang--card bang--chen" id="bang-cham-cong">
-            <thead></thead>
-            <tbody></tbody>
-            <tfoot></tfoot>
-          </table>
-        </div>
+        <!-- Danh sách tài xế để chọn người đang xem trên lưới -->
+        <div id="cham-cong-chon-tai-xe" class="mt"></div>
+
+        <!-- Lưới ngày / bảng cả năm: js/cham-cong.js vẽ vào đây -->
+        <div id="cham-cong-noi-dung" class="mt-lon"></div>
       </div>
     </section>
     <!-- ================= TAB: MÁY CẤP HÀNG ================= -->

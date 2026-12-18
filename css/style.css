@@ -1608,35 +1608,282 @@ input[type='checkbox'] {
   }
 }
 
-/* ---------------------------------------------------------------------
-   19. CHẤM CÔNG THEO THÁNG
+/* =====================================================================
+   20. CHẤM CÔNG THEO NGÀY — LƯỚI TÍCH CHỌN
    ---------------------------------------------------------------------
-   Bảng chấm công có nhiều cột số và người dùng phải gõ liên tục. Vì vậy
-   ô số ở đây hẹp hơn ô nhập thường và canh giữa: con số nằm ngay dưới
-   tiêu đề cột, khỏi nhìn chéo sang tận cột khác.
+   Mỗi ngày một ô vuông, xếp theo tuần (7 cột) như xem lịch: người chấm
+   nhìn quen mắt, dễ thấy ngày Chủ nhật. Bấm vào ô để đổi trạng thái.
+
+   Màu đặt ở đây, không nhét vào class trong JS: đổi màu cả lưới chỉ
+   phải sửa một chỗ, và vẫn dùng được biến màu có sẵn trong file này.
    --------------------------------------------------------------------- */
-.o-nhap--cham-cong {
-  width: 58px;
-  min-width: 58px;
-  min-height: 30px;
-  padding: 4px 6px;
+
+.cham-cong-tai-xe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cham-cong-tai-xe__nut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--mau-vien);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--mau-chu);
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.cham-cong-tai-xe__nut:hover {
+  border-color: var(--mau-chinh);
+}
+
+.cham-cong-tai-xe__nut.dang-o {
+  border-color: var(--mau-chinh);
+  background: var(--mau-chinh-nhat);
+  font-weight: 600;
+}
+
+.cham-cong-tai-xe__ma {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+}
+
+.cham-cong-tai-xe__so {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--mau-thanh-cong);
+  white-space: nowrap;
+}
+
+.cham-cong-tai-xe__so--trong {
+  color: var(--mau-chu-mo);
+  font-style: italic;
+}
+
+/* ---------------- Lưới ngày ---------------- */
+.cham-cong-luoi__dau,
+.cham-cong-luoi__vung {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cham-cong-luoi__dau {
+  margin-bottom: 4px;
   text-align: center;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--mau-chu-mo);
 }
 
-/* Ô chọn tháng ở trên đầu bảng: không kéo dài theo ô nhập thường. */
-.o-nhap--thang {
-  width: auto;
-  min-height: 32px;
+.cham-cong-luoi__dau span:nth-child(7) {
+  color: var(--mau-loi);
 }
 
-/* Cột ghi chú rộng hơn các ô khác để viết được lý do nghỉ. */
-#bang-cham-cong tbody td:nth-last-child(2) {
-  min-width: 180px;
+.cham-cong-o {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 52px;
+  padding: 4px 2px;
+  border: 1px solid var(--mau-vien);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.1;
+  transition: transform 0.06s, border-color 0.12s;
 }
 
-/* Dòng chưa chấm: nền nhạt để nhìn phát biết. Không đặt nền cho ô khi
-   người dùng đang gõ (focus) và không đè lên viền ô báo lỗi tổng ngày. */
-#bang-cham-cong tbody tr[data-chua-cham="1"] td:nth-child(3) {
-  background: #fffaf0;
+.cham-cong-o:hover {
+  border-color: var(--mau-chinh);
+}
+
+.cham-cong-o:active {
+  transform: scale(0.96);
+}
+
+.cham-cong-o__ngay {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.cham-cong-o__chu {
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+}
+
+.cham-cong-o--trong {
+  background: #fff;
+  color: var(--mau-chu-mo);
+}
+
+.cham-cong-o--trong.cham-cong-o--chi {
+  border-style: dashed;
+  cursor: default;
+}
+
+/* Ô ô trống dùng để lấp đầu tháng: không bấm được. */
+.cham-cong-o--trong.cham-cong-o[disabled],
+.cham-cong-luoi__vung > .cham-cong-o--trong:empty {
+  border: none;
+  background: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ---- Sáu trạng thái ---- */
+.cham-cong--cong {
+  background: #e8f5ee;
+  border-color: #4c9a70;
+  color: #1a6b3c;
+}
+
+.cham-cong--nghi {
+  background: #eaf2fd;
+  border-color: #6b9fd8;
+  color: #1a4f8a;
+}
+
+.cham-cong--k-phep {
+  background: #fdeeee;
+  border-color: #d08a86;
+  color: #9a2b25;
+}
+
+.cham-cong--tre {
+  background: #fff4e2;
+  border-color: #e0a557;
+  color: #8a5510;
+}
+
+.cham-cong--som {
+  background: #f4ecfd;
+  border-color: #a888d8;
+  color: #5c2f96;
+}
+
+.cham-cong--khong {
+  background: #f1f2f4;
+  border-color: #b9bec6;
+  color: #5a6675;
+}
+
+/* ---------------- Chú giải ---------------- */
+.cham-cong-chu-giai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.cham-cong-chu-giai__mau {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.cham-cong-chu-giai__mot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  color: var(--mau-chu);
+}
+
+.cham-cong-o--chi {
+  min-height: 22px;
+  min-width: 26px;
+  padding: 1px 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: default;
+}
+
+/* ---------------- Số liệu ---------------- */
+.cham-cong-so-lieu {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--mau-chinh);
+  background: #f7f9fc;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.9rem;
+}
+
+/* ---------------- Menu chọn thẳng (bấm phải ô ngày) ---------------- */
+.cham-cong-menu {
+  position: absolute;
+  z-index: 300;
+  min-width: 170px;
+  padding: 6px;
+  border: 1px solid var(--mau-vien);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(20, 30, 50, 0.16);
+}
+
+.cham-cong-menu__tieu-de {
+  margin: 2px 6px 6px;
+  font-weight: 600;
+}
+
+.cham-cong-menu__nut {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.cham-cong-menu__nut:hover {
+  background: #f1f3f7;
+}
+
+.cham-cong-menu__nut.cham-cong--cong { background: #e8f5ee; }
+.cham-cong-menu__nut.cham-cong--nghi { background: #eaf2fd; }
+.cham-cong-menu__nut.cham-cong--k-phep { background: #fdeeee; }
+.cham-cong-menu__nut.cham-cong--tre { background: #fff4e2; }
+.cham-cong-menu__nut.cham-cong--som { background: #f4ecfd; }
+.cham-cong-menu__nut.cham-cong--khong { background: #f1f2f4; }
+
+.cham-cong-menu__xoa {
+  margin-top: 4px;
+  border-top: 1px solid var(--mau-vien);
+  border-radius: 0 0 6px 6px;
+  color: var(--mau-loi);
+}
+
+/* ---------------- Điện thoại ---------------- */
+@media (max-width: 640px) {
+  .cham-cong-o {
+    min-height: 44px;
+    padding: 2px 1px;
+  }
+
+  .cham-cong-o__ngay {
+    font-size: 0.76rem;
+  }
+
+  .cham-cong-o__chu {
+    font-size: 0.6rem;
+  }
+
+  .cham-cong-tai-xe__nut {
+    flex: 1 1 100%;
+  }
 }

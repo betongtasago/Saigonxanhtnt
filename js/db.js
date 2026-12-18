@@ -1239,24 +1239,42 @@ export async function taoBanSaoDonHang(idDonGoc) {
 }
 
 // =====================================================================
-// CHẤM CÔNG THEO THÁNG
+// CHẤM CÔNG THEO NGÀY
 //
 // Mỗi tài xế mỗi tháng MỘT dòng trong cham_cong_tai_xe (ràng buộc
 // unique(tai_xe_id, thang) trong sql/23 giữ cho điều đó đúng). Vì vậy
 // hàm lưu dùng upsert theo đúng cặp khoá đó, không phải insert: bấm
-// Lưu hai lần sẽ ghi đè lên dòng cũ thay vì tạo dòng thứ hai, nên số
-// công không bao giờ bị đếm đôi.
+// Lưu hai lần sẽ ghi đè lên dòng cũ thay vì tạo dòng thứ hai.
+//
+// Dữ liệu lưu dạng MẢNG TRẠNG THÁI TỪNG NGÀY (cột days, sql/24), không
+// phải các ô số: người chấm tích chọn từng ngày trên lưới, còn số công
+// / nghỉ / trễ TÍNH RA từ mảng đó. Lưu cả hai là lưu hai nguồn sự thật,
+// sớm muộn cũng lệch nhau.
 // =====================================================================
 
-/** Các ô số của một dòng chấm công, theo thứ tự cột. */
-const O_SO_CHAM_CONG = [
-  'so_cong', 'so_nghi', 'so_khong_phep', 'so_tre', 'so_som', 'so_khong',
-];
+/** Trạng thái của một ngày. Phải khớp với kiểm tra trong sql/24. */
+export const TRANG_THAI_NGAY = ['cong', 'nghi', 'k_phep', 'tre', 'som', 'khong'];
 
-/** 'YYYY-MM' của một ngày bất kỳ. */
-function thangCuaNgay(ngay) {
-  return String(ngay || '').slice(0, 7);
-}
+/** Nhãn của từng trạng thái — dùng cho chú lưới và bảng tổng. */
+export const NHAN_TRANG_THAI_NGAY = {
+  cong: 'Công',
+  nghi: 'Nghỉ phép',
+  k_phep: 'Nghỉ không phép',
+  tre: 'Đi trễ',
+  som: 'Về sớm',
+  khong: 'Không chấm',
+};
+
+/**
+ * Trạng thái nào được tính vào TỔNG SỐ NGÀY ĐI LÀM.
+ *
+ * 'tre' và 'som' là TÍNH CHẤT của một ngày đi làm: một người có thể vừa
+ * đi trễ vừa về sớm trong cùng ngày. Nên hai trạng thái này không đếm
+ * thành ngày riêng — cộng vào là tổng sẽ vượt số ngày trong tháng.
+ *
+ * 'khong' cũng không tính: đó là ngày không có mặt.
+ */
+export const TRANG_THAI_TINH_LA_NGAY_DI_LAM = new Set(['cong', 'nghi', 'k_phep']);
 
 /** 'YYYY-MM' của tháng hiện tại, theo giờ máy. */
 export function thangNay() {
@@ -1288,10 +1306,50 @@ export function thangVN(thang) {
   return 'Tháng ' + Number(t) + '/' + nam;
 }
 
+/** Số ngày có thật trong tháng: 28 / 29 / 30 / 31. */
+export function soNgayTrongThang(thang) {
+  const [nam, t] = String(thang || '').split('-').map(Number);
+  if (!nam || !t) return 31;
+  // Ngày 0 của tháng sau = ngày cuối tháng này. Cách này xử lý đúng cả
+  // năm nhuận, không cần bảng tra ngày.
+  return new Date(nam, t, 0).getDate();
+}
+
 /**
- * Đọc chấm công của MỘT tháng, kèm tên tài xế.
- * Trả về dòng CHƯA có tài xế nào sẽ không có mặt ở đây — người gọi tự
- * ghép với danh mục tài xế để hiện cả người chưa chấm.
+ * Đếm số ngày của từng trạng thái trong một mảng ngày.
+ * Dùng cho bảng tổng và cho tóm tắt đầu trang — một chỗ tính, mọi nơi
+ * dùng chung, khỏi đếm lặp ở nhiều chỗ rồi lệch số.
+ *
+ *   demChamCong(['cong','cong','tre','nghi'])
+ *   -> { soNgayDiLam: 3, theoTrangThai: { cong: 2, nghi: 1, tre: 1, ... }, soNgayDaCham: 4 }
+ *
+ * 'tre' / 'som' vẫn nằm trong theoTrangThai (để hiện "2 ngày đi trễ"),
+ * nhưng không tính vào soNgayDiLam.
+ */
+export function demChamCong(days) {
+  const mang = Array.isArray(days) ? days : [];
+  const theoTrangThai = {};
+  for (const t of TRANG_THAI_NGAY) theoTrangThai[t] = 0;
+
+  let soNgayDiLam = 0;
+  for (const t of mang) {
+    if (!(t in theoTrangThai)) continue; // dữ liệu lạ: bỏ qua, không ném lỗi
+    theoTrangThai[t] += 1;
+    if (TRANG_THAI_TINH_LA_NGAY_DI_LAM.has(t)) soNgayDiLam += 1;
+  }
+
+  // Chi dem phan tu CO trang thai that. Cac o trong duoc luu bang null
+  // (giu vi tri ngay trong mang), dung doan do va khong phai mot ngay cham.
+  const soNgayDaCham = mang.filter((t) => t && t in theoTrangThai).length;
+
+  return { soNgayDiLam, theoTrangThai, soNgayDaCham };
+}
+
+/**
+ * Đọc chấm công của MỘT tháng.
+ * Trả về đúng những dòng CÓ trong database; người chưa chấm không có ở
+ * đây — người gọi tự ghép với danh mục tài xế để hiện cả người chưa
+ * chấm trên lưới.
  */
 export async function docChamCongTheoThang(thang) {
   const kq = await chay(
@@ -1306,32 +1364,78 @@ export async function docChamCongTheoThang(thang) {
 }
 
 /**
- * Lưu chấm công của một tài xế cho một tháng: có rồi thì sửa, chưa có
- * thì thêm (upsert theo unique(tai_xe_id, thang)).
+ * Đọc chấm công của cả NĂM: 12 tháng cùng lúc, một câu truy vấn.
+ * Dùng cho lưới 12 tháng và cho báo cáo cuối năm.
+ */
+export async function docChamCongCaNam(nam) {
+  const n = String(nam || thangNay().slice(0, 4));
+  const kq = await chay(
+    supabase
+      .from('cham_cong_tai_xe')
+      .select('*')
+      .like('thang', n + '-%')
+      .order('thang', { ascending: true }),
+    'tải chấm công năm ' + n
+  );
+  return { ok: kq.ok, data: kq.data || [], loi: kq.loi };
+}
+
+/**
+ * Lưu trạng thái từng ngày của một tài xế cho một tháng: có rồi thì sửa,
+ * chưa có thì thêm (upsert theo unique(tai_xe_id, thang)).
+ *
+ * days = mảng có thứ tự, vị trí 0 là NGÀY 1. Phần tử phải là một trong
+ * TRANG_THAI_NGAY; ngày chưa tích thì không có mặt trong mảng.
  *
  * soBoi = id người đang đăng nhập, ghi vào cột sua_boi để biết ai sửa.
  * Không bắt buộc: thiếu vẫn lưu được, chỉ là không biết ai sửa.
  */
-export async function luuChamCong({ taiXeId, thang, soLieu, ghiChu = '', soBoi = null }) {
+export async function luuChamCong({ taiXeId, thang, days, ghiChu = '', soBoi = null }) {
   if (!taiXeId) return { ok: false, data: null, loi: 'Thiếu tài xế.' };
   const th = String(thang || '').trim();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(th)) {
     return { ok: false, data: null, loi: 'Tháng không đúng định dạng YYYY-MM.' };
   }
 
-  // Chỉ lấy đúng 6 ô số, số nguyên không âm. Gửi thừa cột sẽ bị Postgres
-  // từ chối cả dòng; gửi số âm thì vi phạm check constraint.
+  const soNgay = soNgayTrongThang(th);
+  const mang = Array.isArray(days) ? days : [];
+  if (mang.length > soNgay) {
+    return {
+      ok: false,
+      data: null,
+      loi: 'Tháng ' + th + ' chỉ có ' + soNgay + ' ngày, không lưu được ' + mang.length + ' ngày.',
+    };
+  }
+
+  // Lọc ở client trước khi gọi máy chủ: gửi trạng thái lạ lên sẽ bị
+  // Postgres từ chối cả dòng, và lỗi trả về khó hiểu cho người dùng.
+  // CHU: GIU NGUYEN DO DAI mang, khong loc bo phan tu trong. Vi tri trong
+  // mang chinh la ngay trong thang: loc bo o trong se co mang lai va lam
+  // mat vi tri ngay — tich ngay 1 va ngay 30 se thanh ngay 1 va ngay 2 khi
+  // doc lai. O chua tich duoc luu bang null.
+  const sach = [];
+  for (let i = 0; i < mang.length; i++) {
+    const t = mang[i];
+    if (t === null || t === undefined || t === '') {
+      sach.push(null);
+      continue;
+    }
+    if (!TRANG_THAI_NGAY.includes(t)) {
+      return { ok: false, data: null, loi: 'Ngày ' + (i + 1) + ': trạng thái không hợp lệ.' };
+    }
+    sach.push(t);
+  }
+  // Cắn bỏ những ngày cuối tháng chưa tích nào, cho nhẹ dữ liệu lưu.
+  while (sach.length > 0 && sach[sach.length - 1] === null) sach.pop();
+
   const dong = {
     tai_xe_id: taiXeId,
     thang: th,
+    days: sach,
     sua_boi: soBoi,
     sua_luc: new Date().toISOString(),
     ghi_chu: String(ghiChu || '').trim() || null,
   };
-  for (const ten of O_SO_CHAM_CONG) {
-    const n = Math.max(0, Math.trunc(Number(soLieu?.[ten]) || 0));
-    dong[ten] = n;
-  }
 
   const kq = await chay(
     supabase
@@ -1391,6 +1495,14 @@ const DOI_TUONG_CAI_DAT = [
     ten: 'cham_cong_tai_xe',
     file: '23-cham-cong-theo-thang.sql',
     thu: () => supabase.from('cham_cong_tai_xe').select('id').limit(1),
+  },
+  {
+    // Cột days (mảng trạng thái từng ngày) do sql/24 thêm vào. Thử đọc:
+    // thiếu cột thì Postgres báo 42703 và hàm dưới đến là THIẾU.
+    nhom: 'Cột',
+    ten: 'cham_cong_tai_xe.days',
+    file: '24-cham-cong-theo-ngay.sql',
+    thu: () => supabase.from('cham_cong_tai_xe').select('days').limit(1),
   },
 
   // ---------- Cột ----------

@@ -173,11 +173,15 @@
   overflow-wrap: break-word;
 }
 
+/* Tên khách hàng: LUÔN nằm ngang 1 dòng (theo yêu cầu 18/12/2026).
+   Tên rất dài thì chữ thu nhỏ dần cho vừa ô, không xuống dòng. */
 #id-khach-hang,
 #khach-hang {
   display: inline-block;
   max-width: 100%;
-  white-space: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bang-can .so-lon {

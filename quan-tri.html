@@ -194,14 +194,33 @@
          -->
 
     <section id="khu-cham-cong" role="tabpanel" hidden>
-      <!-- Thanh đầu: nhãn tháng, điều khiển, thẻ số liệu, nút hành động.
-           Cả khối do js/cham-cong-bang.js vẽ (veDauTrang) vì số liệu và
-           các nút phải đổi theo tháng đang xem. -->
-      <div id="cham-cong-dau"></div>
+      <div class="the">
+        <div class="the__dau">
+          <h2>Chấm công theo tháng</h2>
 
-      <!-- Bảng chấm công ngang, đúng mẫu phiếu giấy: cũng là nơi tích
-           chọn. js/cham-cong-bang.js vẽ vào đây. -->
-      <div id="cham-cong-noi-dung"></div>
+          <div class="hang-nut">
+            <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
+              <span>Tháng</span>
+              <input class="o-nhap o-nhap--thang" id="cham-cong-thang" type="month">
+            </label>
+            <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-thang-truoc"
+                    title="Tháng trước" aria-label="Tháng trước">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-quay-lai"></use></svg>
+            </button>
+            <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-thang-sau"
+                    title="Tháng sau" aria-label="Tháng sau">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
+            </button>
+
+          </div>
+        </div>
+
+        <p class="chu-nho mb-0" id="cham-cong-tom-tat"></p>
+
+        <!-- Bảng chấm công ngang, đúng mẫu phiếu giấy: js/cham-cong-bang.js
+             vẽ vào đây và cũng là nơi tích chọn + xuất Excel. -->
+        <div id="cham-cong-noi-dung" class="mt-lon"></div>
+      </div>
     </section>
     <!-- ================= TAB: MÁY CẤP HÀNG ================= -->
     <section id="khu-may" role="tabpanel" hidden>

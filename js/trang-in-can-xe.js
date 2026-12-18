@@ -200,8 +200,8 @@ function vePhieuCan(phieu, canDaLu, biXe, xeDaChon) {
   // ---------- Thông tin ----------
   dat('khach-hang', phieu.khach_hang_ten || '');
   dat('ten-hang', phieu.mac_be_tong_ten || '');
-  dat('so-xe', phieu.so_xe || '');
-  dat('bien-so-xe', biBienSo(phieu, xeDaChon));
+  // "Số Xe :" hiển thị BIỂN SỐ (giống mẫu: 50CD-00927 / 51B-33618)
+  dat('so-xe', biBienSo(phieu, xeDaChon));
   dat('ten-kho', (canDaLu && canDaLu.ten_kho) || '');
 
   // ---------- Thời gian cân ----------

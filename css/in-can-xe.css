@@ -114,37 +114,15 @@
   margin: 5mm 0 3mm;
 }
 
-/* ---------- Số phiếu / Số Xe / Biển số: cùng MỘT hàng ---------- */
+/* ---------- Số phiếu: canh giữa, một mình dưới tiêu đề ---------- */
 .dau-so-phieu {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4mm;
+  text-align: center;
   font-size: 11.5pt;
   margin-bottom: 3mm;
 }
 
 .dau-so-phieu strong {
   font-weight: 700;
-}
-
-.dau-so-phieu .o-so-phieu {
-  flex: 0 0 auto;
-}
-
-.dau-so-phieu .o-so-xe,
-.dau-so-phieu .o-bien-so {
-  flex: 1 1 auto;
-  text-align: right;
-  white-space: nowrap;
-}
-
-@media (max-width: 860px) {
-  .dau-so-phieu {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 2mm 5mm;
-  }
 }
 
 /* ---------------------------------------------------------------------
@@ -163,10 +141,22 @@
   border: none;
 }
 
-/* Cột nhãn trái HẸP lại để tên khách hàng có nhiều chỗ đứng */
+/* Cột nhãn trái hẹp; cột giá trị phải RỘNG để tên khách hàng có
+   nhiều chỗ đứng, tên dài xuống dòng chứ không vỡ hàng */
 .bang-can .cot-nhan  { width: 17%; }
 .bang-can .cot-dau   { width: 3%; }
 .bang-can .cot-gtri  { width: 30%; }
+
+/* Ô Khách Hàng ở dòng đầu trải hết phần còn lại của trang:
+   giá trị dòng 1 là ô span rộng nhất, cho phép tên dài xuống dòng */
+.bang-can tr:first-child td:nth-child(3) {
+  width: 55%;
+}
+.bang-can tr:first-child td:nth-child(4),
+.bang-can tr:first-child td:nth-child(5) {
+  width: auto;
+  white-space: nowrap;
+}
 
 .bang-can .nhan {
   padding-right: 2mm;

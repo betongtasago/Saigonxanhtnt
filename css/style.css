@@ -2259,3 +2259,191 @@ input[type='checkbox'] {
     font-size: 0.6rem;
   }
 }
+/* =====================================================================
+   23. THANH ĐẦU TAB CHẤM CÔNG
+   ---------------------------------------------------------------------
+   Thay cho một ô chọn tháng + hai nút nhỏ + dòng chữ "Đang tải...".
+   Gồm: nhãn + tên tháng bên trái, nhóm điều khiển bên phải, hàng thẻ
+   số liệu phía dưới, và vùng nút hành động (Xuất Excel / Lưu tháng).
+   ===================================================================== */
+
+.cc-thanh-dau {
+  background: #fff;
+  border: 1px solid #dfe3e8;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+/* Hàng trên: nhãn bên trái, điều khiển bên phải. Xuống hàng trên điện
+   thoại vì hai cụm không đủ chỗ nằm chung một dòng. */
+.cc-thanh-dau__hang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.cc-thanh-dau__tieu-de {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Nhãn loại nhỏ, chữ hoa, màu nhạt — như nhãn mục trong phiếu. */
+.cc-thanh-dau__nhan {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #667085;
+  white-space: nowrap;
+}
+
+/* Tên tháng đang xem: chữ to, đậm, đây là con số người dùng cần đọc. */
+.cc-thanh-dau__ten-thang {
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: #10365f;
+  white-space: nowrap;
+}
+
+/* ---- Nhóm điều khiển tháng ---- */
+.cc-dieu-chuyen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Ô chọn tháng gọn hơn mặc định: bỏ khung riêng, để khung chung. */
+.cc-dieu-chuyen .o-nhap--thang {
+  width: auto;
+  min-width: 170px;
+}
+
+.cc-nut-thang-nay {
+  white-space: nowrap;
+}
+
+/* Vùng nút hành động: Xuất Excel rồi Lưu tháng, luôn nằm cuối hàng. */
+.cc-nut-hanh-dong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- Hàng thẻ số liệu ---- */
+.cc-the-so-lieu {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #eef1f4;
+}
+
+.cc-the {
+  background: #f8fafc;
+  border: 1px solid #e6eaee;
+  border-radius: 8px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cc-the__so {
+  font-size: 1.22rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #10365f;
+  /* Số dài (ví dụ "12 người (ngày 3)") không được đẩy thẻ giãn ra. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-the__nhan {
+  font-size: 0.74rem;
+  color: #667085;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Thẻ "đã tích": xanh khi bình thường. */
+.cc-the--xanh {
+  background: #eef7f1;
+  border-color: #cfe6d8;
+}
+.cc-the--xanh .cc-the__so { color: #14663c; }
+
+/* Thẻ "chưa tích": đỏ khi có người chưa được chấm. */
+.cc-the--do {
+  background: #fdf1f0;
+  border-color: #f3d3d0;
+}
+.cc-the--do .cc-the__so { color: #9a2b25; }
+
+/* CÓ THAY ĐỔI CHƯA LƯU: thẻ đổi sang màu cam và đổi chữ mô tả. Đây là
+   tín hiệu quan trọng nhất trên thanh này — tích xong quên bấm Lưu. */
+.cc-the--canh-bao {
+  background: #fff6e6;
+  border-color: #f0d49a;
+}
+.cc-the--canh-bao .cc-the__so,
+.cc-the--canh-bao .cc-the__nhan {
+  color: #8a5a00;
+}
+.cc-the--canh-bao .cc-the__nhan {
+  font-weight: 700;
+}
+
+/* ---- Màn nhỏ ---- */
+@media (max-width: 900px) {
+  .cc-the-so-lieu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cc-thanh-dau__hang {
+    align-items: stretch;
+  }
+
+  .cc-dieu-chuyen,
+  .cc-nut-hanh-dong {
+    width: 100%;
+  }
+
+  .cc-nut-hanh-dong .nut {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .cc-the-so-lieu {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- In: thanh đầu chỉ để đọc, không cần nút ---- */
+@media print {
+  .cc-thanh-dau {
+    border: 1px solid #000;
+    box-shadow: none;
+  }
+
+  .cc-dieu-chuyen,
+  .cc-nut-hanh-dong {
+    display: none;
+  }
+
+  .cc-the {
+    background: none;
+    border: 1px solid #000;
+  }
+}

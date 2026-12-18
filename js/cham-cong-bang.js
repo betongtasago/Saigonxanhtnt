@@ -289,8 +289,7 @@ function capNhatSoLieu() {
   }
   if (oTong) oTong.textContent = String(tongTC);
 
-  const tomTat = document.getElementById('cham-cong-tom-tat');
-  if (tomTat) tomTat.textContent = moTaTat(trangThai, cac.length);
+  capNhatDauTrang();
 }
 
 /**
@@ -314,19 +313,6 @@ function giongBinhGoc(txId, days) {
   return true;
 }
 
-/** Một dòng chữ tóm tắt: đã chấm bao nhiêu người, còn bao nhiêu. */
-function moTaTat(trangThai2, soTaiXe) {
-  // Đếm người có ÍT NHẤT MỘT ô tích, không phải số dòng có trong
-  // database: một dòng tồn tại nhưng toàn ô trống vẫn là chưa chấm.
-  const daCham = trangThai2.dong.filter((d) =>
-    Array.isArray(d.days) && d.days.some((t) => Boolean(t))).length;
-  const chua = Math.max(0, soTaiXe - daCham);
-  const chuoi = 'Tháng ' + thangVN(trangThai2.thang) + ' · ' + trangThai2.soNgay +
-    ' ngày · đã tích ' + daCham + '/' + soTaiXe + ' tài xế';
-  if (chua > 0) chuoi += ' — còn ' + chua + ' người chưa tích';
-  if (trangThai2.bienDoi) chuoi += ' · CHƯA LƯU (bấm "Lưu tháng")';
-  return chuoi;
-}
 
 // =====================================================================
 // MENU CHỌN THẲNG TRẠNG THÁI (chuột phải / giữ lâu)
@@ -453,11 +439,6 @@ export function veBang(vung) {
 
   const the = el('div', { class: 'the' });
 
-  // ---- Thanh công cụ ----
-  const dau = el('div', { class: 'the__dau' });
-  const tieuDe = el('div', { class: 'hang-nut' });
-  tieuDe.appendChild(el('h2', { class: 'mb-0' }, 'Bảng công'));
-
   // Nút Lưu tháng: đây là chỗ duy nhất ghi xuống database. Người bấm
   // tích nhiều ô rồi bấm một lần cho cả tháng, khỏi bấm lưu 24 lần.
   const nutLuu = el('button', {
@@ -466,7 +447,6 @@ export function veBang(vung) {
     id: 'nut-luu-bang',
   }, 'Lưu tháng');
   nutLuu.addEventListener('click', () => luuCaThang(nutLuu));
-  tieuDe.appendChild(nutLuu);
 
   const nutXuat = el('button', {
     type: 'button',
@@ -497,14 +477,8 @@ export function veBang(vung) {
     nutXuat.hidden = false;
   }
 
-  dau.appendChild(tieuDe);
-  the.appendChild(dau);
-
-  // ---- Chú giải ----
-  the.appendChild(el('p', { class: 'chu-nho mb-0' },
-    'Bấm vào ô để đổi: 1 → P → KP → T → VS → K → hết tích. ' +
-    'Chuột phải (hoặc giữ lâu) để chọn thẳng. ' +
-    'TC = tổng số ngày có mặt (1, T, VS đều tính; P, KP, K không tính).'));
+  // Hai nút này thuộc về thanh đầu (veDauTrang), không nằm trong bảng.
+  ganNutLuuXuat(nutLuu, nutXuat);
 
   // ---- Bảng ----
   const khung = el('div', { class: 'khung-bang khung-bang--cham-cong' });
@@ -627,8 +601,7 @@ export function veBang(vung) {
 
   ganSuKienBang(vung);
 
-  const tomTat = document.getElementById('cham-cong-tom-tat');
-  if (tomTat) tomTat.textContent = moTaTat(trangThai, soTaiXe);
+  capNhatDauTrang();
 }
 
 /** Gắn sự kiện bấm/kéo/menu cho các ô ngày trong vùng. */
@@ -955,6 +928,252 @@ export async function xuatExcelChamCong(thang, bang) {
   return true;
 }
 
+/**
+ * Gắn hai nút Lưu tháng / Xuất Excel vào thanh đầu.
+ * veBang được gọi mỗi lần tải tháng và tạo nút mới mỗi lần; thanh đầu
+ * chỉ nên có MỘT bộ nút, nên đây là chỗ duy nhất gắn, và nó thay thế
+ * nội dung của vùng nếu đã có.
+ */
+let nutLuuDaGan = null;
+let nutXuatDaGan = null;
+function ganNutLuuXuat(nutLuu, nutXuat) {
+  const vung = document.getElementById('cc-nut-hanh-dong');
+  if (!vung) return;
+  if (nutLuuDaGan === nutLuu && nutXuatDaGan === nutXuat) return;
+  nutLuuDaGan = nutLuu;
+  nutXuatDaGan = nutXuat;
+  xoaCon(vung);
+  vung.appendChild(nutXuat);
+  vung.appendChild(nutLuu);
+}
+
+// =====================================================================
+// THANH ĐẦU: chọn tháng + số liệu tháng (thẻ)
+//
+// Trước: một ô chọn tháng + hai nút nhỏ + một dòng chữ "Đang tải...".
+// Giờ: thanh riêng có nhãn, nút mũi tên, nút "Tháng này", và bốn thẻ
+// số liệu đếm thẳng từ dữ liệu đang có. Số liệu là thứ người chấm cần
+// thấy trước tiên: tích được bao nhiêu người, còn ai chưa, tổng công.
+// =====================================================================
+
+/** Tên tháng viết tắt cho tiêu đề nhỏ: "12" -> "Tháng 12". */
+const TEN_THANG_NHO = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
+/**
+ * Vẽ thanh đầu vào một vùng. Gồm:
+ *   - bên trái: nhãn "CHẤM CÔNG THEO THÁNG" + tên tháng đang xem;
+ *   - bên phải: nhóm điều khiển (mũi tên, chọn tháng, "Tháng này");
+ *   - phía dưới: hàng thẻ số liệu (đã tích, chưa tích, tổng công,
+ *     ngày có mặt nhiều nhất).
+ *
+ * Tách riêng veDauTrang để mỗi lần bấm một ô chỉ cập nhật các thẻ,
+ * không vẽ lại cả bảng.
+ */
+/** Thanh đầu đã dựng chưa (chỉ dựng một lần cho cả phiên). */
+let daVeDauTrang = false;
+
+export function veDauTrang(vung) {
+  if (!vung) return;
+  xoaCon(vung);
+
+  const [nam, t] = String(trangThai.thang).split('-').map(Number);
+
+  const hang = el('div', { class: 'cc-thanh-dau__hang' });
+
+  // ---- Trái: nhãn + tháng ----
+  const trai = el('div', { class: 'cc-thanh-dau__tieu-de' });
+  trai.appendChild(el('span', { class: 'cc-thanh-dau__nhan' }, 'Chấm công theo tháng'));
+  trai.appendChild(el('span', {
+    class: 'cc-thanh-dau__ten-thang',
+    id: 'cc-ten-thang',
+  }, 'Tháng ' + TEN_THANG_NHO[(t || 1) - 1] + ' năm ' + nam));
+  hang.appendChild(trai);
+
+  // ---- Phải: điều khiển ----
+  const dieuChuyen = el('div', { class: 'cc-dieu-chuyen' });
+
+  const nutTruoc = el('button', {
+    class: 'nut nut--vien nut--icon nut--nho',
+    type: 'button',
+    id: 'nut-thang-truoc',
+    title: 'Tháng trước',
+    'aria-label': 'Tháng trước',
+  });
+  const svgTruoc = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgTruoc.setAttribute('class', 'bieu-tuong');
+  svgTruoc.setAttribute('aria-hidden', 'true');
+  const useTruoc = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  useTruoc.setAttribute('href', 'assets/icons.svg#ico-quay-lai');
+  svgTruoc.appendChild(useTruoc);
+  nutTruoc.appendChild(svgTruoc);
+
+  const oThang = el('input', {
+    class: 'o-nhap o-nhap--thang',
+    type: 'month',
+    id: 'cham-cong-thang',
+    'aria-label': 'Chọn tháng',
+  });
+  oThang.value = trangThai.thang;
+  oThang.addEventListener('change', async () => {
+    const v = String(oThang.value || '').trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) {
+      oThang.value = trangThai.thang;
+      return;
+    }
+    if (!(await hoiBoDi())) {
+      oThang.value = trangThai.thang;
+      return;
+    }
+    await chuyenThangBang(v);
+  });
+
+  const nutSau = el('button', {
+    class: 'nut nut--vien nut--icon nut--nho',
+    type: 'button',
+    id: 'nut-thang-sau',
+    title: 'Tháng sau',
+    'aria-label': 'Tháng sau',
+  });
+  const svgSau = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgSau.setAttribute('class', 'bieu-tuong');
+  svgSau.setAttribute('aria-hidden', 'true');
+  const useSau = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  useSau.setAttribute('href', 'assets/icons.svg#ico-tai-lai');
+  svgSau.appendChild(useSau);
+  nutSau.appendChild(svgSau);
+
+  const nutNay = el('button', {
+    class: 'nut nut--vien nut--nho cc-nut-thang-nay',
+    type: 'button',
+    id: 'nut-thang-nay',
+    title: 'Về tháng hiện tại',
+  }, 'Tháng này');
+
+  nutTruoc.addEventListener('click', async () => {
+    if (!(await hoiBoDi())) return;
+    await diChuyen(-1);
+  });
+  nutSau.addEventListener('click', async () => {
+    if (!(await hoiBoDi())) return;
+    await diChuyen(1);
+  });
+  nutNay.addEventListener('click', async () => {
+    const moi = thangNay();
+    if (moi === trangThai.thang) return;
+    if (!(await hoiBoDi())) return;
+    await chuyenThangBang(moi);
+  });
+
+  dieuChuyen.appendChild(nutTruoc);
+  dieuChuyen.appendChild(oThang);
+  dieuChuyen.appendChild(nutSau);
+  dieuChuyen.appendChild(nutNay);
+  hang.appendChild(dieuChuyen);
+
+  // Vùng nút hành động (Xuất Excel / Lưu tháng): veBang tạo nút, ở đây
+  // chỉ là chỗ đặt. Để riêng để đổi tháng không làm mất nút.
+  hang.appendChild(el('div', { class: 'cc-nut-hanh-dong', id: 'cc-nut-hanh-dong' }));
+
+  const thanh = el('div', { class: 'cc-thanh-dau' });
+  thanh.appendChild(hang);
+  thanh.appendChild(veTheSoLieu());
+  vung.appendChild(thanh);
+}
+
+/** Hàng bốn thẻ số liệu. ids để capNhatDauTrang cập nhật sau. */
+function veTheSoLieu() {
+  const vung = el('div', { class: 'cc-the-so-lieu' });
+
+  const themThe = (idThe, idSo, nhan, mau) => {
+    const the = el('div', {
+      class: 'cc-the' + (mau ? ' cc-the--' + mau : ''),
+      id: idThe,
+    });
+    const giaTri = el('span', { class: 'cc-the__so', id: idSo });
+    giaTri.textContent = '–';
+    the.appendChild(giaTri);
+    // id riêng cho chữ mô tả: capNhatDauTrang đổi nó sang
+    // "có thay đổi chưa lưu" khi người dùng tích mà chưa bấm Lưu.
+    the.appendChild(el('span', {
+      class: 'cc-the__nhan',
+      id: 'cc-chu-' + idThe.replace('cc-the-', ''),
+    }, nhan));
+    vung.appendChild(the);
+    return the;
+  };
+
+  themThe('cc-the-da-tich', 'cc-so-da-tich', 'đã tích', 'xanh');
+  themThe('cc-the-chua-tich', 'cc-so-chua-tich', 'chưa tích', 'do');
+  themThe('cc-the-tong-cong', 'cc-so-tong-cong', 'tổng công tháng', null);
+  themThe('cc-the-cao-nhat', 'cc-so-ngay-cao-nhat', 'ngày có mặt cao nhất', null);
+
+  capNhatDauTrang();
+  return vung;
+}
+
+/**
+ * Đếm số liệu từ dữ liệu đang có trong trangThai.dong và ghi vào các
+ * thẻ. Chỉ đổi chữ số, không vẽ lại gì: gọi mỗi lần bấm một ô cũng rẻ.
+ */
+export function capNhatDauTrang() {
+  const datSo = (id, so) => {
+    const o = document.getElementById(id);
+    if (o && o.textContent !== String(so)) o.textContent = String(so);
+  };
+
+  const soTaiXe = trangThai.taiXe.length;
+
+  // Người có ít nhất một ô tích: đó là người đã được chấm tháng này.
+  const daTich = trangThai.dong.filter((d) =>
+    Array.isArray(d.days) && d.days.some((t) => Boolean(t))).length;
+
+  // Tổng công: cộng TC của mọi người, mọi ngày.
+  let tongCong = 0;
+  // Số người có mặt theo từng ngày, để tìm ngày cao nhất.
+  const theoNgay = new Array(trangThai.soNgay).fill(0);
+  for (const d of trangThai.dong) {
+    const days = Array.isArray(d.days) ? d.days : [];
+    for (let i = 0; i < trangThai.soNgay; i++) {
+      if (TINH_VAO_TONG_CONG.has(days[i])) {
+        tongCong += 1;
+        theoNgay[i] += 1;
+      }
+    }
+  }
+
+  let ngayCaoNhat = 0;
+  let soCaoNhat = 0;
+  theoNgay.forEach((so, i) => {
+    if (so > soCaoNhat) { soCaoNhat = so; ngayCaoNhat = i + 1; }
+  });
+
+  datSo('cc-so-da-tich', daTich);
+  datSo('cc-so-chua-tich', Math.max(0, soTaiXe - daTich));
+  datSo('cc-so-tong-cong', tongCong);
+
+  // Thẻ 'đã tích' đổi màu và thêm chữ khi còn ô chưa lưu: đây là thứ
+  // dễ mất công nhất — tích xong quên bấm Lưu.
+  const the = document.getElementById('cc-the-da-tich');
+  if (the) {
+    the.classList.toggle('cc-the--canh-bao', Boolean(trangThai.bienDoi));
+    const chu = document.getElementById('cc-chu-da-tich');
+    if (chu) chu.textContent = trangThai.bienDoi ? 'có thay đổi chưa lưu' : 'đã tích';
+  }
+  const o = document.getElementById('cc-so-ngay-cao-nhat');
+  if (o) {
+    const chu = soCaoNhat > 0 ? soCaoNhat + ' người (ngày ' + ngayCaoNhat + ')' : '–';
+    if (o.textContent !== chu) o.textContent = chu;
+  }
+}
+
+/** Ghi tên tháng đang xem (khi đổi tháng mà không vẽ lại thanh). */
+export function capNhatTenThang() {
+  const o = document.getElementById('cc-ten-thang');
+  if (!o) return;
+  const [, t] = String(trangThai.thang).split('-').map(Number);
+  o.textContent = 'Tháng ' + TEN_THANG_NHO[(t || 1) - 1] + ' năm ' + trangThai.thang.slice(0, 4);
+}
+
 // =====================================================================
 // ĐIỀU KHIỂN CHUNG (tháng, nút quay) — do cham-cong.js gọi
 // =====================================================================
@@ -965,20 +1184,33 @@ export function trangThaiBang() {
 }
 
 /** Mở bảng: gắn sự kiện một lần, rồi tải dữ liệu tháng đang chọn. */
+/**
+ * Mở bảng cho một tháng.
+ *
+ * Thứ tự ở đây có ý nghĩa: vẽ thanh đầu (đang tải) -> tải dữ liệu ->
+ * vẽ bảng -> điền số liệu. Vẽ số liệu trước khi có dữ liệu là để các
+ * thẻ hiện "–" rồi nhảy số, nhìn như app chưa xong.
+ */
 export async function moBang(thang) {
-  if (!trangThai.dangMo) {
-    trangThai.dangMo = true;
-    ganSuKienDieuChuyen();
-  }
-  trangThai.thang = trangThai.thang || thang;
+  trangThai.thang = thang || trangThai.thang;
 
   if (trangThai.dangTai) return;
   trangThai.dangTai = true;
   trangThai.bienDoi = false;
 
   const vung = document.getElementById('cham-cong-noi-dung');
-  const tomTat = document.getElementById('cham-cong-tom-tat');
-  if (tomTat) tomTat.textContent = 'Đang tải...';
+  const dauTrang = document.getElementById('cham-cong-dau');
+
+  // Lần đầu: dựng cả thanh đầu (nhãn, điều khiển, thẻ, nút). Những lần
+  // sau chỉ đổi chữ tháng và số liệu, khỏi dựng lại các nút.
+  if (!daVeDauTrang) {
+    veDauTrang(dauTrang);
+    daVeDauTrang = true;
+  } else {
+    capNhatTenThang();
+    const oThang = document.getElementById('cham-cong-thang');
+    if (oThang && oThang.value !== trangThai.thang) oThang.value = trangThai.thang;
+  }
 
   try {
     const kq = await taiBang(trangThai.thang);
@@ -988,12 +1220,13 @@ export async function moBang(thang) {
         xoaCon(vung);
         vung.appendChild(el('p', { class: 'bang__trong' }, 'Không tải được dữ liệu chấm công.'));
       }
-      if (tomTat) tomTat.textContent = '';
+      capNhatDauTrang();
       return;
     }
     veBang(vung);
   } finally {
     trangThai.dangTai = false;
+    capNhatDauTrang();
   }
 }
 
@@ -1003,40 +1236,6 @@ export async function chuyenThangBang(thangMoi) {
   await moBang(thangMoi);
 }
 
-/** Gắn sự kiện cho các nút điều khiển tháng. */
-function ganSuKienDieuChuyen() {
-  const oThang = document.getElementById('cham-cong-thang');
-  if (oThang) {
-    oThang.value = trangThai.thang;
-    oThang.addEventListener('change', async () => {
-      const v = String(oThang.value || '').trim();
-      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) {
-        oThang.value = trangThai.thang;
-        return;
-      }
-      if (!(await hoiBoDi())) {
-        oThang.value = trangThai.thang;
-        return;
-      }
-      await chuyenThangBang(v);
-    });
-  }
-
-  const nutTruoc = document.getElementById('nut-thang-truoc');
-  if (nutTruoc) {
-    nutTruoc.addEventListener('click', async () => {
-      if (!(await hoiBoDi())) return;
-      await diChuyen(-1);
-    });
-  }
-  const nutSau = document.getElementById('nut-thang-sau');
-  if (nutSau) {
-    nutSau.addEventListener('click', async () => {
-      if (!(await hoiBoDi())) return;
-      await diChuyen(1);
-    });
-  }
-}
 
 /** Nhảy sang tháng trước/sau, có kiểm tra chưa lưu. */
 async function diChuyen(buoc) {

@@ -2,10 +2,12 @@
 // js/cham-cong.js
 // Tab CHẤM CÔNG (quan-tri.html, tab data-tab="cham-cong").
 //
-// File này CHỈ còn phần điều khiển tháng: ô chọn tháng, hai nút tháng
-// trước/sau, và TỰ THEO LỊCH — bảng luôn đứng ở tháng hiện tại của
-// đồng hồ, kể cả khi trang để nguyên mở qua đêm hay sang tháng mới.
-// Toàn bộ bảng và việc tích chọn nằm ở js/cham-cong-bang.js.
+// File này CHỈ còn phần TỰ THEO LỊCH: mỗi lần mở tab, và mỗi phút khi
+// đang mở, bảng về đúng tháng hiện tại của đồng hồ — kể cả khi trang
+// để nguyên qua đêm hay sang tháng mới.
+//
+// Thanh đầu (chọn tháng, thẻ số liệu, nút Lưu/Xuất), bảng và việc tích
+// chọn đều ở js/cham-cong-bang.js.
 //
 // CÁCH CHẤM CÔNG TRÊN BẢNG
 //   Bấm vào một ô là đổi trạng thái, vòng như sau:
@@ -29,7 +31,7 @@
 import { thangNay } from './db.js';
 import { moBang, trangThaiBang } from './cham-cong-bang.js';
 
-/** Đã gắn sự kiện điều khiển chưa (chỉ gắn một lần). */
+/** Đã gắn bộ kiểm tra lịch chưa (chỉ gắn một lần). */
 let daGan = false;
 
 /** Bộ đếm kiểm tra lịch mỗi phút (kiểm tra nhiều quá là phí). */
@@ -43,7 +45,6 @@ export async function moChamCong() {
 
   if (!daGan) {
     daGan = true;
-    ganSuKienThang(trangThai);
     ganSuKienTheoLich(trangThai);
   }
 
@@ -51,22 +52,8 @@ export async function moChamCong() {
   // Không còn chuyện tháng trước để nguyên đó khi sang tháng mới.
   trangThai.thang = thangNay();
 
-  const oThang = document.getElementById('cham-cong-thang');
-  if (oThang) oThang.value = trangThai.thang;
-
+  // Ô chọn tháng do veDauTrang quản lý; moBang tự đặt lại giá trị.
   await moBang(trangThai.thang);
-}
-
-/** Gắn sự kiện cho ô chọn tháng. Đổi tháng hợp lệ thì phần còn lại của
- *  tab tự đọc lại (cham-cong-bang.js có listener riêng); ở đây chỉ
- *  chặn giá trị gõ sai. */
-function ganSuKienThang(trangThai) {
-  const oThang = document.getElementById('cham-cong-thang');
-  if (!oThang) return;
-  oThang.addEventListener('change', () => {
-    const v = String(oThang.value || '').trim();
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) oThang.value = trangThai.thang;
-  });
 }
 
 /**
@@ -94,12 +81,19 @@ function ganSuKienTheoLich(trangThai) {
     if (homNay === trangThai.thang) return;
 
     trangThai.thang = homNay;
-    const oThang = document.getElementById('cham-cong-thang');
-    if (oThang) oThang.value = homNay;
     await moBang(homNay);
   };
 
   setInterval(kiemTra, KHOANG_KIEM_TRA_LICH_MS);
+
+  // Rời trang khi còn ô chưa lưu: chỉ beforeunload chặn được, vì đổi
+  // tab của trang Quản trị không qua hoiBoDi.
+  window.addEventListener('beforeunload', (e) => {
+    if (!trangThai.bienDoi) return;
+    e.preventDefault();
+    e.returnValue = '';
+    return '';
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) kiemTra();
   });

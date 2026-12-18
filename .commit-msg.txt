@@ -1,0 +1,47 @@
+Dựng lại thanh đầu tab Chấm công: thẻ số liệu + điều khiển tháng gọn hơn
+
+Phần khoanh đỏ trước chỉ có một ô chọn tháng, hai nút mũi tên nhỏ và
+một dòng chữ "Đang tải..." — không cho biết gì về tháng đang xem và
+tình trạng chấm công. Giờ thay bằng một khối riêng.
+
+Thanh đầu (js/cham-cong-bang.js, hàm veDauTrang)
+- Trái: nhãn "CHẤM CÔNG THEO THÁNG" + tên tháng đang xem, chữ to đậm.
+- Phải: nhóm điều khiển gồm tháng trước, ô chọn tháng, tháng sau, và
+  nút "Tháng này" để về tháng hiện tại một nút (trước phải bấm hai lần).
+- Vùng nút hành động đặt cùng hàng, nhận Xuất Excel / Lưu tháng từ
+  veBang (ganNutLuuXuat), nên đổi tháng không làm mất nút.
+
+Bốn thẻ số liệu, đếm thẳng từ dữ liệu đang có
+- đã tích / chưa tích: người có ít nhất một ô tích, so với cả danh mục.
+- tổng công tháng: cộng TC mọi người mọi ngày.
+- ngày có mặt cao nhất: ví dụ "2 người (ngày 1)".
+capNhatDauTrang chỉ đổi chữ số, không vẽ lại bảng, nên bấm một ô là
+thấy số nhảy ngay.
+
+Cảnh báo khi chưa lưu
+- Thẻ "đã tích" đổi sang màu cam và chữ thành "có thay đổi chưa lưu"
+  khi còn ô tích mà chưa bấm Lưu — dễ mất công nhất là chuyện này.
+- beforeunload trong js/cham-cong.js chặn rời trang lúc chưa lưu.
+  hoiBoDi chỉ hỏi khi đổi tháng trong trang, không chặn được bấm sang
+  tab khác của trang Quản trị.
+
+Thứ tự tải
+- moBang vẽ thanh đầu trước, nhưng chỉ điền số liệu SAU khi có dữ liệu,
+  khỏi hiện "–" rồi nhảy số. Thanh đầu dựng một lần (daVeDauTrang),
+  lần sau chỉ cập nhật tên tháng và các số.
+
+Dọn theo
+- Bỏ ganSuKienDieuChuyen: listener giờ nằm trong veDauTrang, giữ lại
+  sẽ gắn trùng và mỗi lần bấm nhảy hai tháng.
+- Bỏ moTaTat và #cham-cong-tom-tat, thay bằng các thẻ.
+- js/cham-cong.js chỉ còn phần tự theo lịch; ô chọn tháng không còn ở
+  đó vì thanh đầu tự quản.
+
+CSS §23: khung thanh đầu, nhãn loại nhỏ, nhóm điều khiển, lưới bốn thẻ
+(with màu xanh/đỏ/cam), xuống 2 cột dưới 900px, 1 cột dưới 480px, và
+bản in ẩn nút.
+
+Kiểm: dựng DOM giả chạy thật veDauTrang + capNhatDauTrang với 3 tài xế,
+tháng 12/2026, một người chưa tích, một người có ngày 'som' — 8 kiểm
+đều đúng (2/1, tổng 30, "2 người (ngày 1)", đổi màu và chữ khi chưa
+lưu, capNhatTenThang sang 1/2027). node js/kiem-tra.js: 0 lỗi.

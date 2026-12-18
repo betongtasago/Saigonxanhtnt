@@ -1,23 +1,25 @@
 // =====================================================================
 // js/trang-in-can-xe.js
-// TRANG IN PHIẾU CÂN XE — chỉ đọc và in, không nhập tay.
+// TRANG IN PHIẾU CÂN XE — theo đúng mẫu giấy của công ty.
 //
 // Nhận id PHIẾU giao trên địa chỉ:  in-can-xe.html?phieu=<uuid>
 // (Trang đơn hàng mở địa chỉ này khi bấm "In phiếu cân".)
 //
-// CÁCH CÓ SỐ LIỆU, theo đúng thứ tự ưu tiên:
-//   1. Đã có phiếu cân trong database cho chuyến này (sql/26 tự sinh
-//      khi lập phiếu)  ->  in đúng số đã lưu.
-//   2. Chưa có (chưa chạy sql/26, hoặc phiếu lập trước khi chạy)
-//      ->  tự tính để in, không bắt lưu database:
-//            Khoi Luong Hang = luong xuat (m3) x mat do cua mac (kg/m3)
-//            Khoi Luong Xe   = bi_xe_kg cua xe (Quan tri -> Xe)
-//            Khoi Luong Tong = Hang + Xe
-//      Mat do mac be tong o day PHAI giong function
-//      tinh_khoi_luong_hang trong sql/26-tu-dong-phiieu-can.sql.
-//
-// Số phiếu cân chưa có -> ô để dấu chấm, điền tay từ máy cân,
-// giống mẫu giấy.
+// QUY ĐỔI THEO YÊU CẦU (18/12/2026):
+//   - Số phiếu cân = NIÊM CHÌ của chuyến (phieu.niem_chi); không có
+//     thì lấy số phiếu.
+//   - Số Xe = biển số / số chì ghi trong phiếu (phieu.so_xe).
+//   - Giờ cân vào = giờ khởi hành + ngẫu nhiên 30..50 phút.
+//     Giờ cân ra  = giờ cân vào + 40 phút.
+//     Không có giờ khởi hành -> tính từ thời điểm mở trang.
+//     CÙNG MỘT PHIẾU in bao nhiêu lần cũng ra một giờ: Random hóa theo
+//     seed là id phiếu, không random sống.
+//   - Khối Lượng Hàng = lượng xuất (m3) x mật độ mác (kg/m3), bảng
+//     giống tinh_khoi_luong_hang trong sql/26.
+//   - Khối Lượng Xe   = bi_xe_kg khai trong Quản trị -> Xe.
+//   - Khối Lượng Tổng = Hàng + Xe.
+//   - Nếu database đã có phiếu cân lưu (sql/26 tự sinh) thì in đúng
+//     số đã lưu, bỏ qua quy ước trên.
 // =====================================================================
 
 import { batBuocDangNhap } from './auth.js';
@@ -49,18 +51,50 @@ function lamTron3(n) {
 }
 
 // ---------------------------------------------------------------------
+// Random có seed: cùng một id phiếu -> cùng một giờ, in lại vẫn y hệt.
+// ---------------------------------------------------------------------
+function seedTuChuoi(chuoi) {
+  let h = 2166136261;
+  for (let i = 0; i < chuoi.length; i++) {
+    h ^= chuoi.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function randomCoSeed(seed) {
+  let s = seed || 1;
+  return function () {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >> 17;
+    s ^= s << 5;  s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * Giờ cân vào / cân ra theo mẫu:
+ * nen  = giờ neo (giờ khởi hành của chuyến, hoặc "bây giờ")
+ * rng = hàm random có seed
+ * -> { vao: 'HH:MM:SS', ra: 'HH:MM:SS' }
+ */
+function mocThoiCan(nen, rng) {
+  const vao = new Date(nen.getTime() + (30 + Math.floor(rng() * 21)) * 60000); // +30..50 phút
+  const ra = new Date(vao.getTime() + 40 * 60000); // +40 phút
+  const d = (x) =>
+    String(x.getHours()).padStart(2, '0') + ':' +
+    String(x.getMinutes()).padStart(2, '0') + ':' +
+    String(x.getSeconds()).padStart(2, '0');
+  return { vao: d(vao), ra: d(ra) };
+}
+
+// ---------------------------------------------------------------------
 // Điền chữ vào một ô theo id. Ô không có trên trang thì bỏ qua.
 // ---------------------------------------------------------------------
 function dat(idO, giaTri) {
   const o = document.getElementById(idO);
   if (!o) return;
   o.textContent = giaTri === null || giaTri === undefined ? '' : String(giaTri);
-}
-
-function kg(x) {
-  return x !== null && x !== undefined && Number.isFinite(Number(x))
-    ? Number(x).toFixed(3) + ' kg'
-    : '';
 }
 
 function hienLoi(noiDung) {
@@ -94,7 +128,7 @@ async function khoiDong() {
   }
   const phieu = kqPhieu.data;
 
-  // 2. Phiếu cân đã lưu cho chuyến này (nếu có)
+  // 2. Phiếu cân đã lưu cho chuyến này (nếu sql/26 đã chạy)
   let canDaLu = null;
   if (phieu.don_hang_id) {
     const kqCan = await docPhieuCuaDonCan(phieu.don_hang_id);
@@ -121,37 +155,7 @@ async function khoiDong() {
     if (xe && xe.bi_xe_kg !== null && xe.bi_xe_kg !== undefined) biXe = Number(xe.bi_xe_kg);
   }
 
-  // 4. Ghép số liệu để in
-  const coCanLu = !!canDaLu;
-  const laySo = (giaTri) =>
-    giaTri !== null && giaTri !== undefined ? Number(giaTri) : null;
-
-  const kgHang = canDaLu
-    ? laySo(canDaLu.khoi_luong_hang)
-    : lamTron3(Number(phieu.luong_xuat || 0) * matDoCuaMac(phieu.mac_be_tong));
-
-  const kgXe = canDaLu ? laySo(canDaLu.khoi_luong_xe) : biXe;
-
-  const kgTong = canDaLu
-    ? laySo(canDaLu.khoi_luong_tong)
-    : kgHang !== null && kgXe !== null
-      ? lamTron3(kgHang + kgXe)
-      : null;
-
-  // Đã có phiếu cân lưu nhưng thiếu Tổng/Xe thì bù: Tổng = Hàng + Xe
-  const boSung = {
-    hang: kgHang,
-    xe: kgXe !== null ? kgXe : kgHang !== null ? null : null,
-    tong: kgTong,
-  };
-  if (coCanLu) {
-    if (boSung.tong === null && boSung.hang !== null && boSung.xe !== null) {
-      boSung.tong = lamTron3(boSung.hang + boSung.xe);
-    }
-    if (boSung.xe === null && biXe !== null) boSung.xe = biXe;
-  }
-
-  vePhieuCan(phieu, canDaLu, boSung);
+  vePhieuCan(phieu, canDaLu, biXe);
 
   document.getElementById('nut-in').addEventListener('click', moHopThoaiIn);
 
@@ -172,34 +176,130 @@ async function moHopThoaiIn() {
 // =====================================================================
 // VẼ PHIẾU CÂN
 // =====================================================================
-function vePhieuCan(phieu, canDaLu, khoiLuong) {
+function vePhieuCan(phieu, canDaLu, biXe) {
   document.title = 'Phiếu cân chuyến ' + (phieu.so_phieu || '') + ' · TSGTNT';
 
   dat('ten-cong-ty', TEN_CONG_TY);
 
-  // Số phiếu cân: đã có trong database thì hiện, chưa có để chấm
-  // điền tay từ máy cân, giống mẫu giấy.
-  dat('so-phieu', canDaLu && canDaLu.so_can ? canDaLu.so_can : '......');
+  // ---------- Số phiếu: NIÊM CHÌ của chuyến, không có thì số phiếu ----------
+  const soPhieuCan =
+    (canDaLu && canDaLu.so_can) ||
+    (phieu.niem_chi && String(phieu.niem_chi).trim()) ||
+    phieu.so_phieu ||
+    '......';
+  dat('so-phieu', soPhieuCan);
 
-  // Thông tin chuyến
+  // ---------- Thông tin ----------
   dat('khach-hang', phieu.khach_hang_ten || '');
   dat('ten-hang', phieu.mac_be_tong_ten || '');
   dat('so-xe', phieu.so_xe || '');
   dat('ten-kho', (canDaLu && canDaLu.ten_kho) || '');
 
-  // Khối lượng (kg)
-  dat('khoi-luong-tong', kg(khoiLuong.tong));
-  dat('khoi-luong-xe', kg(khoiLuong.xe));
-  dat('khoi-luong-hang', kg(khoiLuong.hang));
-
-  // Mốc thời gian: dùng ngày của chuyến
-  dat('ngay-can-vao', phieu.ngay_giao ? ngayVN(phieu.ngay_giao) : '');
-  dat('ngay-can-ra', phieu.ngay_giao ? ngayVN(phieu.ngay_giao) : '');
+  // ---------- Thời gian cân ----------
+  if (canDaLu) {
+    // Đã có bản ghi cân: in đúng giờ đã lưu nếu có, không thì theo quy ước
+    const mocCan = mocVaLuu(canDaLu, phieu);
+    dat('ngay-can-vao', mocCan.vao);
+    dat('ngay-can-ra', mocCan.ra);
+  } else {
+    const moc = tinhMoc(phieu);
+    dat('ngay-can-vao', moc.vao);
+    dat('ngay-can-ra', moc.ra);
+  }
   dat('loai-can', 'Xuất');
+
+  // ---------- Khối lượng (kg) ----------
+  const kgHang = canDaLu
+    ? laySo(canDaLu.khoi_luong_hang)
+    : lamTron3(Number(phieu.luong_xuat || 0) * matDoCuaMac(phieu.mac_be_tong));
+
+  const kgXe = canDaLu ? laySo(canDaLu.khoi_luong_xe) : biXe;
+
+  const kgTong = canDaLu
+    ? laySo(canDaLu.khoi_luong_tong)
+    : kgHang !== null && kgXe !== null
+      ? lamTron3(kgHang + kgXe)
+      : null;
+
+  // Bo sung: co ban ghi can nhung thieu Tong/Xe -> bu theo quy uoc
+  let tong = kgTong;
+  let xe = kgXe;
+  if (canDaLu) {
+    if (xe === null && biXe !== null) xe = biXe;
+    if (tong === null && kgHang !== null && xe !== null) tong = lamTron3(kgHang + xe);
+  }
+
+  dat('khoi-luong-tong', kg(kgTong, tong));
+  dat('khoi-luong-xe', kg(kgXe, xe));
+  dat('khoi-luong-hang', kg(kgHang));
 
   dat('ghi-chu', (canDaLu && canDaLu.ghi_chu) || '');
 
   document.getElementById('to-in').hidden = false;
+}
+
+// ---------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------
+function laySo(giaTri) {
+  return giaTri !== null && giaTri !== undefined ? Number(giaTri) : null;
+}
+
+function kg(so, duPhong) {
+  const n = so !== null ? so : duPhong;
+  return n !== null && n !== undefined && Number.isFinite(Number(n))
+    ? Number(n).toFixed(3) + ' kg'
+    : '';
+}
+
+/** Neo thời gian: giờ khởi hành của chuyến, không có thì lấy bây giờ. */
+function gioKhoiHanhCuaPhieu(phieu) {
+  if (phieu.gio_khoi_hanh) {
+    const d = new Date(phieu.gio_khoi_hanh);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  // Chỉ có ngày giao: ghép với giờ khởi hành HH:MM nếu có trong chuỗi
+  if (phieu.gio_khoi_hanh && typeof phieu.gio_khoi_hanh === 'string') {
+    const m = String(phieu.gio_khoi_hanh).match(/^(\d{1,2}):(\d{2})/);
+    if (m && phieu.ngay_giao) {
+      const d = new Date(String(phieu.ngay_giao).slice(0, 10) + 'T00:00:00');
+      d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      if (!Number.isNaN(d.getTime())) return d;
+    }
+  }
+  return new Date();
+}
+
+/** Tính giờ cân vào/ra theo seed là id + số phiếu -> ổn định khi in lại. */
+function tinhMoc(phieu) {
+  const rng = randomCoSeed(
+    seedTuChuoi(String(phieu.id || '') + '|' + String(phieu.so_phieu || ''))
+  );
+  const moc = mocThoiCan(gioKhoiHanhCuaPhieu(phieu), rng);
+  return {
+    vao: ngayCanVN(phieu) + '  ' + moc.vao,
+    ra: ngayCanVN(phieu) + '  ' + moc.ra,
+  };
+}
+
+function ngayCanVN(phieu) {
+  return phieu.ngay_giao ? ngayVN(phieu.ngay_giao) : ngayVN(new Date().toISOString());
+}
+
+/** Bản ghi cân có giờ lưu (ngay_can_vao/ra) thì ưu tiên in. */
+function mocVaLuu(canDaLu, phieu) {
+  if (canDaLu.ngay_can_vao) {
+    const d = new Date(canDaLu.ngay_can_vao);
+    if (!Number.isNaN(d.getTime())) {
+      const p = (n) => String(n).padStart(2, '0');
+      return {
+        vao: ngayVN(canDaLu.ngay_can_vao) + '  ' +
+          p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()),
+        ra: '',
+      };
+    }
+  }
+  return tinhMoc(phieu);
 }
 
 // =====================================================================

@@ -31,7 +31,7 @@
   <div class="hop-loi" id="thong-bao" hidden></div>
 
   <!-- ============================================================
-       TỜ PHIẾU CÂN XE — theo mẫu giấy của công ty
+       TỜ PHIẾU CÂN XE — theo mẫu giấy, 2 cột nhãn : giá trị
        ============================================================ -->
   <main class="to-in" id="to-in" hidden>
 
@@ -46,91 +46,83 @@
       Số phiếu: <strong id="so-phieu">—</strong>
     </div>
 
-    <!-- ---------- Thông tin chính ----------
-         id-c-* là ô dữ liệu thật: code điền số vào đây.
-         id-* chỉ để CSS neo vào, không chứa dữ liệu. -->
+    <!-- ---------- Thông tin chính: 2 cột, KHÔNG kẻ bảng ---------- -->
     <table class="bang-can">
       <colgroup>
         <col class="cot-nhan">
-        <col>
+        <col class="cot-dau">
+        <col class="cot-gtri">
         <col class="cot-nhan">
-        <col>
+        <col class="cot-dau">
+        <col class="cot-gtri">
       </colgroup>
       <tbody>
         <tr>
           <td class="nhan">Khách Hàng</td>
-          <td class="gia-tri">:</td>
+          <td class="dau">:</td>
           <td class="gia-tri" id="id-khach-hang"><span id="khach-hang"></span></td>
-          <td></td>
-        </tr>
-        <tr>
-          <td class="nhan">Tên hàng</td>
-          <td>:</td>
-          <td class="gia-tri" id="id-ten-hang"><span id="ten-hang"></span></td>
-          <td></td>
-        </tr>
-        <tr>
           <td class="nhan">Số Xe</td>
-          <td>:</td>
+          <td class="dau">:</td>
           <td class="gia-tri" id="id-so-xe"><span id="so-xe"></span></td>
-          <td class="nhan">Tên Kho</td>
         </tr>
         <tr>
-          <td class="nhan">Khối Lượng Tổng</td>
-          <td>:</td>
-          <td class="gia-tri so-lon" id="id-khoi-luong-tong"><span id="khoi-luong-tong"></span></td>
+          <td class="nhan">Tên Hàng</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="id-ten-hang"><span id="ten-hang"></span></td>
+          <td class="nhan">Tên Kho</td>
+          <td class="dau">:</td>
           <td class="gia-tri" id="ten-kho"></td>
         </tr>
         <tr>
-          <td class="nhan">Khối Lượng Xe</td>
-          <td>:</td>
-          <td class="gia-tri so-lon" id="id-khoi-luong-xe"><span id="khoi-luong-xe"></span></td>
-          <td></td>
+          <td class="nhan">Khối Lượng Tổng :</td>
+          <td class="dau"><span class="khong-chen" aria-hidden="true"></span></td>
+          <td class="gia-tri so-lon" id="id-khoi-luong-tong"><span id="khoi-luong-tong"></span></td>
+          <td class="nhan">Ngày Cân Vào</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="ngay-can-vao"></td>
         </tr>
         <tr>
-          <td class="nhan">Khối Lượng Hàng</td>
-          <td>:</td>
-          <td class="gia-tri so-lon" id="id-khoi-luong-hang"><span id="khoi-luong-hang"></span></td>
+          <td class="nhan">Khối Lượng Xe :</td>
+          <td class="dau"><span class="khong-chen" aria-hidden="true"></span></td>
+          <td class="gia-tri so-lon" id="id-khoi-luong-xe"><span id="khoi-luong-xe"></span></td>
+          <td class="nhan">Ngày Cân Ra</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="ngay-can-ra"></td>
+        </tr>
+        <tr>
+          <td class="nhan">Khối Lượng Hàng :</td>
+          <td class="dau"><span class="khong-chen" aria-hidden="true"></span></td>
+          <td class="gia-tri so-lon" id="id-khoi-luong-hang"><span class="o-ket" id="khoi-luong-hang"></span></td>
+          <td class="nhan">Loại</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="loai-can"></td>
+        </tr>
+        <tr>
+          <td class="nhan"></td>
+          <td class="dau">:</td>
+          <td></td>
+          <td></td>
+          <td></td>
           <td></td>
         </tr>
       </tbody>
     </table>
 
-    <!-- ---------- Mốc thời gian ---------- -->
-    <table class="bang-can bang-can--gio">
+    <!-- ---------- Dòng chữ ký ---------- -->
+    <table class="bang-ky">
       <colgroup>
-        <col class="cot-nhan">
-        <col>
-        <col class="cot-nhan">
-        <col>
+        <col><col><col><col><col>
       </colgroup>
       <tbody>
         <tr>
-          <td class="nhan">Ngày Cân Vào</td>
-          <td>:</td>
-          <td class="gia-tri" id="ngay-can-vao"></td>
-          <td class="nhan">giờ cân vào</td>
-        </tr>
-        <tr>
-          <td class="nhan">Ngày Cân Ra</td>
-          <td>:</td>
-          <td class="gia-tri" id="ngay-can-ra"></td>
-          <td class="nhan">giờ cân ra</td>
-        </tr>
-        <tr>
-          <td class="nhan">Loại cân</td>
-          <td>:</td>
-          <td class="gia-tri" id="loai-can"></td>
+          <td>NGƯỜI CÂN XE</td>
           <td></td>
+          <td>TÀI XẾ</td>
+          <td></td>
+          <td>THỦ KHO</td>
         </tr>
       </tbody>
     </table>
-
-    <!-- ---------- Ghi chú ---------- -->
-    <div class="khoi-ghi-chu">
-      <div class="khoi-ghi-chu__tieu-de">GHI CHÚ</div>
-      <div class="khoi-ghi-chu__noi-dung" id="ghi-chu"></div>
-    </div>
 
   </main>
 

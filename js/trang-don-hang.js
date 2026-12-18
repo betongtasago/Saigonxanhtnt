@@ -966,135 +966,94 @@ async function huyDon(don) {
 }
 
 /**
- * "Xóa" một đơn = đánh dấu đã xóa (KHÔNG xóa dữ liệu, phiếu vẫn còn).
- * Đơn biến khỏi danh sách, hiện trong Lịch sử thao tác kèm nút khôi phục.
- * { khongHoi: true } — xóa hàng loạt: bỏ hộp thoại riêng vì bộ chọn đã hỏi.
+ * XÓA MỘT ĐƠN = XÓA LUÔN CÁC CHUYẾN CỦA ĐƠN ĐÓ.
+ *
+ * TRƯỚC ĐÂY app hỏi người dùng "chỉ xóa đơn, giữ chuyến" hay "xóa luôn
+ * chuyến". Chọn cách thứ nhất để lại chuyến của một đơn đã biến khỏi danh
+ * sách: chúng vẫn hiện trong Dữ liệu chuyến, vẫn cộng vào khối lượng Báo
+ * cáo, mà không còn tìm được đơn nào — chuyến mồ côi. Không phải chuyện
+ * người dùng muốn, nên bỏ hết lựa chọn: xóa đơn là xóa luôn chuyến.
+ *
+ * THỨ TỰ QUAN TRỌNG: xóa CHUYẾN trước, rồi mới xóa đơn. Đảo lại thì
+ *don_hang_id của phiếu bị đặt thành null (khóa ngoại on delete set null
+ *trong sql/10-phieu-don-hang.sql) và chuyến thành mồ côi đúng cái mình
+ *vừa tránh.
+ *
+ * ĐƠN được đánh dấu đã xóa (trang_thai = 'xoa'), không xóa hẳn: đơn còn
+ * khôi phục được trong Lịch sử thao tác, còn chuyến đã xóa thì không —
+ * nên nói rõ điều đó ngay trong hộp thoại xác nhận.
+ *
+ * { khongHoi: true } — xóa hàng loạt: bộ tích chọn đã hỏi rồi.
  */
 async function xoaDon(don, { khongHoi = false } = {}) {
-  // Phiếu KHÔNG tự biến theo đơn: nếu giữ nguyên, khối lượng của chúng vẫn
-  // cộng vào Báo cáo và Dữ liệu chuyến dù đơn đã biến khỏi danh sách. Nên
-  // phải hỏi rõ trước khi xóa, không để người dùng vô tình để lại chuyến
-  // "mồ côi" của một đơn không còn thấy ở đâu.
-  //
-  // Xóa hàng loạt: bộ tích chọn đã hỏi một lần rồi, nên ở đây chỉ làm
-  // đúng cách an toàn — đánh dấu đơn đã xóa, GIỮ nguyên chuyến. Muốn xóa
-  // kèm chuyến thì xóa từng đơn một.
-  let soPhieu = 0;
-  if (!khongHoi) {
-    const kqP = await docPhieuCuaDonHang(don.id);
-    if (kqP.ok) soPhieu = (kqP.data || []).length;
-  }
-
-  let xoaCaPhieu = false;
+  // Đọc danh sách chuyến TRƯỚC, để nói đúng con số trong hộp thoại.
+  const kqChuyen = await docPhieuCuaDonHang(don.id);
+  const dsChuyen = kqChuyen.ok ? (kqChuyen.data || []) : [];
+  const soChuyen = dsChuyen.length;
 
   if (!khongHoi) {
-    const coPhieu = soPhieu > 0;
-    const luaChon = await xacNhanNhieuChon({
+    const dongY = await xacNhan({
       tieuDe: 'Xóa đơn ' + (don.so_don || '') + '?',
-      noiDung: coPhieu
-        ? 'Đơn này đã cấp ' + soVN(soPhieu) + ' chuyến. Chọn cách xóa bên dưới.'
-        : 'Đơn sẽ biến khỏi danh sách làm việc nhưng dữ liệu vẫn được giữ nguyên.',
-      cacLuaChon: coPhieu
-        ? [
-            {
-              ma: 'giu',
-              nhan: 'Chỉ xóa đơn, giữ ' + soVN(soPhieu) + ' chuyến',
-              moTa:
-                'Khôi phục đơn được trong Lịch sử thao tác. ' +
-                'Lưu ý: ' + soVN(soPhieu) + ' chuyến này vẫn cộng vào khối lượng ở Báo cáo và Dữ liệu chuyến, ' +
-                'nhưng đơn của chúng đã biến khỏi danh sách.',
-            },
-            {
-              ma: 'ca',
-              nhan: 'Xóa đơn và xóa luôn ' + soVN(soPhieu) + ' chuyến',
-              moTa:
-                'Xóa HẲN ' + soVN(soPhieu) + ' chuyến khỏi hệ thống — không khôi phục được, không in lại được, ' +
-                'và chúng không còn tính vào Báo cáo. Dùng khi đơn nhập sai hoặc trùng.',
-              nguyHiem: true,
-            },
-          ]
-        : [
-            {
-              ma: 'giu',
-              nhan: 'Xóa đơn (khôi phục được)',
-              moTa: 'Đơn biến khỏi danh sách làm việc, dữ liệu vẫn giữ nguyên. Hiện trong Lịch sử thao tác.',
-            },
-            // Xóa HẲN cần quyền DELETE — RLS chỉ cho quản trị viên
-            // (sql/12-quyen-xoa-admin.sql). Hiện cho người khác sẽ cho
-            // họ bấm một nút chắc chắn báo lỗi.
-            ...(coQuyen('xoaTatCa')
-              ? [{
-                  ma: 'xoa_han',
-                  nhan: 'Xóa hẳn đơn này',
-                  moTa: 'Xóa khỏi database, không khôi phục được. Dùng khi đơn tạo nhầm và chưa có chuyến nào.',
-                  nguyHiem: true,
-                }]
-              : []),
-          ],
+      noiDung: soChuyen
+        ? 'Đơn này đã cấp ' + soVN(soChuyen) + ' chuyến. Xóa đơn sẽ XÓA LUÔN ' +
+          soVN(soChuyen) + ' chuyến đó: chúng biến khỏi Dữ liệu chuyến và Báo cáo, ' +
+          'không in lại được. ' +
+          'ĐƠN khôi phục được trong Lịch sử thao tác, nhưng các chuyến đã xóa thì KHÔNG khôi phục lại được.'
+        : 'Đơn chưa có chuyến nào, nên không có dữ liệu nào bị mất.',
+      chuNutDong: soChuyen ? 'Tôi hiểu, xóa cả chuyến' : 'Xóa đơn',
+      nguyHiem: true,
     });
-    if (!luaChon) return;
-
-    xoaCaPhieu = luaChon === 'ca';
-
-    if (luaChon === 'ca' || luaChon === 'xoa_han') {
-      const dongY = await xacNhan({
-        tieuDe: 'Xác nhận lần cuối',
-        noiDung: luaChon === 'ca'
-          ? 'Sẽ xóa HẲN ' + soVN(soPhieu) + ' chuyến của đơn ' + (don.so_don || '') +
-            ' và xóa hẳn đơn này. Không thể hoàn tác. Tiếp tục?'
-          : 'Đơn ' + (don.so_don || '') + ' sẽ bị xóa hẳn khỏi database. Không thể hoàn tác. Tiếp tục?',
-        chuNutDong: 'Tôi hiểu, xóa',
-        nguyHiem: true,
-      });
-      if (!dongY) return;
-    }
+    if (!dongY) return;
   }
 
-  // --- Xóa các chuyến của đơn (chỉ khi được chọn rõ ràng) ---
-  let daXoaPhieu = 0;
-  if (xoaCaPhieu) {
-    const kqP = await docPhieuCuaDonHang(don.id);
-    const ds = kqP.ok ? (kqP.data || []) : [];
-    for (const p of ds) {
-      const kq = await xoaPhieu(p.id);
-      if (kq.ok) daXoaPhieu += 1;
-      else break; // không xóa được cái đầu thì dừng, khỏi để nửa vời
-    }
-    if (ds.length && daXoaPhieu === 0) {
-      baoLoi('Không xóa được chuyến của đơn (có thể thiếu quyền). Đơn chưa bị xóa.');
-      return;
-    }
+  // --- 1. Xóa các chuyến của đơn, theo đúng thứ tự đã cấp ---
+  let daXoaChuyen = 0;
+  for (const p of dsChuyen) {
+    const kq = await xoaPhieu(p.id);
+    if (kq.ok) daXoaChuyen += 1;
+    else break; // không xóa được cái đầu thì dừng, khỏi để nửa vời
   }
-
-  // --- Xóa đơn: xóa hẳn khi đã xóa kèm chuyến, còn lại thì đánh dấu ---
-  if (xoaCaPhieu) {
-    // Đã xóa chuyến xong: đơn cũng phải xóa hẳn, để nó không trỏ vào
-    // những chuyến không còn nữa.
-    const kq = await xoaDonHang(don.id, { han: true });
-    if (!kq.ok) {
-      baoLoi('Đã xóa chuyến nhưng không xóa được đơn: ' + kq.loi);
-      await veBang();
-      return;
-    }
-    themLichSu(
-      'Đã xóa đơn ' + (don.so_don || '') + ' kèm ' + soVN(daXoaPhieu) + ' chuyến (xóa hẳn).',
-      'don'
+  if (dsChuyen.length && daXoaChuyen < dsChuyen.length) {
+    // Chỉ xóa được một phần: đơn vẫn còn đó, kèm phần chuyến còn lại.
+    // Báo rõ con số để người dùng bấm lại mà xóa nốt, khỏi để chuyến
+    // treo một nửa rồi tưởng mọi thứ đã xong.
+    baoLoi(
+      'Đã xóa ' + soVN(daXoaChuyen) + '/' + soVN(dsChuyen) + ' chuyến của đơn ' + (don.so_don || '') + ', '
+      + 'nhưng phải dừng ở đây (có thể thiếu quyền xóa phiếu). Đơn chưa bị xóa. '
+      + 'Bấm xóa lại để xử lý phần còn lại.'
     );
-    baoDonVuaXoa(don.id);
-    baoThanhCong('Đã xóa đơn ' + (don.so_don || '') + ' và ' + soVN(daXoaPhieu) + ' chuyến.');
-  } else {
-    const kq = await xoaDonHang(don.id);
-    if (!kq.ok) {
-      baoLoi('Không xóa được đơn: ' + kq.loi);
-      return;
-    }
-    themLichSu('Đã xóa đơn ' + (don.so_don || '') + ' (khôi phục được trong Lịch sử).', 'don');
-    // Chỉ xóa đơn thì chuyến vẫn còn — và chúng vẫn hiện trong Dữ liệu
-    // chuyến và Báo cáo. Trang đó phải biết để đọc lại: chuyến của đơn vừa
-    // xóa không được nằm lơ lửng như thể vẫn thuộc một đơn đang hoạt động.
-    baoDonVuaXoa(don.id);
-    baoThanhCong('Đã xóa đơn ' + (don.so_don || '') + '. Khôi phục được trong Lịch sử thao tác.');
+    await veBang();
+    return;
   }
+
+  // --- 2. Đơn: đánh dấu đã xóa (khôi phục được trong Lịch sử) ---
+  const kqDon = await xoaDonHang(don.id);
+  if (!kqDon.ok) {
+    baoLoi(
+      daXoaChuyen
+        ? 'Đã xóa ' + soVN(daXoaChuyen) + ' chuyến nhưng không đánh dấu được đơn đã xóa: ' + kqDon.loi
+        : 'Không xóa được đơn: ' + kqDon.loi
+    );
+    await veBang();
+    return;
+  }
+
+  themLichSu(
+    daXoaChuyen
+      ? 'Đã xóa đơn ' + (don.so_don || '') + ' kèm ' + soVN(daXoaChuyen) + ' chuyến.'
+      : 'Đã xóa đơn ' + (don.so_don || '') + ' (không có chuyến).',
+    'don'
+  );
+
+  // Dữ liệu chuyến / Báo cáo đang mở ở tab khác phải đọc lại: chuyến vừa
+  // biến, số liệu của nó không được còn treo như thuộc một đơn đang làm việc.
+  baoDonVuaXoa(don.id);
+
+  baoThanhCong(
+    daXoaChuyen
+      ? 'Đã xóa đơn ' + (don.so_don || '') + ' và ' + soVN(daXoaChuyen) + ' chuyến.'
+      : 'Đã xóa đơn ' + (don.so_don || '') + '.',
+  );
 
   if (trangThai.dangSua?.id === don.id) dongForm();
   if (trangThai.donDangCap?.id === don.id) dongCapHang();

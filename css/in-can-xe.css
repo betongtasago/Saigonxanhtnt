@@ -128,10 +128,13 @@
 /* ---------------------------------------------------------------------
    5. BẢNG THÔNG TIN — 2 cột, KHÔNG kẻ
    --------------------------------------------------------------------- */
+/* Bảng tự co giãn theo nội dung (KHÔNG table-layout: fixed):
+   cột Số Xe / Ngày Cân không bao giờ bị tên khách hàng dài đè
+   cho vỡ (lỗi in 18/12/2026 — chữ rơi từng ký tự xuống dọc). */
 .bang-can {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
+  table-layout: auto;
   font-size: 11.5pt;
 }
 
@@ -141,22 +144,8 @@
   border: none;
 }
 
-/* Cột nhãn trái hẹp; cột giá trị phải RỘNG để tên khách hàng có
-   nhiều chỗ đứng, tên dài xuống dòng chứ không vỡ hàng */
-.bang-can .cot-nhan  { width: 17%; }
-.bang-can .cot-dau   { width: 3%; }
-.bang-can .cot-gtri  { width: 30%; }
-
-/* Ô Khách Hàng ở dòng đầu trải hết phần còn lại của trang:
-   giá trị dòng 1 là ô span rộng nhất, cho phép tên dài xuống dòng */
-.bang-can tr:first-child td:nth-child(3) {
-  width: 55%;
-}
-.bang-can tr:first-child td:nth-child(4),
-.bang-can tr:first-child td:nth-child(5) {
-  width: auto;
-  white-space: nowrap;
-}
+/* Không ép %-cột: mọi giá trị (tên khách, biển số, giờ) luôn nằm
+   ngang 1 dòng; bảng tự chia chỗ theo nội dung dài nhất. */
 
 .bang-can .nhan {
   padding-right: 2mm;
@@ -173,15 +162,9 @@
   overflow-wrap: break-word;
 }
 
-/* Tên khách hàng: LUÔN nằm ngang 1 dòng (theo yêu cầu 18/12/2026).
-   Tên rất dài thì chữ thu nhỏ dần cho vừa ô, không xuống dòng. */
-#id-khach-hang,
-#khach-hang {
-  display: inline-block;
-  max-width: 100%;
+/* Mọi giá trị nằm ngang, không xuống dòng, không cắt chữ */
+.bang-can .gia-tri {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .bang-can .so-lon {

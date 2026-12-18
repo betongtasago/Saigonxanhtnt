@@ -9,8 +9,8 @@
 //   - Số phiếu cân = NIÊM CHÌ của chuyến (phieu.niem_chi); không có
 //     thì lấy số phiếu.
 //   - Số Xe = biển số / số chì ghi trong phiếu (phieu.so_xe).
-//   - Giờ cân vào = giờ khởi hành + ngẫu nhiên 30..50 phút.
-//     Giờ cân ra  = giờ cân vào + 40 phút.
+//   - Giờ cân ra  = giờ cấp hàng (khởi hành) + ngẫu nhiên 1-2 phút; cân vào = 40 phút trước cân ra.
+//     (cân vào lùi lại 40 phút so với cân ra)
 //     Không có giờ khởi hành -> tính từ thời điểm mở trang.
 //     CÙNG MỘT PHIẾU in bao nhiêu lần cũng ra một giờ: Random hóa theo
 //     seed là id phiếu, không random sống.
@@ -73,14 +73,16 @@ function randomCoSeed(seed) {
 }
 
 /**
- * Giờ cân vào / cân ra theo mẫu:
+ * Giờ cân theo quy ước: ra = cấp hàng + 1-2 phút; vao = ra - 40 phút.
  * nen  = giờ neo (giờ khởi hành của chuyến, hoặc "bây giờ")
  * rng = hàm random có seed
  * -> { vao: 'HH:MM:SS', ra: 'HH:MM:SS' }
  */
 function mocThoiCan(nen, rng) {
-  const vao = new Date(nen.getTime() + (30 + Math.floor(rng() * 21)) * 60000); // +30..50 phút
-  const ra = new Date(vao.getTime() + 40 * 60000); // +40 phút
+  // Cân ra = giờ cấp hàng + ngẫu nhiên 1-2 phút (theo yêu cầu 18/12/2026)
+  const ra = new Date(nen.getTime() + (1 + Math.floor(rng() * 2)) * 60000);
+  // Cân vào = 40 phút trước giờ cân ra
+  const vao = new Date(ra.getTime() - 40 * 60000);
   const d = (x) =>
     String(x.getHours()).padStart(2, '0') + ':' +
     String(x.getMinutes()).padStart(2, '0') + ':' +

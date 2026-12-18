@@ -183,11 +183,12 @@
   font-weight: 700;
 }
 
-/* Ô "Khối Lượng Hàng" có khung như mẫu */
+/* Ô "Khối Lượng Hàng": bỏ khung vuông (theo yêu cầu 18/12/2026) —
+   giữ lại class để JS không đổi. */
 .bang-can .o-ket {
-  display: inline-block;
-  padding: 0.5mm 2mm;
-  border: 1pt solid #000;
+  display: inline;
+  padding: 0;
+  border: none;
 }
 
 .khong-chen {

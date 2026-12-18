@@ -1239,6 +1239,121 @@ export async function taoBanSaoDonHang(idDonGoc) {
 }
 
 // =====================================================================
+// CHẤM CÔNG THEO THÁNG
+//
+// Mỗi tài xế mỗi tháng MỘT dòng trong cham_cong_tai_xe (ràng buộc
+// unique(tai_xe_id, thang) trong sql/23 giữ cho điều đó đúng). Vì vậy
+// hàm lưu dùng upsert theo đúng cặp khoá đó, không phải insert: bấm
+// Lưu hai lần sẽ ghi đè lên dòng cũ thay vì tạo dòng thứ hai, nên số
+// công không bao giờ bị đếm đôi.
+// =====================================================================
+
+/** Các ô số của một dòng chấm công, theo thứ tự cột. */
+const O_SO_CHAM_CONG = [
+  'so_cong', 'so_nghi', 'so_khong_phep', 'so_tre', 'so_som', 'so_khong',
+];
+
+/** 'YYYY-MM' của một ngày bất kỳ. */
+function thangCuaNgay(ngay) {
+  return String(ngay || '').slice(0, 7);
+}
+
+/** 'YYYY-MM' của tháng hiện tại, theo giờ máy. */
+export function thangNay() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+/**
+ * Tháng kế / kế tiếp của một 'YYYY-MM'.
+ *   doiThang('2026-12', -1) -> '2026-11'
+ *   doiThang('2026-12',  1) -> '2027-01'
+ * Làm bằng số, không cộng chuỗi: cộng chuỗi sẽ ra '2026-13'.
+ */
+export function doiThang(thang, buoc) {
+  const [namStr, thangStr] = String(thang || thangNay()).split('-');
+  const nam = Number(namStr);
+  const t = Number(thangStr);
+  if (!nam || !t) return thangNay();
+  const tong = (nam * 12 + (t - 1)) + Number(buoc || 0);
+  const namMoi = Math.floor(tong / 12);
+  const thangMoi = (tong % 12) + 1;
+  return namMoi + '-' + String(thangMoi).padStart(2, '0');
+}
+
+/** 'Tháng 12/2026' từ '2026-12'. */
+export function thangVN(thang) {
+  const [nam, t] = String(thang || '').split('-');
+  if (!nam || !t) return thang || '';
+  return 'Tháng ' + Number(t) + '/' + nam;
+}
+
+/**
+ * Đọc chấm công của MỘT tháng, kèm tên tài xế.
+ * Trả về dòng CHƯA có tài xế nào sẽ không có mặt ở đây — người gọi tự
+ * ghép với danh mục tài xế để hiện cả người chưa chấm.
+ */
+export async function docChamCongTheoThang(thang) {
+  const kq = await chay(
+    supabase
+      .from('cham_cong_tai_xe')
+      .select('*')
+      .eq('thang', thang || thangNay())
+      .order('id', { ascending: true }),
+    'tải chấm công' + (thang ? ' tháng ' + thang : '')
+  );
+  return { ok: kq.ok, data: kq.data || [], loi: kq.loi };
+}
+
+/**
+ * Lưu chấm công của một tài xế cho một tháng: có rồi thì sửa, chưa có
+ * thì thêm (upsert theo unique(tai_xe_id, thang)).
+ *
+ * soBoi = id người đang đăng nhập, ghi vào cột sua_boi để biết ai sửa.
+ * Không bắt buộc: thiếu vẫn lưu được, chỉ là không biết ai sửa.
+ */
+export async function luuChamCong({ taiXeId, thang, soLieu, ghiChu = '', soBoi = null }) {
+  if (!taiXeId) return { ok: false, data: null, loi: 'Thiếu tài xế.' };
+  const th = String(thang || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(th)) {
+    return { ok: false, data: null, loi: 'Tháng không đúng định dạng YYYY-MM.' };
+  }
+
+  // Chỉ lấy đúng 6 ô số, số nguyên không âm. Gửi thừa cột sẽ bị Postgres
+  // từ chối cả dòng; gửi số âm thì vi phạm check constraint.
+  const dong = {
+    tai_xe_id: taiXeId,
+    thang: th,
+    sua_boi: soBoi,
+    sua_luc: new Date().toISOString(),
+    ghi_chu: String(ghiChu || '').trim() || null,
+  };
+  for (const ten of O_SO_CHAM_CONG) {
+    const n = Math.max(0, Math.trunc(Number(soLieu?.[ten]) || 0));
+    dong[ten] = n;
+  }
+
+  const kq = await chay(
+    supabase
+      .from('cham_cong_tai_xe')
+      .upsert(dong, { onConflict: 'tai_xe_id,thang' })
+      .select()
+      .single(),
+    'lưu chấm công'
+  );
+  return kemAmThanh(kq);
+}
+
+/** Xóa hẳn chấm công của một tài xế một tháng. Chỉ quản trị viên được. */
+export async function xoaChamCong(idDong) {
+  const kq = await chay(
+    supabase.from('cham_cong_tai_xe').delete().eq('id', idDong).select('id'),
+    'xóa chấm công'
+  );
+  return kemAmThanh(kq, { xoa: true });
+}
+
+// =====================================================================
 // KIỂM TRA CÀI ĐẶT DATABASE
 //
 // Vì sao cần: thiếu một bảng hay một hàm thì lỗi chỉ hiện ra khi mở đúng
@@ -1271,6 +1386,12 @@ const DOI_TUONG_CAI_DAT = [
   { nhom: 'Bảng', ten: 'phieu', file: '01-schema.sql', thu: () => supabase.from('phieu').select('id').limit(1) },
   { nhom: 'Bảng', ten: 'nhat_ky', file: '01-schema.sql', thu: () => supabase.from('nhat_ky').select('id').limit(1) },
   { nhom: 'Bảng', ten: 'don_hang', file: '09-don-hang.sql', thu: () => supabase.from('don_hang').select('id').limit(1) },
+  {
+    nhom: 'Bảng',
+    ten: 'cham_cong_tai_xe',
+    file: '23-cham-cong-theo-thang.sql',
+    thu: () => supabase.from('cham_cong_tai_xe').select('id').limit(1),
+  },
 
   // ---------- Cột ----------
   {

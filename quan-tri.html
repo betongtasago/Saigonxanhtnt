@@ -23,6 +23,7 @@
     <div class="danh-sach-tab" role="tablist">
       <button class="tab dang-o" type="button" role="tab" data-tab="tai-khoan" aria-selected="true">Tài khoản</button>
       <button class="tab" type="button" role="tab" data-tab="danh-muc" aria-selected="false">Danh mục</button>
+      <button class="tab" type="button" role="tab" data-tab="cham-cong" aria-selected="false">Chấm công</button>
       <button class="tab" type="button" role="tab" data-tab="may" aria-selected="false">Máy cấp hàng</button>
       <button class="tab" type="button" role="tab" data-tab="chu-ky" aria-selected="false" id="tab-chu-ky" hidden>Chữ ký</button>
       <button class="tab" type="button" role="tab" data-tab="nhat-ky" aria-selected="false" id="tab-nhat-ky" hidden>Lịch sử thao tác</button>
@@ -181,6 +182,44 @@
       </div>
     </section>
 
+
+    <!-- ================= TAB: CHẤM CÔNG THEO THÁNG =================
+         Tab riêng, không nằm trong Danh mục: đây là dữ liệu hành chính
+         theo từng tháng của từng tài xế, thay đổi theo mỗi tháng — khác
+         loại dữ liệu danh mục chỉ đổi khi có người sửa danh mục.
+         -->
+
+    <section id="khu-cham-cong" role="tabpanel" hidden>
+      <div class="the">
+        <div class="the__dau">
+          <h2>Chấm công theo tháng</h2>
+          <div class="hang-nut">
+            <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
+              <span>Tháng</span>
+              <input class="o-nhap o-nhap--thang" id="cham-cong-thang" type="month">
+            </label>
+            <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-thang-truoc"
+                    title="Tháng trước" aria-label="Tháng trước">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-quay-lai"></use></svg>
+            </button>
+            <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-thang-sau"
+                    title="Tháng sau" aria-label="Tháng sau">
+              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <p class="chu-nho mb-0" id="cham-cong-tom-tat"></p>
+
+        <div class="khung-bang">
+          <table class="bang bang--card bang--chen" id="bang-cham-cong">
+            <thead></thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
     <!-- ================= TAB: MÁY CẤP HÀNG ================= -->
     <section id="khu-may" role="tabpanel" hidden>
       <div class="the noi-dung--hep" style="max-width:none;">

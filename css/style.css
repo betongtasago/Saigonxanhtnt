@@ -1607,3 +1607,36 @@ input[type='checkbox'] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------------
+   19. CHẤM CÔNG THEO THÁNG
+   ---------------------------------------------------------------------
+   Bảng chấm công có nhiều cột số và người dùng phải gõ liên tục. Vì vậy
+   ô số ở đây hẹp hơn ô nhập thường và canh giữa: con số nằm ngay dưới
+   tiêu đề cột, khỏi nhìn chéo sang tận cột khác.
+   --------------------------------------------------------------------- */
+.o-nhap--cham-cong {
+  width: 58px;
+  min-width: 58px;
+  min-height: 30px;
+  padding: 4px 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ô chọn tháng ở trên đầu bảng: không kéo dài theo ô nhập thường. */
+.o-nhap--thang {
+  width: auto;
+  min-height: 32px;
+}
+
+/* Cột ghi chú rộng hơn các ô khác để viết được lý do nghỉ. */
+#bang-cham-cong tbody td:nth-last-child(2) {
+  min-width: 180px;
+}
+
+/* Dòng chưa chấm: nền nhạt để nhìn phát biết. Không đặt nền cho ô khi
+   người dùng đang gõ (focus) và không đè lên viền ô báo lỗi tổng ngày. */
+#bang-cham-cong tbody tr[data-chua-cham="1"] td:nth-child(3) {
+  background: #fffaf0;
+}

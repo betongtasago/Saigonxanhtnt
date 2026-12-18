@@ -56,6 +56,7 @@ import {
 } from './ui.js';
 import { taoOVeChuKy, docChuKyDaLuu, luuChuKyDaLuu } from './chu-ky.js';
 import { baoDonVuaXoa } from './don-da-xoa.js';
+import { moChamCong } from './cham-cong.js';
 
 // ---------------------------------------------------------------------
 // Trạng thái trang
@@ -174,6 +175,7 @@ function chuyenTab(ten) {
   const khu = {
     'tai-khoan': 'khu-tai-khoan',
     'danh-muc': 'khu-danh-muc',
+    'cham-cong': 'khu-cham-cong',
     may: 'khu-may',
     'chu-ky': 'khu-chu-ky',
     'nhat-ky': 'khu-nhat-ky',
@@ -185,6 +187,7 @@ function chuyenTab(ten) {
   }
 
   if (ten === 'chu-ky') moChuKy();
+  if (ten === 'cham-cong') moChamCong();
   if (ten === 'nhat-ky') taiNhatKy();
   if (ten === 'cai-dat') kiemTraCaiDat();
 }

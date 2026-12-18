@@ -396,6 +396,20 @@ export async function xlsx({ rows, cotRong, tenSheet = 'Sheet1', inAp = null }) 
 
   const tenSach = String(tenSheet).replace(/[:\\/?*[\]]/g, ' ').slice(0, 31);
 
+  // Print_Titles: bang in qua nhieu trang thi trang sau con tieu de,
+  // khong bi tro thanh day so khong biet cot nao la gi.
+  //
+  // CHU Y: OOXML yeu cau <definedNames> dat SAU <sheets> trong
+  // workbook.xml (thu tu: fileVersion, fileSharing, workbookPr,
+  // sheets, functionGroups, externalReferences, definedNames, calcPr).
+  // Dat truoc <sheets> thi Excel bao "file bi hong" khi mo — openpyxl
+  // van doc du nhung Excel thi khong.
+  const definedNames = (inAp && inAp.tieuDeDen)
+    ? '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">' +
+      "'" + xmlS(tenSach) + "'!$1:$" + Number(inAp.tieuDeDen) +
+      '</definedName></definedNames>'
+    : '';
+
   const encoder = new TextEncoder();
   const phanTu = [
     ['[Content_Types].xml', encoder.encode(xmlDau +
@@ -410,16 +424,10 @@ export async function xlsx({ rows, cotRong, tenSheet = 'Sheet1', inAp = null }) 
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
       '</Relationships>')],
-    // Print_Titles: bang in qua nhieu trang thi trang sau con tieu de,
-    // khong bi tro thanh day so khong biet cot nao la gi.
     ['xl/workbook.xml', encoder.encode(xmlDau +
       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-      (inAp && inAp.tieuDeDen
-        ? '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">' +
-          "'" + xmlS(tenSach) + "'!$1:$" + Number(inAp.tieuDeDen) +
-        '</definedName></definedNames>'
-        : '') +
       '<sheets><sheet name="' + xmlS(tenSach) + '" sheetId="1" r:id="rId1"/></sheets>' +
+      definedNames +
       '</workbook>')],
     ['xl/_rels/workbook.xml.rels', encoder.encode(xmlDau +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +

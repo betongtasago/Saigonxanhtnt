@@ -55,6 +55,7 @@ import {
   docSo,
 } from './ui.js';
 import { taoOVeChuKy, docChuKyDaLuu, luuChuKyDaLuu } from './chu-ky.js';
+import { baoDonVuaXoa } from './don-da-xoa.js';
 
 // ---------------------------------------------------------------------
 // Trạng thái trang
@@ -1371,6 +1372,9 @@ async function xoaDonTrongLichSu(don, { khongHoi = false } = {}) {
     baoLoi('Không xóa được đơn: ' + kq.loi);
     return;
   }
+  // Đơn vừa bị xóa khỏi Lịch sử: chuyến của nó vẫn còn đó trong Dữ liệu
+  // chuyến và Báo cáo, nên trang đó phải biết để đọc lại.
+  baoDonVuaXoa(don.id);
   baoThanhCong('Đã xóa đơn ' + (don.so_don || '') + '. Khôi phục được trong Lịch sử thao tác.');
   await taiNhatKy();
 }

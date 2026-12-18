@@ -24,6 +24,7 @@ import {
   soVN, ngayVN, gioPhutVN, gioVN, homNayISO, moTrangIn,
 } from './ui.js';
 import { tongKhoiLuong, docDanhSachPhieu } from './db.js';
+import { coDonVuaXoaChuaBiet } from './don-da-xoa.js';
 
 // Chạm giới hạn thì nhắc thu hẹp ngày (một ngày thì rất hiếm khi chạm).
 const GIOI_HAN_DONG = 2000;
@@ -64,8 +65,12 @@ async function khoiDong() {
   batDauRealtime();
 
   // Quay lại tab: số liệu có thể đã đổi trong lúc đi vắng.
+  // coDonVuaXoaChuaBiet() dọn danh sách nhắc của những đơn đã xóa lúc trang
+  // này bị đóng băng — Realtime không tới được trang đó.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') taiDuLieu();
+    if (document.visibilityState !== 'visible') return;
+    coDonVuaXoaChuaBiet();
+    taiDuLieu();
   });
 }
 
@@ -576,6 +581,19 @@ function batDauRealtime() {
         () => {
           const nhan = document.getElementById('trang-thai-cap-nhat');
           nhan.textContent = 'Có phiếu vừa thay đổi, đang cập nhật...';
+
+          if (tt.henTaiLai) clearTimeout(tt.henTaiLai);
+          tt.henTaiLai = setTimeout(() => taiDuLieu({ imLang: true }), 800);
+        }
+      )
+      // Nghe cả bảng đơn hàng: xóa đơn làm chuyến của nó rời khỏi danh
+      // sách làm việc, và trang này phải biết để số liệu không còn lệch.
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'don_hang' },
+        () => {
+          const nhan = document.getElementById('trang-thai-cap-nhat');
+          nhan.textContent = 'Có đơn hàng vừa thay đổi, đang cập nhật...';
 
           if (tt.henTaiLai) clearTimeout(tt.henTaiLai);
           tt.henTaiLai = setTimeout(() => taiDuLieu({ imLang: true }), 800);

@@ -22,6 +22,7 @@ import {
   soVN, ngayVN, gioVN, moTrangIn, nutIcon, taoChonXoa,
 } from './ui.js';
 import { docTatCaDanhMuc, docDanhSachChuyen, xoaPhieu } from './db.js';
+import { coDonVuaXoaChuaBiet } from './don-da-xoa.js';
 
 // Cùng giới hạn với trang báo cáo: chạm giới hạn thì nhắc thu hẹp bộ lọc,
 // không im lặng cắt bớt chuyến.
@@ -99,8 +100,12 @@ async function khoiDong() {
 
   // Quay lại tab (từ trang in, từ tab khác): số liệu có thể đã thay đổi
   // trong lúc đi vắng — tự tải lại thay vì giữ số cũ.
+  // coDonVuaXoaChuaBiet() được gọi để dọn danh sách nhắc của những đơn đã
+  // xóa lúc trang này bị đóng băng (Realtime không tới được trang đó).
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') taiDuLieu();
+    if (document.visibilityState !== 'visible') return;
+    coDonVuaXoaChuaBiet();
+    taiDuLieu();
   });
 }
 
@@ -120,6 +125,21 @@ function batDauRealtime() {
         () => {
           const nhan = document.getElementById('trang-thai-cap-nhat');
           if (nhan) nhan.textContent = 'Có phiếu vừa thay đổi, đang cập nhật...';
+
+          if (tt.henTaiLai) clearTimeout(tt.henTaiLai);
+          tt.henTaiLai = setTimeout(() => taiDuLieu(), 800);
+        }
+      )
+      // NGHE CẢ BẢNG ĐƠN HÀNG. Đây là chỗ thiếu gây ra lỗi "xóa đơn rồi mà
+      // dữ liệu chuyến của đơn đó vẫn còn": xóa đơn là thay đổi trên bảng
+      // don_hang, không phải trên phieu, nên kênh trên không nhận được gì
+      // và trang này giữ nguyên số cũ.
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'don_hang' },
+        () => {
+          const nhan = document.getElementById('trang-thai-cap-nhat');
+          if (nhan) nhan.textContent = 'Có đơn hàng vừa thay đổi, đang cập nhật...';
 
           if (tt.henTaiLai) clearTimeout(tt.henTaiLai);
           tt.henTaiLai = setTimeout(() => taiDuLieu(), 800);

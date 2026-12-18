@@ -25,6 +25,7 @@ import {
   nutIcon, datNutIcon, themLichSu, taoChonXoa,
 } from './ui.js';
 import { chupAnhPhieu } from './chup-phieu.js';
+import { baoDonVuaXoa } from './don-da-xoa.js';
 import {
   docTatCaDanhMuc, docDanhSachDonHang, docPhieuCuaDonHang,
   taoDonHang, suaDonHang, huyDonHang, taoBanSaoDonHang,
@@ -1079,6 +1080,7 @@ async function xoaDon(don, { khongHoi = false } = {}) {
       'Đã xóa đơn ' + (don.so_don || '') + ' kèm ' + soVN(daXoaPhieu) + ' chuyến (xóa hẳn).',
       'don'
     );
+    baoDonVuaXoa(don.id);
     baoThanhCong('Đã xóa đơn ' + (don.so_don || '') + ' và ' + soVN(daXoaPhieu) + ' chuyến.');
   } else {
     const kq = await xoaDonHang(don.id);
@@ -1087,6 +1089,10 @@ async function xoaDon(don, { khongHoi = false } = {}) {
       return;
     }
     themLichSu('Đã xóa đơn ' + (don.so_don || '') + ' (khôi phục được trong Lịch sử).', 'don');
+    // Chỉ xóa đơn thì chuyến vẫn còn — và chúng vẫn hiện trong Dữ liệu
+    // chuyến và Báo cáo. Trang đó phải biết để đọc lại: chuyến của đơn vừa
+    // xóa không được nằm lơ lửng như thể vẫn thuộc một đơn đang hoạt động.
+    baoDonVuaXoa(don.id);
     baoThanhCong('Đã xóa đơn ' + (don.so_don || '') + '. Khôi phục được trong Lịch sử thao tác.');
   }
 

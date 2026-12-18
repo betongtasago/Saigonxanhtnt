@@ -2259,3 +2259,127 @@ input[type='checkbox'] {
     font-size: 0.6rem;
   }
 }
+/* =====================================================================
+   23. KHỐI ĐẦU TAB CHẤM CÔNG — nhóm chọn tháng và dòng tóm tắt
+   ---------------------------------------------------------------------
+   Trước: nhãn "Tháng" nằm cạnh ô chọn tháng trên cùng một hàng, hai
+   nút mũi tên nhỏ hơn ô một cỡ nên hàng bị lệch, và dòng tóm tắt là
+   một dòng chữ xám nhỏ trôi nổi dưới tiêu đề.
+
+   Giờ: nhãn đặt trên ô, ba phần chọn tháng (lùi / ô / tới) nằm chung
+   một khung có nền, các nút cùng chiều cao với ô; dòng tóm tắt thành
+   một dải riêng có nền nhạt.
+
+   Không đổi id, không đổi hành vi: js/cham-cong.js và
+   js/cham-cong-bang.js vẫn đọc đúng các id cũ.
+   ===================================================================== */
+
+/* ---- Khung nhóm chọn tháng ---- */
+.cc-nhom-thang {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  /* Nền rất nhạt để nhóm nổi lên khỏi nền thẻ mà không thành khối tối. */
+  background: var(--mau-nen);
+  border: 1px solid var(--mau-vien);
+  border-radius: var(--ban-kinh);
+  padding: 8px 10px;
+}
+
+/* Nhãn "Tháng": chữ hoa nhỏ, màu nhạt, đặt trên ô chứ không cạnh ô. */
+.cc-nhom-thang__nhan {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--mau-chu-mo);
+  line-height: 1;
+}
+
+/* Hàng điều khiển: lùi — ô tháng — tới. Ô giãn hết phần còn lại. */
+.cc-nhom-thang__hang {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- Ô chọn tháng ---- */
+.o-nhap--thang.cc-nhom-thang__o {
+  /* Cao bằng nút để ba phần nằm trên cùng một đường giữa. */
+  height: var(--cao-nut);
+  min-height: var(--cao-nut);
+  padding-top: 0;
+  padding-bottom: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  /* Chromium đặt nút lịch bên phải; thêm chút phải để số tháng không
+     sát vào nút đó. */
+  padding-right: 6px;
+}
+
+/* Nút mũi tên trong nhóm: cùng chiều cao ô, bỏ viền riêng của nút nhỏ. */
+.cc-nhom-thang__hang .nut--icon {
+  width: var(--cao-nut);
+  height: var(--cao-nut);
+  min-height: var(--cao-nut);
+  flex: 0 0 auto;
+}
+
+.cc-nhom-thang__hang .nut--icon:hover:not(:disabled) {
+  background: var(--mau-chinh-nhat);
+  border-color: var(--mau-chinh-sang);
+  color: var(--mau-chinh-dam);
+}
+
+.cc-nhom-thang__hang .nut--icon:focus-visible {
+  outline: none;
+  box-shadow: var(--vong-focus);
+  border-color: var(--mau-chinh);
+}
+
+/* ---- Dòng tóm tắt tháng ---- */
+/* Trước là <p class="chu-nho"> xám nhỏ, nhìn như chưa tải xong. Giờ là
+   một dải nền nhạt, chữ rõ hơn, tách khỏi tiêu đề bằng đường kẻ trên. */
+.cc-tom-tat {
+  margin: 0 0 10px 0;
+  padding: 7px 10px;
+  background: var(--mau-chinh-nhat);
+  border-left: 3px solid var(--mau-chinh-sang);
+  border-radius: 0 var(--ban-kinh-nho) var(--ban-kinh-nho) 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--mau-chinh-dam);
+  /* Số liệu "31 ngày · đã tích 2/24" canh theo bảng số. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Khi đang tải (js ghi chữ "Đang tải...") thì nhạt đi cho khỏi gây chú. */
+.cc-tom-tat:empty {
+  display: none;
+}
+
+/* ---- Màn nhỏ ---- */
+@media (max-width: 560px) {
+  /* Ô tháng chiếm trọn hàng, hai nút lùi/tới nằm dưới cho khỏi bị ép. */
+  .cc-nhom-thang__hang {
+    flex-wrap: wrap;
+  }
+
+  .cc-nhom-thang__o {
+    flex: 1 1 100%;
+    order: -1;
+  }
+}
+
+/* ---- In: khỏi cần chọn tháng khi in ---- */
+@media print {
+  .cc-nhom-thang {
+    display: none;
+  }
+
+  .cc-tom-tat {
+    background: none;
+    border-left-color: #000;
+    color: #000;
+  }
+}

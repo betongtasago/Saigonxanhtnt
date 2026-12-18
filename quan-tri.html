@@ -198,24 +198,32 @@
         <div class="the__dau">
           <h2>Chấm công theo tháng</h2>
 
-          <div class="hang-nut">
-            <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
-              <span>Tháng</span>
-              <input class="o-nhap o-nhap--thang" id="cham-cong-thang" type="month">
-            </label>
-            <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-thang-truoc"
-                    title="Tháng trước" aria-label="Tháng trước">
-              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-quay-lai"></use></svg>
-            </button>
-            <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-thang-sau"
-                    title="Tháng sau" aria-label="Tháng sau">
-              <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
-            </button>
+          <!-- Nhóm chọn tháng: nhãn trên, hàng điều khiển dưới, nằm
+               trong một khung cho ngay ngắn. js/cham-cong.js đọc các
+               id bên dưới nên id phải giữ nguyên. -->
+          <div class="cc-nhom-thang">
+            <label class="cc-nhom-thang__nhan" for="cham-cong-thang">Tháng</label>
 
+            <div class="cc-nhom-thang__hang">
+              <button class="nut nut--vien nut--icon" type="button" id="nut-thang-truoc"
+                      title="Tháng trước" aria-label="Tháng trước">
+                <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-quay-lai"></use></svg>
+              </button>
+
+              <input class="o-nhap o-nhap--thang cc-nhom-thang__o" id="cham-cong-thang"
+                     type="month" aria-label="Chọn tháng">
+
+              <button class="nut nut--vien nut--icon" type="button" id="nut-thang-sau"
+                      title="Tháng sau" aria-label="Tháng sau">
+                <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
+              </button>
+            </div>
           </div>
         </div>
 
-        <p class="chu-nho mb-0" id="cham-cong-tom-tat"></p>
+        <!-- Dòng tóm tắt tháng: do js ghi vào, đang tải thì hiện
+             "Đang tải...", tải xong thành "Tháng … · 31 ngày · đã tích …" -->
+        <p class="cc-tom-tat" id="cham-cong-tom-tat" aria-live="polite"></p>
 
         <!-- Bảng chấm công ngang, đúng mẫu phiếu giấy: js/cham-cong-bang.js
              vẽ vào đây và cũng là nơi tích chọn + xuất Excel. -->

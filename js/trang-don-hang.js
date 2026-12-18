@@ -21,9 +21,10 @@ import { MA_MAY_MAC_DINH } from './config.js';
 import {
   el, xoaCon, baoLoi, baoThanhCong, baoCanhBao,
   xacNhan, xacNhanNhieuChon, hoiChuoi, dangLuu, docSo, soVN, ngayVN, homNayISO,
-  hienLoiTruong, xoaLoiTruong, dongTrong, dongDangTai, moTrangIn,
+  hienLoiTruong, xoaLoiTruong, dongTrong, dongDangTai, moTrangIn, moTrangInUrl,
   nutIcon, datNutIcon, themLichSu, taoChonXoa,
 } from './ui.js';
+import { chupAnhPhieu } from './chup-phieu.js';
 import {
   docTatCaDanhMuc, docDanhSachDonHang, docPhieuCuaDonHang,
   taoDonHang, suaDonHang, huyDonHang, taoBanSaoDonHang,
@@ -1621,6 +1622,13 @@ async function vePhieuCuaDon(don) {
     const nutIn = nutIcon('ico-in', 'In phiếu', { them: 'nut--nho' });
     nutIn.addEventListener('click', () => moTrangIn(p.id));
     nhomNut.appendChild(nutIn);
+
+    // Chụp ảnh phiếu (gửi Zalo). Phiếu đã hủy thì không chụp.
+    if (p.trang_thai !== 'huy') {
+      const nutAnh = nutIcon('ico-may-anh', 'Chụp ảnh phiếu gửi Zalo', { them: 'nut--nho' });
+      nutAnh.addEventListener('click', () => chupAnhPhieu(p.id, moTrangInUrl));
+      nhomNut.appendChild(nutAnh);
+    }
 
     // Quản trị viên được xóa hẳn phiếu.
     if (coQuyen('xoaTatCa')) {

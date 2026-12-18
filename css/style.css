@@ -2033,7 +2033,10 @@ input[type='checkbox'] {
 @media (max-width: 640px) {
   .bang--cham-cong {
     font-size: 0.72rem;
-    min-width: 900px; /* bắt buộc cuộn ngang, không ép cột cho méo */
+    /* Điện thoại quá hẹp cho 31 cột: cho cuộn ngang thay vì ép
+       cột nhỏ đến mức nhìn không ra số. Máy tính thì bảng vừa
+       khít khung, không cuộn. */
+    min-width: 760px;
   }
 }
 
@@ -2232,5 +2235,19 @@ input[type='checkbox'] {
 
   .cc-menu {
     display: none;
+  }
+}
+
+/* Màn laptop hẹp (1366px trở xuống): chữ cột ngày nhỏ lại một bậc
+   để 31 cột vẫn nằm trọn màn hình mà không phải cuộn ngang. */
+@media (max-width: 1400px) {
+  .bang--cham-cong .cc-td--ngay,
+  .bang--cham-cong .cc-th--ngay {
+    font-size: 0.64rem;
+    padding: 2px 0;
+  }
+
+  .bang--cham-cong .cc-th--thu {
+    font-size: 0.6rem;
   }
 }

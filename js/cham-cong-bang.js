@@ -1,4 +1,4 @@
-// js/cham-cong-bang.js
+﻿// js/cham-cong-bang.js
 // BẢNG CHẤM CÔNG DẠNG PHIẾU GIẤY — VÀ ALSO CẢ NƠI CHẤM CÔNG.
 //
 // Mỗi tài xế MỘT HÀNG, mỗi ngày trong tháng MỘT CỘT (01..31), ô chứa
@@ -909,7 +909,9 @@ export async function xuatExcelChamCong(thang, bang) {
     { colspan: 1, value: 'Stt', kien: 3 },
     { colspan: 1, value: 'HỌ TÊN', kien: 3 },
     ...Array.from({ length: soNgay }, (_, i) => ({
-      colspan: 1, value: String(i + 1).padStart(2, '0'), kien: 11,
+      // chu: true — o ngay phai in ra '01', '02', ... nhu phieu giay.
+      // De dang so thi Excel hien 1, 2, 3 (mat so 0 dau).
+      colspan: 1, value: String(i + 1).padStart(2, '0'), kien: 11, chu: true,
     })),
     { colspan: 1, value: 'TC', kien: 3 },
     { colspan: 1, value: 'Ghi chú', kien: 3 },
@@ -971,12 +973,37 @@ export async function xuatExcelChamCong(thang, bang) {
     { colspan: 6, value: '(Ký, ghi rõ họ tên)', kien: 9 },
   ]));
 
-  // ---- Độ rộng cột: 3 cột trái + các ngày hẹp + TC + ghi chú ----
-  const cotRong = [5, 26]
-    .concat(Array.from({ length: soNgay }, () => 3.4))
-    .concat([5, 18]);
+  // ---- Độ rộng cột ----
+  // Stt + HO TEN + cac ngay + TC + ghi chu. Con so duoi day la do rong
+  // tinh theo ky tu cua Excel, da doi bang so ngay thuc te de bang luon
+  // can trang, khong phong to theo thang 31 ngay.
+  const RONG_STT = 4.5;
+  const RONG_TEN = 20;
+  const RONG_NGAY = 3.5;   // 'VS' + khung: 3.5 la vo
+  const RONG_TC = 5;
+  const RONG_GHI = 14;
 
-  const blob = await xlsx({ rows, cotRong, tenSheet: 'bang-cham-cong' });
+  const cotRong = [RONG_STT, RONG_TEN]
+    .concat(Array.from({ length: soNgay }, () => RONG_NGAY))
+    .concat([RONG_TC, RONG_GHI]);
+
+  // ---- In ap ----
+  // Ngang + vua chieu ngang: 35 cot nay chi vo khi in ngang. Ghim 2 cot
+  // dau va 5 dong dau (ten cong ty -> thu trong tuan) de keu ngang hay
+  // doc deu con biet do la ai va ngay bao nhieu.
+  const blob = await xlsx({
+    rows,
+    cotRong,
+    tenSheet: 'bang-cham-cong',
+    inAp: {
+      huong: 'landscape',
+      vuaNgang: 1,
+      vuaDoc: 0,
+      freezeCot: 2,
+      freezeDong: 5,
+      tieuDeDen: 5,
+    },
+  });
 
   taiXuong(blob, 'bang-cham-cong-' + thang + '.xlsx');
   baoThanhCong('Đã xuất bảng chấm công tháng ' + String(t).padStart(2, '0') + '/' + nam +

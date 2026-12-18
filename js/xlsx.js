@@ -1,4 +1,4 @@
-// js/xlsx.js
+﻿// js/xlsx.js
 // ĐÓNG GÓI FILE .XLSX TAY, KHÔNG CẦN THƯ VIỆN.
 //
 // VÌ SAO TỰ VIẾT:
@@ -99,6 +99,9 @@ export function r(cells, extra = {}) {
  */
 function sheetXml(rows) {
   const phan = [];
+  // Cac vung o gop, dang 'A1:AH1'. Khong co danh sach nay thi Excel
+  // khong biet cell nao gop cell na.
+  const gop = [];
   let rowSo = 0;
 
   for (const dong of rows) {
@@ -107,6 +110,8 @@ function sheetXml(rows) {
     let cot = dong.col || 1;
 
     for (const c of dong.cells) {
+      const spanC = c.colspan || 1;
+      const spanR = c.rowspan || 1;
       const colspan = c.colspan ? ' colspan="' + c.colspan + '"' : '';
       const rowspan = c.rowspan ? ' rowspan="' + c.rowspan + '"' : '';
 
@@ -137,13 +142,16 @@ function sheetXml(rows) {
           : `<t xml:space="preserve">${xmlS(giaTri)}</t>`;
         cells.push(`<c r="${oA1(rowSo, cot)}" s="${styleId}"${colspan} t="inlineStr"><is>${t}</is></c>`);
       }
-      cot += c.colspan || 1;
+      if (spanC > 1 || spanR > 1) {
+        gop.push(oA1(rowSo, cot) + ':' + oA1(rowSo + spanR - 1, cot + spanC - 1));
+      }
+      cot += spanC;
     }
 
     phan.push(`<row r="${rowSo}">${cells.join('')}</row>`);
   }
 
-  return phan.join('');
+  return { sheetData: phan.join(''), gop };
 }
 
 // =====================================================================
@@ -339,17 +347,52 @@ function stylesXlsx() {
  * cotRong: chieu rong tung cot theo do rong ky tu cua Excel.
  * tenSheet: ten tab (ngan, Excel khong nhan ky tu : \ / ? * [ ]).
  */
-export async function xlsx({ rows, cotRong, tenSheet = 'Sheet1' }) {
+export async function xlsx({ rows, cotRong, tenSheet = 'Sheet1', inAp = null }) {
   const xmlDau = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 
   const cotXml = (cotRong || []).map((w, i) =>
     `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
 
+  const { sheetData: thanBai, gop } = sheetXml(rows);
+  const ia = inAp || {};
+
+  // ---- SheetView: ghim cot va dong dau ----
+  // Khong ghim thi keu ngang mat het cot Stt + HO TEN, khong biet ong
+  // do la ai. day la ly do bang 35 cot rat kho doc.
+  const freezeCot = Number(ia.freezeCot || 0);
+  const freezeDong = Number(ia.freezeDong || 0);
+  const oDau = oA1(freezeDong + 1, freezeCot + 1);
+  const pane = freezeCot > 0 || freezeDong > 0
+    ? '<pane xSplit="' + freezeCot + '" ySplit="' + freezeDong + '"' +
+      ' topLeftCell="' + oDau + '" activePane="bottomRight" state="frozen"/>' +
+      '<selection pane="bottomRight" activeCell="' + oDau + '" sqref="' + oDau + '"/>'
+    : '<selection activeCell="A1" sqref="A1"/>';
+
+  // Thu tu OOXML: sheetViews -> sheetFormatPr -> cols -> sheetData
+  //            -> mergeCells -> pageMargins -> pageSetup
   const sheet = xmlDau +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetViews><sheetView workbookViewId="0" tabSelected="1">' + pane + '</sheetView></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="15"/>' +
     (cotXml ? '<cols>' + cotXml + '</cols>' : '') +
-    '<sheetData>' + sheetXml(rows) + '</sheetData>' +
-    '</worksheet>';
+    '<sheetData>' + thanBai + '</sheetData>' +
+    (gop.length
+      ? '<mergeCells count="' + gop.length + '">' +
+        gop.map((v) => '<mergeCell ref="' + v + '"/>').join('') + '</mergeCells>'
+      : '') +
+    (ia.khongIn
+      ? ''
+      : // printOptions: in giua trang. Day la MOT phan tu rieng cua
+        // OOXML, KHONG phai thuoc tinh cua <pageSetup>. Dat vao pageSetup
+        // thi bo doc chuan (openpyxl) bao loi va Excel lech file.
+        '<printOptions horizontalCentered="1"/>' +
+        '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>' +
+        // paperSize 9 = A4. huong ngang: bang 35 cot chi vo khi in ngang.
+        // fitToWidth=1, fitToHeight=0: thu nho vo chieu ngang, chieu doc
+        // tu tra theo so dong. Khong co dong nay Excel in kho doc A4.
+        '<pageSetup paperSize="9" orientation="' + (ia.huong || 'landscape') + '"' +
+        ' fitToWidth="' + (ia.vuaNgang || 1) + '" fitToHeight="' + (ia.vuaDoc || 0) + '"/>' +
+        '</worksheet>');
 
   const tenSach = String(tenSheet).replace(/[:\\/?*[\]]/g, ' ').slice(0, 31);
 
@@ -367,8 +410,15 @@ export async function xlsx({ rows, cotRong, tenSheet = 'Sheet1' }) {
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
       '</Relationships>')],
+    // Print_Titles: bang in qua nhieu trang thi trang sau con tieu de,
+    // khong bi tro thanh day so khong biet cot nao la gi.
     ['xl/workbook.xml', encoder.encode(xmlDau +
       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      (inAp && inAp.tieuDeDen
+        ? '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">' +
+          "'" + xmlS(tenSach) + "'!$1:$" + Number(inAp.tieuDeDen) +
+        '</definedName></definedNames>'
+        : '') +
       '<sheets><sheet name="' + xmlS(tenSach) + '" sheetId="1" r:id="rId1"/></sheets>' +
       '</workbook>')],
     ['xl/_rels/workbook.xml.rels', encoder.encode(xmlDau +

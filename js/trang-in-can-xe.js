@@ -256,9 +256,9 @@ function laySo(giaTri) {
 
 function kg(so, duPhong) {
   const n = so !== null ? so : duPhong;
-  return n !== null && n !== undefined && Number.isFinite(Number(n))
-    ? Number(n).toFixed(3) + ' kg'
-    : '';
+  // Làm tròn đến kg: 7200.000 -> 7200 kg; 7200.567 -> 7201 kg
+  if (n === null || n === undefined || !Number.isFinite(Number(n))) return '';
+  return Math.round(Number(n)).toLocaleString('en-US') + ' kg';
 }
 
 /**

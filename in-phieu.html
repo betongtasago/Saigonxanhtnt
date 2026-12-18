@@ -21,6 +21,9 @@
       <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-quay-lai"></use></svg>
     </a>
     <div class="hang-nut">
+      <button class="nut nut--vien nut--icon" type="button" id="nut-anh" title="Chụp ảnh phiếu" aria-label="Chụp ảnh phiếu">
+        <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-may-anh"></use></svg>
+      </button>
       <button class="nut nut--chinh nut--icon" type="button" id="nut-in" title="In phiếu" aria-label="In phiếu">
         <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-in"></use></svg>
       </button>
@@ -184,6 +187,10 @@
     <div class="dau-huy" id="dau-huy" hidden>ĐÃ HỦY</div>
   </main>
 
+  <!-- Thư viện chụp ảnh phiếu (html2canvas-pro), tải bản nội bộ vendor/
+       để không phụ thuộc mạng. Đặt TRƯỚC module chính để trang-in-phieu.js
+       dùng được window.html2canvas. -->
+  <script src="vendor/html2canvas-pro.min.js"></script>
   <script type="module" src="js/trang-in-phieu.js"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@
 import { batBuocDangNhap } from './auth.js';
 import { docPhieu, docDanhSachPhieu } from './db.js';
 import { TEN_CONG_TY, KY_HIEU_PHIEU, LOGO_PHIEU } from './config.js';
-import { ngayVN, gioVN, soVN, thamSoUrl } from './ui.js';
+import { ngayVN, gioVN, soVN, thamSoUrl, baoLoi, baoThanhCong } from './ui.js';
 
 // ---------------------------------------------------------------------
 // Điền chữ vào một ô theo id. Ô không có trên trang thì bỏ qua,
@@ -83,11 +83,123 @@ async function khoiDong() {
   vePhieu(phieu);
 
   document.getElementById('nut-in').addEventListener('click', moHopThoaiIn);
+  document.getElementById('nut-anh').addEventListener('click', chup_va_chia_se);
 
   // Mở kèm ?in=1 thì bật luôn hộp thoại in — tiện khi in liền nhiều phiếu.
   if (thamSoUrl('in') === '1') {
     await moHopThoaiIn();
   }
+}
+
+// =====================================================================
+// CHỤP ẢNH PHIẾU — thay cho cách ép dọc trên điện thoại
+//
+// Trên ĐIỆN THOẠI: bấm nút -> menu chia sẻ của máy hiện ra, chọn Zalo là
+// gửi được ảnh phiếu luôn. Nếu trình duyệt không cho chia sẻ ảnh thì fallback.
+// Trên MÁY TÍNH: bấm nút -> copy ảnh vào bộ nhớ tạm -> tự mở Zalo Web,
+// rồi Ctrl+V dán vào khung chat là gửi được.
+// =====================================================================
+
+/** Chụp tờ phiếu thành canvas. Ảnh chữ ký/logo phải tải xong trước. */
+async function chupToPhieu() {
+  const toIn = document.getElementById('to-in');
+  if (!window.html2canvas) {
+    throw new Error('Thiếu thư viện chụp ảnh (vendor/html2canvas-pro.min.js).');
+  }
+  await Promise.all([
+    choAnh(document.getElementById('logo')),
+    choAnh(document.getElementById('chu-ky')),
+  ]);
+  return window.html2canvas(toIn, {
+    scale: 2, // 2 lần cho chữ nét khi gửi Zalo
+    backgroundColor: '#ffffff',
+    useCORS: true,
+  });
+}
+
+function canvasThanhBlob(canvas) {
+  return new Promise((xong, loi) =>
+    canvas.toBlob((b) => (b ? xong(b) : loi(new Error('Không tạo được ảnh.'))), 'image/png')
+  );
+}
+
+/** Có menu chia sẻ ảnh của máy không? (điện thoại: có; desktop thường: không) */
+function coTheChiaSeAnh() {
+  return (
+    typeof navigator.share === 'function' &&
+    !!navigator.canShare &&
+    navigator.canShare({ files: [new File([], 'a.png', { type: 'image/png' })] })
+  );
+}
+
+async function chup_va_chia_se() {
+  const nut = document.getElementById('nut-anh');
+  nut.disabled = true;
+  try {
+    const canvas = await chupToPhieu();
+    const blob = await canvasThanhBlob(canvas);
+    const tenFile =
+      'phieu-' +
+      (document.getElementById('so-phieu').textContent || 'in').replace(/[^\w.-]/g, '') +
+      '.png';
+    const file = new File([blob], tenFile, { type: 'image/png' });
+
+    if (coTheChiaSeAnh()) {
+      // ĐIỆN THOẠI: mở menu chia sẻ của máy — chọn Zalo là gửi được luôn.
+      await navigator.share({ files: [file], title: 'Phiếu giao nhận bê tông' });
+      baoThanhCong('Đã chia sẻ ảnh phiếu.');
+    } else {
+      // MÁY TÍNH: copy ảnh vào bộ nhớ tạm để dán vào Zalo.
+      const daCopy = await copyAnhVaoBoNhoTam(file);
+      if (daCopy) {
+        baoThanhCong(
+          'Đã copy ảnh phiếu vào bộ nhớ tạm. Mở Zalo Web (web.zalo.me), bấm vào khung chat rồi Ctrl+V để gửi.'
+        );
+        window.open('https://web.zalo.me', '_blank');
+      } else {
+        hienHopThoaiTaiAnh(URL.createObjectURL(blob), tenFile);
+      }
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // người dùng tự hủy — không báo lỗi
+    baoLoi('Không chụp được ảnh phiếu: ' + (err && err.message ? err.message : err));
+  } finally {
+    nut.disabled = false;
+  }
+}
+
+/**
+ * Copy ẢNH (không phải link) vào clipboard. Chỉ Chrome/Edge và Safari mới
+ * hỗ trợ; Firefox trả false. Trả true nếu copy được.
+ */
+async function copyAnhVaoBoNhoTam(file) {
+  try {
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Dự phòng cuối: tải ảnh về máy + mở Zalo Web để dán. Kèm hộp thoại nhỏ
+ * giải thích, vì không phải lúc nào clipboard cũng cho phép copy ảnh.
+ */
+function hienHopThoaiTaiAnh(url, tenFile) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = tenFile;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+
+  const mo = window.confirm(
+    'Đã tải ảnh phiếu về máy. Mở Zalo Web để gửi?' +
+      '\n\n(Cách khác: mở Zalo Web ở tab mới, bấm vào khung chat rồi Ctrl+V dán ảnh.)'
+  );
+  if (mo) window.open('https://web.zalo.me', '_blank');
 }
 
 /** Đợi một ảnh tải xong. Ảnh hỏng hay không có cũng không chặn việc in. */

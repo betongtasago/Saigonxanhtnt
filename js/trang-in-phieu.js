@@ -16,7 +16,8 @@
 import { batBuocDangNhap } from './auth.js';
 import { docPhieu, docDanhSachPhieu } from './db.js';
 import { TEN_CONG_TY, KY_HIEU_PHIEU, LOGO_PHIEU } from './config.js';
-import { ngayVN, gioVN, soVN, thamSoUrl, baoLoi, baoThanhCong } from './ui.js';
+import { ngayVN, gioVN, soVN, thamSoUrl, baoLoi, baoThanhCong, baoCanhBao } from './ui.js';
+import { chupVaChiaSe } from './chup-phieu.js';
 
 // ---------------------------------------------------------------------
 // Điền chữ vào một ô theo id. Ô không có trên trang thì bỏ qua,
@@ -83,7 +84,13 @@ async function khoiDong() {
   vePhieu(phieu);
 
   document.getElementById('nut-in').addEventListener('click', moHopThoaiIn);
-  document.getElementById('nut-anh').addEventListener('click', chup_va_tai);
+
+  // ?chup=1: mở từ nút "Chụp ảnh" ở trang Cấp hàng — không in, tự chụp
+  // phiếu và chia sẻ (Zalo) ngay sau khi vẽ xong. Xem js/chup-phieu.js.
+  if (thamSoUrl('chup') === '1') {
+    chupVaChiaSe({ baoThanhCong, baoLoi, baoCanhBao }, p.so_phieu);
+    return;
+  }
 
   // Mở kèm ?in=1 thì bật luôn hộp thoại in — tiện khi in liền nhiều phiếu.
   if (thamSoUrl('in') === '1') {
@@ -92,70 +99,9 @@ async function khoiDong() {
 }
 
 // =====================================================================
-// CHỤP ẢNH PHIẾU — thay cho cách ép dọc trên điện thoại
-//
-// Bấm nút "Chụp ảnh": ảnh PNG của tờ phiếu được tạo ra và TỰ TẢI VỀ MÁY
-// (thư mục tải xuống). Cách gửi: mở Zalo (điện thoại hoặc web.zalo.me trên
-// máy tính) rồi đính kèm ảnh vừa tải.
-//
-// Vì sao không dùng menu chia sẻ của máy: web.zalo.me nhúng trong khung
-// iframe của OnRender nên trình duyệt tắt được cả chia sẻ ảnh lẫn copy
-// ảnh — tải file là cách chắc chắn nhất trên mọi máy.
+// CHỤP ẢNH PHIẾU nằm ở js/chup-phieu.js — trang này chỉ gọi
+// chupVaChiaSe(...) khi mở với ?chup=1 (xem trong khoiDong ở trên).
 // =====================================================================
-
-/** Chụp tờ phiếu thành canvas. Ảnh chữ ký/logo phải tải xong trước. */
-async function chupToPhieu() {
-  const toIn = document.getElementById('to-in');
-  if (!window.html2canvas) {
-    throw new Error('Thiếu thư viện chụp ảnh (vendor/html2canvas-pro.min.js).');
-  }
-  await Promise.all([
-    choAnh(document.getElementById('logo')),
-    choAnh(document.getElementById('chu-ky')),
-  ]);
-  return window.html2canvas(toIn, {
-    scale: 2, // 2 lần cho chữ nét khi gửi Zalo
-    backgroundColor: '#ffffff',
-    useCORS: true,
-  });
-}
-
-function canvasThanhBlob(canvas) {
-  return new Promise((xong, loi) =>
-    canvas.toBlob((b) => (b ? xong(b) : loi(new Error('Không tạo được ảnh.'))), 'image/png')
-  );
-}
-
-async function chup_va_tai() {
-  const nut = document.getElementById('nut-anh');
-  nut.disabled = true;
-  try {
-    const canvas = await chupToPhieu();
-    const blob = await canvasThanhBlob(canvas);
-    const tenFile =
-      'phieu-' +
-      (document.getElementById('so-phieu').textContent || 'in').replace(/[^\w.-]/g, '') +
-      '.png';
-
-    // Tải ảnh về máy. Dùng <a download> nên chạy được cả trong iframe.
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = tenFile;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-
-    baoThanhCong(
-      'Đã tải ảnh phiếu về máy (' + tenFile + '). Mở Zalo rồi đính kèm ảnh này để gửi.'
-    );
-  } catch (err) {
-    baoLoi('Không chụp được ảnh phiếu: ' + (err && err.message ? err.message : err));
-  } finally {
-    nut.disabled = false;
-  }
-}
 
 /** Đợi một ảnh tải xong. Ảnh hỏng hay không có cũng không chặn việc in. */
 function choAnh(anh) {

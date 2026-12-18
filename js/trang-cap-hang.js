@@ -24,9 +24,10 @@ import { MA_MAY_MAC_DINH } from './config.js';
 import {
   el, xoaCon, baoLoi, baoThanhCong, baoCanhBao, xacNhan,
   hienLoiTruong, xoaLoiTruong, dangLuu, dongTrong, dongDangTai,
-  docSo, soVN, ngayVN, homNayISO, thamSoUrl, moTrangIn, nutIcon,
+  docSo, soVN, ngayVN, homNayISO, thamSoUrl, moTrangIn, moTrangInUrl, nutIcon,
   themLichSu,
 } from './ui.js';
+import { chupAnhPhieu } from './chup-phieu.js';
 import {
   docTatCaDanhMuc, docDanhSachPhieu, docPhieu, docCongDonHienTai,
   docDonHangDangMo, soThuTuTiepTheoTuServer, xoaPhieu,
@@ -718,12 +719,17 @@ async function hienPhieuVuaLuu(id, { tuHangDoi = null } = {}) {
   }
   than.appendChild(luoi);
 
-  // --- Nút in ---
+  // --- Nút in + chụp ảnh ---
   const hangNut = el('div', { class: 'hang-nut mt' });
   const nutIn = nutIcon('ico-in', 'In phiếu này');
   // Mở trang in trong tab mới, kèm in=1 để bật sẵn hộp thoại in.
   nutIn.addEventListener('click', () => moTrangIn(phieu.id));
   hangNut.appendChild(nutIn);
+
+  const nutAnh = nutIcon('ico-may-anh', 'Chụp ảnh phiếu gửi Zalo');
+  nutAnh.addEventListener('click', () => chupAnhPhieu(phieu.id, moTrangInUrl));
+  hangNut.appendChild(nutAnh);
+
   than.appendChild(hangNut);
 
   hop.appendChild(than);
@@ -811,11 +817,16 @@ async function veBangGanDay() {
     tdTrangThai.appendChild(nhanTrangThai(p.trang_thai));
     tr.appendChild(tdTrangThai);
 
-    // Nút xem (và xóa với quản trị viên)
+    // Nút xem, chụp ảnh (và xóa với quản trị viên)
     const tdNut = el('td', { 'data-label': '' });
     const nutXem = nutIcon('ico-xem', 'Xem', { them: 'nut--nho' });
     nutXem.addEventListener('click', () => moPhieu(p.id));
     tdNut.appendChild(nutXem);
+    if (p.trang_thai !== 'huy') {
+      const nutAnh = nutIcon('ico-may-anh', 'Chụp ảnh phiếu gửi Zalo', { them: 'nut--nho' });
+      nutAnh.addEventListener('click', () => chupAnhPhieu(p.id, moTrangInUrl));
+      tdNut.appendChild(nutAnh);
+    }
     if (coQuyen('xoaTatCa')) {
       const nutXoa = nutIcon('ico-xoa', 'Xóa phiếu', { them: 'nut--nho' });
       nutXoa.addEventListener('click', () => xoaPhieuGanDay(p));

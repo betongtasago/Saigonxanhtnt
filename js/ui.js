@@ -222,6 +222,20 @@ export function moTrangIn(idPhieu) {
 }
 
 /**
+ * Mở trang in với một URL đầy đủ dựng sẵn (dùng cho chế độ chụp ảnh
+ * &chup=1 — xem js/chup-phieu.js). moTrangIn ở trên tự thêm &in=1 để
+ * bật hộp thoại in, không hợp cho chụp ảnh nên tách riêng.
+ */
+export function moTrangInUrl(urlDayDu) {
+  const cuaSo = window.open(urlDayDu, '_blank');
+  if (!cuaSo) {
+    baoLoi(
+      'Trình duyệt chặn tab mới nên chưa mở được trang phiếu. Cho phép cửa sổ bật lên cho trang này, rồi thử lại.'
+    );
+  }
+}
+
+/**
  * Hiện lỗi ngay trong một ô trên form (dưới input).
  * Truyền vào id của ô báo lỗi đã có sẵn trong HTML.
  */

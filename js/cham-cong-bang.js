@@ -605,7 +605,7 @@ export function veBang(vung) {
 
   // ---- Dòng tổng cuối ----
   const trTong = el('tr', { class: 'cc-dong-tong' });
-  trTong.appendChild(el('td', { class: 'cc-td', colspan: '2' }, 'Tổng số người có mặt'));
+  trTong.appendChild(el('td', { class: 'cc-td cc-td--nhan-tong', colspan: '2' }, 'Tổng cộng'));
 
   for (let ngay = 1; ngay <= soNgay; ngay++) {
     // Cột ngày: đếm số người có mặt đúng ngày này. Đây là con số đối
@@ -921,13 +921,13 @@ export async function xuatExcelChamCong(thang, bang) {
   for (const d of bang.dong) tongTC += demTC(d.days);
 
   rows.push(r([
-    { colspan: 2, value: 'Tổng số người có mặt', kien: 4 },
+    { colspan: 2, value: 'Tổng cộng', kien: 5 }, 
     ...Array.from({ length: soNgay }, (_, i) => {
       const so = bang.dong.filter((d) => TINH_VAO_TONG_CONG.has(d.days[i])).length;
-      return { colspan: 1, value: String(so), kien: 4, can: 'giua' };
+      return { colspan: 1, value: String(so), kien: 5, can: 'giua' };
     }),
-    { colspan: 1, value: String(tongTC), kien: 4, can: 'giua' },
-    { colspan: 1, value: '', kien: 4 },
+    { colspan: 1, value: String(tongTC), kien: 5, can: 'giua' },
+    { colspan: 1, value: '', kien: 13 },
   ]));
 
   // ---- Chữ ký: giống mọi mẫu phiếu khác trong app ----

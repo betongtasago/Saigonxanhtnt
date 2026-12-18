@@ -61,19 +61,20 @@ const TEN_KIEN = {
   10: 'nho_giua',   // chu 9, co khung, canh giua (o ngay trong bang cham cong)
   11: 'dam_khung_nho', // chu 9, dam, co khung, canh giua (tieu de cot ngay)
   12: 'o_trong',    // co khung, rong (o chua du lieu de van ke vo)
+  13: 'tong_cong',  // (ten goi; style that trong cellXfs là xf thứ 12)
 };
 
 /** ten style -> vi tri trong cellXfs (styles.xml, xem stylesXlsx). */
 const STYLE_KIEN = {
   thuong: 0, dam: 1, dam_khung: 2, dam_tren: 3, dam_nen: 4,
   tieu_de: 5, khung_giua: 6, khung_phai: 7, ngheng: 8,
-  nho_giua: 9, dam_khung_nho: 10, o_trong: 11,
+  nho_giua: 9, dam_khung_nho: 10, o_trong: 11, tong_cong: 12,
 };
 
 /** ten o kieu so -> style id. */
 const STYLE_ID = {
   1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8,
-  10: 9, 11: 10, 12: 11,
+  10: 9, 11: 10, 12: 11, 13: 12,
 };
 
 /** XML an toàn. */
@@ -280,14 +281,15 @@ function stylesXlsx() {
     '<font><i/><sz val="10"/><name val="Calibri"/></font>' +                      // 3 nghieng
     '<font><sz val="9"/><name val="Calibri"/></font>' +                           // 4 chu nho (o ngay)
     '</fonts>' +
-    '<fills count="3">' +
+    '<fills count="4">' +
     '<fill><patternFill patternType="none"/></fill>' +
     '<fill><patternFill patternType="gray125"/></fill>' +
     '<fill><patternFill patternType="solid"><fgColor rgb="FFEEEEEE"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFBDD7EE"/><bgColor indexed="64"/></patternFill></fill>' +
     '</fills>' +
     '<borders count="3">' + khongKhung + khung + chiTren + '</borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="12">' +
+    '<cellXfs count="13">' +
     // 0 thuong
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     // 1 dam
@@ -319,6 +321,10 @@ function stylesXlsx() {
     '<alignment horizontal="center" vertical="center"/></xf>' +
     // 11 co khung, rong (o chua du lieu de van ke vo bang)
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>' +
+    // 12 dam, co khung, nen xanh nhat, canh giua (dong Tong cong)
+    // (o kieu 13 trong STYLE_ID tro vao day)
+    '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' +
+    '<alignment horizontal="center" vertical="center"/></xf>' +
     '</cellXfs>' +
     '</styleSheet>';
 }

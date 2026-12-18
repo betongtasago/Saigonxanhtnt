@@ -2022,11 +2022,19 @@ input[type='checkbox'] {
   text-overflow: ellipsis;
 }
 
-/* ---- Dòng tổng cuối ---- */
+/* ---- Dòng tổng cuối: nổi bật, chữ to, nền xanh nhat ---- */
 .bang--cham-cong .cc-dong-tong td {
-  background: #f4f6f8;
-  font-weight: 700;
-  border-top: 2px solid #5a6675;
+  background: #bdd7ee;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #10365f;
+  border-top: 2px solid #1a4f8a;
+}
+
+.bang--cham-cong .cc-td--nhan-tong {
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
 }
 
 /* ---- Điện thoại: chữ nhỏ hơn nữa cho đỡ vỡ ---- */

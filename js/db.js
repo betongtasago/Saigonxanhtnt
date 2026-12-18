@@ -215,6 +215,8 @@ export const DANH_MUC = {
       // Dung tích thùng xe bồn (m3): 10 hoặc 8. Dùng để TỰ TÍNH chuyến
       // lớn/nhỏ khi cấp hàng (>= 60% dung tích là chuyến lớn).
       { ten: 'cong_suat_m3', nhan: 'Dung tích thùng (m3)', kieu: 'so', batBuoc: false, goiY: 'Ví dụ: 10 hoặc 8' },
+      // Bì xe rỗng (kg): dùng để tự tính Khối Lượng Xe trên phiếu cân.
+      { ten: 'bi_xe_kg', nhan: 'Bì xe (kg)', kieu: 'so', batBuoc: false, goiY: 'Ví dụ: 14370' },
       { ten: 'tai_xe_id', nhan: 'Tài xế mặc định', kieu: 'chon_tai_xe', batBuoc: false },
     ],
   },

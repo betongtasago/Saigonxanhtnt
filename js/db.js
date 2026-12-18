@@ -1223,6 +1223,9 @@ export async function docDonHangDangMo({ gioiHan = 200 } = {}) {
 export async function docDanhSachDonHang(loc = {}) {
   let q = supabase.from('don_hang').select('*');
 
+  // Join với can_xe để lấy thông tin phiếu cân (nếu có)
+  q = q.select('*, can_xe(id, so_can, khoi_luong_tong, khoi_luong_xe, phieu_id)');
+
   if (loc.loai) q = q.eq('loai', loc.loai);
 
   // Đơn đã hủy KHÔNG nằm trong danh sách làm việc: nó chuyển sang mục
@@ -1795,3 +1798,4 @@ export async function kiemTraCaiDatDatabase() {
     loi: '',
   };
 }
+

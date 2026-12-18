@@ -912,6 +912,16 @@ function veNutHanhDong(don) {
     nhom.appendChild(nutXoa);
   }
 
+  // Nút in phiếu cân: chỉ hiện khi đơn đã có phiếu cân (từ trigger tự động)
+  if (don.trang_thai !== 'moi' && don.can_xe && don.can_xe.length > 0) {
+    const can = don.can_xe[0];
+    if (can) {
+      const nutInCan = nutIcon('ico-in', 'In phiếu cân', { them: 'nut--nho' });
+      nutInCan.addEventListener('click', () => moTrangInCan(can.id));
+      nhom.appendChild(nutInCan);
+    }
+  }
+
   td.appendChild(nhom);
   return td;
 }

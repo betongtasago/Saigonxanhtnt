@@ -196,7 +196,7 @@
     <section id="khu-cham-cong" role="tabpanel" hidden>
       <div class="the">
         <div class="the__dau">
-          <h2>Chấm công theo ngày</h2>
+          <h2>Chấm công theo tháng</h2>
 
           <div class="hang-nut">
             <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
@@ -212,29 +212,13 @@
               <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
             </button>
 
-            <!-- Hai kiểu xem. Bảng "Cả năm" cho thấy 12 tháng của một
-                 người trên một màn hình, dùng để tra và đối chiếu. -->
-            <button class="nut nut--vien nut--nho dang-o" type="button" id="nut-che-do-thang">
-              Một tháng
-            </button>
-            <button class="nut nut--vien nut--nho" type="button" id="nut-che-do-nam">
-              Cả năm
-            </button>
-            <!-- Bảng ngang đúng mẫu phiếu giấy của công ty: mỗi tài xế
-                 một hàng, cột là các ngày trong tháng, có cột TC và
-                 dòng tổng cuối. Cũng là nơi xuất Excel. -->
-            <button class="nut nut--vien nut--nho" type="button" id="nut-che-do-bang">
-              Bảng công
-            </button>
           </div>
         </div>
 
         <p class="chu-nho mb-0" id="cham-cong-tom-tat"></p>
 
-        <!-- Danh sách tài xế để chọn người đang xem trên lưới -->
-        <div id="cham-cong-chon-tai-xe" class="mt"></div>
-
-        <!-- Lưới ngày / bảng cả năm: js/cham-cong.js vẽ vào đây -->
+        <!-- Bảng chấm công ngang, đúng mẫu phiếu giấy: js/cham-cong-bang.js
+             vẽ vào đây và cũng là nơi tích chọn + xuất Excel. -->
         <div id="cham-cong-noi-dung" class="mt-lon"></div>
       </div>
     </section>

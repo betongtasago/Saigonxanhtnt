@@ -263,7 +263,10 @@ function capNhatSoLieu() {
     const txId = tr.dataset.taiXe;
     const o = tr.querySelector('td.cc-td--so');
     const cu = dongCua(txId);
-    const so = cu ? demTC(cu.days) : 0;
+    const days = cu && Array.isArray(cu.days) ? cu.days : [];
+    // Count from the days array shown, not from a saved copy: after a
+    // tick the array in trangThai.dong IS the current one.
+    const so = demTC(days);
     if (o && o.textContent !== String(so)) o.textContent = String(so);
     // Tô vàng dòng có ô đã đổi nhưng CHƯA lưu, để người bấm biết chưa
     // xong. So với bản đã đọc từ database: khác là chưa lưu.
@@ -279,7 +282,8 @@ function capNhatSoLieu() {
     let so = 0;
     for (const tr of cac) {
       const cu = dongCua(tr.dataset.taiXe);
-      if (cu && TINH_VAO_TONG_CONG.has(cu.days[i])) so += 1;
+      const days = cu && Array.isArray(cu.days) ? cu.days : [];
+      if (TINH_VAO_TONG_CONG.has(days[i])) so += 1;
     }
     tongTC += so;
     const o = document.querySelector(
@@ -438,11 +442,16 @@ export function veBang(vung) {
     soNgay: trangThai.soNgay,
     dong: trangThai.taiXe.map((tx) => {
       const cu = dongCua(tx.id);
+      // days ở đây là mảng ĐANG CÓ trên màn hình (đã gồm ô vừa tích).
+      // TC phải đếm từ chính mảng này, không từ bản đã lưu: đếm từ bản
+      // lưu thì cột TC lệch với các ô bên trên mỗi khi chưa bấm Lưu,
+      // và file Excel xuất ra cũng sai theo.
+      const days = cu && Array.isArray(cu.days) ? cu.days : [];
       return {
         taiXe: tx,
-        days: cu && Array.isArray(cu.days) ? cu.days : [],
+        days,
         ghiChu: cu && cu.ghi_chu ? cu.ghi_chu : '',
-        soTC: demTC(cu && cu.days),
+        soTC: demTC(days),
       };
     }),
   };
@@ -847,7 +856,19 @@ export async function hoiBoDi() {
 export async function xuatExcelChamCong(thang, bang) {
   const soNgay = (bang && bang.soNgay) || soNgayTrongThang(thang);
   const [nam, t] = String(thang).split('-');
+  // Số và tháng dạng số, dùng cho cả tiêu đề lẫn đếm ngày hiệu lực.
+  const namN = Number(nam);
+  const tT = Number(t);
   const rows = [];
+
+  // ---- Ngày hiệu lực: số ngày KHÔNG phải Chủ nhật trong tháng này. ----
+  // Phiếu giấy có ô này ngay cạnh "Ngày Hiệu Lực"; trước đây nhãn có mà
+  // ô để trống. Đếm theo lịch, vì đó là con số của tháng, không phụ thuộc
+  // ai tích gì.
+  let ngayHieuLuc = 0;
+  for (let ngay = 1; ngay <= soNgay; ngay++) {
+    if (new Date(namN, tT - 1, ngay).getDay() !== 0) ngayHieuLuc += 1;
+  }
 
   // ---- Hàng 1: TÊN CÔNG TY | tiêu đề phiếu | Mã Hiệu ----
   rows.push(r([
@@ -865,7 +886,10 @@ export async function xuatExcelChamCong(thang, bang) {
       kien: 2,
       can: 'giua',
     },
-    { colspan: 2, value: 'Ngày Hiệu Lực', kien: 2 },
+    { colspan: 1, value: 'Ngày Hiệu Lực', kien: 2 },
+    // Số ngày hiệu lực: chữ, vì đây là chỉ tiêu của phiếu chứ không
+    // phải lượng để cộng.
+    { colspan: 1, value: String(ngayHieuLuc), kien: 3, can: 'giua', chu: true },
   ]));
 
   // ---- Hàng 3: THÁNG ... NĂM ... ----
@@ -892,7 +916,6 @@ export async function xuatExcelChamCong(thang, bang) {
   ]));
 
   // ---- Hàng 5: thứ trong tuần ----
-  const [namN, tT] = String(thang).split('-').map(Number);
   rows.push(r([
     { colspan: 2, value: '', kien: 3 },
     ...Array.from({ length: soNgay }, (_, i) => {
@@ -909,9 +932,15 @@ export async function xuatExcelChamCong(thang, bang) {
       { colspan: 1, value: d.taiXe.ho_ten || '', kien: 7 },
     ];
     for (let ngay = 1; ngay <= soNgay; ngay++) {
-      cells.push({ colspan: 1, value: kyHieuCua(d.days[ngay - 1]), kien: 10 });
+      // chu: true — '1' là ký hiệu đi làm, không phải con số 1. Không
+      // đặt thì Excel hiểu là số, canh phải ô đó và bảng lệch kiểu.
+      cells.push({ colspan: 1, value: kyHieuCua(d.days[ngay - 1]), kien: 10, chu: true });
     }
-    cells.push({ colspan: 1, value: String(d.soTC), kien: 7, can: 'giua' });
+    // TC: dem truc tiep tu mang ngay cua dong nay. KHONG dung d.soTC:
+    // dong tong cuoi cung dem bang demTC(days), dung hai nguoi tinh la
+    // cach de hai con so lech nhau trong cung mot file.
+    // De dang SO de cong va doi chieu trong Excel duoc.
+    cells.push({ colspan: 1, value: String(demTC(d.days)), kien: 7, can: 'giua' });
     cells.push({ colspan: 1, value: d.ghiChu || '', kien: 7 });
     rows.push(r(cells));
   });

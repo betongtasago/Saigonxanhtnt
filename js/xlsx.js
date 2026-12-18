@@ -125,7 +125,10 @@ function sheetXml(rows) {
 
       if (giaTri === '') {
         cells.push(`<c r="${oA1(rowSo, cot)}" s="${styleId}"${colspan}/>`);
-      } else if (!xuongDong && /^-?\d+(\.\d+)?$/.test(giaTri) && giaTri.length < 15) {
+      } else if (!xuongDong && !c.chu && /^-?\d+(\.\d+)?$/.test(giaTri) && giaTri.length < 15) {
+        // Chi viet dang SO khi cell khong dat chu: 'chu: true' buoc
+        // gia tri thanh chu. Can cho bang cham cong: o ngay '1' la
+        // KY HIEU 'di lam', khong phai con so 1 de cong.
         cells.push(`<c r="${oA1(rowSo, cot)}" s="${styleId}"${colspan}><v>${xmlS(giaTri)}</v></c>`);
       } else {
         // WrapText dat trong style; o day tach thanh nhieu <t> cho Excel.

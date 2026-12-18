@@ -162,9 +162,20 @@
   overflow-wrap: break-word;
 }
 
-/* Mọi giá trị nằm ngang, không xuống dòng, không cắt chữ */
+/* Các giá trị (biển số, giờ, loại) nằm ngang, không xuống dòng */
 .bang-can .gia-tri {
   white-space: nowrap;
+}
+
+/* Tên khách hàng: tên DÀI QUÁ thì tự xuống dòng. max-width giới hạn
+   để tên không nuốt mất cột Số Xe bên phải. */
+#id-khach-hang,
+#khach-hang {
+  display: inline-block;
+  max-width: 52mm;
+  white-space: normal;
+  overflow-wrap: break-word;
+  vertical-align: middle;
 }
 
 .bang-can .so-lon {

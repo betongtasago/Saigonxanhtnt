@@ -1887,3 +1887,175 @@ input[type='checkbox'] {
     flex: 1 1 100%;
   }
 }
+
+
+/* =====================================================================
+   =================================================================== */
+
+/* =====================================================================
+   21. BẢNG CHẤM CÔNG DẠNG PHIẾU GIẤY (bang ngang)
+   ---------------------------------------------------------------------
+   Mỗi tài xế một hàng, mỗi ngày trong tháng một cột hẹp, ô chứa ký
+   hiệu (1 / P / KP / T / VS / K). Mẫu này phải nhìn giống phiếu giấy
+   của công ty: có khung, tiêu đề gộp, cột TC, dòng tổng cuối.
+
+   Vì bảng rất rộng (31 cột ngày) nên bắt buộc cuộn ngang — vì vậy đặt
+   trong .khung-bang đã có overflow-x:auto từ trước.
+
+   in: ở đây để bấm Ctrl+P ra giấy mà vẫn đúng khổ ngang.
+   ===================================================================== */
+
+.bang--cham-cong {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  table-layout: fixed;
+}
+
+/* Ô thường: khung mảnh, canh giữa, không xuống dòng làm vỡ hàng. */
+.bang--cham-cong .cc-td {
+  border: 1px solid #8c949e;
+  padding: 2px 3px;
+  text-align: center;
+  vertical-align: middle;
+  line-height: 1.25;
+}
+
+/* Hàng tiêu đề lớn: tên công ty và tên phiếu. */
+.bang--cham-cong .cc-td--tieu-de {
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 6px 4px;
+  background: #fff;
+}
+
+.bang--cham-cong .cc-td--giua {
+  text-align: center;
+}
+
+/* Hàng tiêu đề cột: nền xám nhạt như phiếu in. */
+.bang--cham-cong .cc-th {
+  background: #eef1f4;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.bang--cham-cong .cc-th--ten {
+  text-align: center;
+}
+
+/* Cột ngày rất hẹp: chỉ đủ hai chữ số. */
+.bang--cham-cong .cc-th--ngay {
+  font-size: 0.72rem;
+  padding: 2px 0;
+}
+
+/* Dòng thứ trong tuần (T2..CN) — nhỏ hơn, Chủ nhật đỏ như phiếu. */
+.bang--cham-cong .cc-th--thu {
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 1px 0;
+}
+
+.bang--cham-cong .cc-th--cn {
+  color: #b3261e;
+}
+
+/* Cột họ tên rộng hơn, canh trái như phiếu. */
+.bang--cham-cong .cc-td--ten {
+  text-align: left;
+  padding-left: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ô ngày dữ liệu: chữ nhỏ để vừa ô hẹp. */
+.bang--cham-cong .cc-td--ngay {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 0;
+}
+
+/* ---- Màu theo trạng thái, cùng tông với lưới ngày ---- */
+.bang--cham-cong .cc-ngay--cong {
+  background: #e8f5ee;
+  color: #1a6b3c;
+}
+
+.bang--cham-cong .cc-ngay--nghi {
+  background: #eaf2fd;
+  color: #1a4f8a;
+}
+
+.bang--cham-cong .cc-ngay--k-phep {
+  background: #fdeeee;
+  color: #9a2b25;
+}
+
+.bang--cham-cong .cc-ngay--tre {
+  background: #fff4e2;
+  color: #8a5510;
+}
+
+.bang--cham-cong .cc-ngay--som {
+  background: #f4ecfd;
+  color: #5c2f96;
+}
+
+.bang--cham-cong .cc-ngay--khong {
+  background: #f1f2f4;
+  color: #5a6675;
+}
+
+/* Cột số (TC) và ghi chú. */
+.bang--cham-cong .cc-td--so {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bang--cham-cong .cc-td--ghi {
+  text-align: left;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Dòng tổng cuối ---- */
+.bang--cham-cong .cc-dong-tong td {
+  background: #f4f6f8;
+  font-weight: 700;
+  border-top: 2px solid #5a6675;
+}
+
+/* ---- Điện thoại: chữ nhỏ hơn nữa cho đỡ vỡ ---- */
+@media (max-width: 640px) {
+  .bang--cham-cong {
+    font-size: 0.72rem;
+    min-width: 900px; /* bắt buộc cuộn ngang, không ép cột cho méo */
+  }
+}
+
+/* ---- In: khổ ngang, bỏ màu nền nếu máy in không in nền ---- */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  .bang--cham-cong {
+    font-size: 7pt;
+    min-width: 0;
+  }
+
+  .bang--cham-cong .cc-td--ngay {
+    font-size: 6pt;
+  }
+
+  /* Giữ khung trên giấy: một số trình duyệt bỏ -webkit-print-color-adjust. */
+  .bang--cham-cong .cc-td {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

@@ -35,6 +35,11 @@
 
 import { layPhien, coQuyen } from './auth.js';
 import {
+  bangChamCongCuaThang,
+  veBangNgang,
+  xuatExcelChamCong,
+} from './cham-cong-bang.js';
+import {
   docChamCongTheoThang,
   docChamCongCaNam,
   docDanhMuc,
@@ -97,7 +102,9 @@ const BAT_DAU_TUAN = 2;
 // ---------------------------------------------------------------------
 const trangThai = {
   dangMo: false, // đã gắn sự kiện chưa (chỉ gắn một lần)
-  cheDo: 'thang', // 'thang' = lưới một tháng | 'nam' = 12 tháng
+  cheDo: 'thang', // 'thang' = lưới từng ngày |
+  //               'nam'   = 12 tháng của một người
+  //               'bang'  = bảng ngang dạng phiếu giấy (xuất Excel)
   thang: thangNay(),
   taiXe: [], // danh mục tài xế đang dùng
   taiXeDangChon: null, // id tài xế đang xem trên lưới
@@ -245,7 +252,7 @@ async function hoiBoDi() {
 // =====================================================================
 // NỘI DUNG: lưới một tháng HOẶC 12 tháng của một người
 // =====================================================================
-function veNoiDung() {
+async function veNoiDung() {
   const vung = document.getElementById('cham-cong-noi-dung');
   if (!vung) return;
   xoaCon(vung);
@@ -255,6 +262,12 @@ function veNoiDung() {
     return;
   }
 
+  if (trangThai.cheDo === 'bang') {
+    // Bảng ngang dựa trên danh sách tài xế và toàn bộ dữ liệu tháng,
+    // không phụ thuộc người đang chọn trên lưới.
+    await veBang(vung);
+    return;
+  }
   if (trangThai.cheDo === 'nam') {
     vung.appendChild(veNam());
   } else {
@@ -630,6 +643,64 @@ async function luuTaiXe(tx, nut) {
 }
 
 // ---------------------------------------------------------------------
+// BẢNG NGANG DẠNG PHIẾU GIẤY (xem js/cham-cong-bang.js)
+// ---------------------------------------------------------------------
+
+/**
+ * Vẽ bảng chấm công ngang: mỗi tài xế một hàng, 31 cột ngày, cột TC.
+ * Dữ liệu đọc lại từ database mỗi lần vẽ, không dùng bộ nhớ trong
+ * trangThai.dong: bảng này là bảng để ĐỌC và XUẤT, nên phải khớp
+ * với database tuyệt đối tại thời điểm xuất file.
+ */
+async function veBang(vung) {
+  const tai = el('p', { class: 'chu-nho mb-0' }, 'Đang tải bảng chấm công...');
+  vung.appendChild(tai);
+
+  const bang = await bangChamCongCuaThang(trangThai.thang);
+  tai.remove();
+
+  if (!bang.ok) {
+    baoLoi(bang.loi);
+    vung.appendChild(el('p', { class: 'bang__trong' }, 'Không tải được bảng chấm công.'));
+    return;
+  }
+
+  bang.thang = trangThai.thang;
+
+  const the = el('div', { class: 'the' });
+  const dau = el('div', { class: 'the__dau' });
+  const tieuDe = el('div', { class: 'hang-nut' });
+  tieuDe.appendChild(el('h2', {}, 'Bảng chấm công theo tháng'));
+
+  // Nút xuất Excel đặt ngay cạnh tiêu đề: người dùng tìm thấy ngay
+  // khi đang xem bảng, khỏi phải trướt lên tìm nút ở đầu trang.
+  const nutXuat = el('button', {
+    type: 'button',
+    class: 'nut nut--vien',
+    id: 'nut-xuat-excel-cham-cong',
+  }, 'Xuất Excel');
+  nutXuat.addEventListener('click', async () => {
+    nutXuat.disabled = true;
+    nutXuat.textContent = 'Đang xuất...';
+    try {
+      await xuatExcelChamCong(trangThai.thang);
+    } finally {
+      nutXuat.disabled = false;
+      nutXuat.textContent = 'Xuất Excel';
+    }
+  });
+  tieuDe.appendChild(nutXuat);
+  dau.appendChild(tieuDe);
+  the.appendChild(dau);
+  the.appendChild(el('p', {
+    class: 'chu-nho mb-0',
+  }, 'Cột TC là tổng số ngày có mặt. Ký hiệu trong ô ngày: 1 đi làm \u00b7 P nghỉ phép \u00b7 KP không phép \u00b7 T trẻ \u00b7 VS về sớm \u00b7 K không chấm.'));
+
+  the.appendChild(veBangNgang(bang));
+  vung.appendChild(the);
+}
+
+// ---------------------------------------------------------------------
 // Lưới CẢ NĂM: 12 tháng của một người trong một màn hình
 // ---------------------------------------------------------------------
 function veNam() {
@@ -793,6 +864,8 @@ function ganSuKien() {
   if (nutThang) nutThang.addEventListener('click', () => doiCheDo('thang'));
   const nutNam = document.getElementById('nut-che-do-nam');
   if (nutNam) nutNam.addEventListener('click', () => doiCheDo('nam'));
+  const nutBang = document.getElementById('nut-che-do-bang');
+  if (nutBang) nutBang.addEventListener('click', () => doiCheDo('bang'));
 }
 
 async function chuyenThang(buoc) {
@@ -813,6 +886,8 @@ async function doiCheDo(cheDo) {
   const nutNam = document.getElementById('nut-che-do-nam');
   if (nutThang) nutThang.classList.toggle('dang-o', cheDo === 'thang');
   if (nutNam) nutNam.classList.toggle('dang-o', cheDo === 'nam');
+  const nutBang = document.getElementById('nut-che-do-bang');
+  if (nutBang) nutBang.classList.toggle('dang-o', cheDo === 'bang');
 
   if (cheDo === 'nam') {
     // Bảng cả năm cần dữ liệu cả năm: tải thêm một lần, một câu truy vấn.

@@ -203,8 +203,15 @@ begin
   -- Tổng
   v_kg_tong := round(v_kg_hang + v_kg_xe, 3);
 
-  -- Sinh số phiếu cân ngẫu nhiên 6 chữ số (100000-999999)
-  v_so_can := lpad((floor(random() * 900000 + 100000))::text, 6, '0');
+  -- Số phiếu cân: giống máy cân, theo HHMMSS của thời điểm lập phiếu.
+  -- Nếu đã có số này (2 phiếu cùng giây) thì thêm số chạy "-1", "-2", ...
+  v_so_can := to_char(timezone('Asia/Ho_Chi_Minh', now()), 'HH24MISS');
+  while exists (
+    select 1 from public.can_xe
+    where so_can = v_so_can or so_can like v_so_can || '-%'
+  ) loop
+    v_so_can := v_so_can || '-1';
+  end loop;
 
   -- Tạo phiếu cân
   insert into public.can_xe (

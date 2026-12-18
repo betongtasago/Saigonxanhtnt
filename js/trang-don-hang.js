@@ -30,7 +30,7 @@ import { baoDonVuaXoa } from './don-da-xoa.js';
 import {
   docTatCaDanhMuc, docDanhSachDonHang, docPhieuCuaDonHang,
   docPhieuCuaDonCan, mapPhieuCanTheoPhieu,
-  taoDonHang, suaDonHang, huyDonHang, taoBanSaoDonHang, taoPhiieuCan,
+  taoDonHang, suaDonHang, huyDonHang, taoBanSaoDonHang,
   taoNhanhCongTrinh, soThuTuTiepTheoTuServer, capNhatPhieu,
   xoaDonHang, xoaPhieu,
 } from './db.js';
@@ -65,7 +65,7 @@ const trangThai = {
 const o = {};
 
 const SO_COT_BANG = 10;
-const SO_COT_PHIEU = 9;
+const SO_COT_PHIEU = 8;
 
 // Nhãn và câu giải thích cho từng loại đơn
 const MO_TA = {
@@ -99,10 +99,6 @@ function gomO() {
     'ch-gio-khoi-hanh', 'ch-ghi-chu',
     'ch-anh-chu-ky', 'ch-chua-chu-ky', 'nut-luu-phieu',
     'ch-tong-da-cap', 'bang-phieu-cua-don',
-    'form-can-xe', 'cap-hang-can-form', 'nut-huy-can', 'nut-luu-can',
-    'can-so-can', 'can-loai-can', 'can-khoi-luong-tong', 'can-khoi-luong-xe',
-    'can-ngay-vao', 'can-ngay-ra', 'can-ten-kho', 'can-ghi-chu',
-    'loi-can-so-can', 'loi-can-khoi-luong-tong', 'loi-can-khoi-luong-xe',
   ];
   for (const ten of dsId) {
     o[ten.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(ten);
@@ -471,10 +467,6 @@ function ganSuKien() {
   o.nutMoFormPhieu.addEventListener('click', moFormPhieuMoi);
   o.nutDongFormPhieu.addEventListener('click', dongFormPhieu);
   o.formCapHang.addEventListener('submit', luuPhieuCapHang);
-
-  // Form phiếu cân
-  o.nutHuyCan.addEventListener('click', dongFormCan);
-  o.capHangCanForm.addEventListener('submit', luuPhiieuCan);
 
   o.chSoXe.addEventListener('change', () => {
     const xe = (trangThai.danhMuc.xe || []).find((x) => x.id === o.chSoXe.value);
@@ -1588,23 +1580,6 @@ async function vePhieuCuaDon(don) {
     tdTrangThai.appendChild(el('span', { class: 'nhan-trang-thai ' + nhan[0] }, nhan[1]));
     tr.appendChild(tdTrangThai);
 
-    // Cột "Cân": hiện số cân nếu đã có, hiện nút mở form nếu chưa
-    const tdCan = tdP('Cân');
-    const canDaCo = trangThai.dsPhieuCan.find((c) => c.phieu_id === p.id);
-    if (canDaCo) {
-      tdCan.textContent = canDaCo.so_can || '✓';
-      tdCan.title = 'Đã có phiếu cân';
-    } else {
-      const nutMoCan = el('button', {
-        class: 'nut-chu',
-        type: 'button',
-        title: 'Nhập phiếu cân cho chuyến này',
-      }, '+ Cân');
-      nutMoCan.addEventListener('click', () => moFormCan(p.id));
-      tdCan.appendChild(nutMoCan);
-    }
-    tr.appendChild(tdCan);
-
     const tdNut = el('td', { 'data-label': 'Thao tác' });
     const nhomNut = el('div', { class: 'nut-hang' });
     const nutXoaCo = coQuyen('xoaTatCa');
@@ -1632,11 +1607,11 @@ async function vePhieuCuaDon(don) {
     nutIn.addEventListener('click', () => moTrangIn(p.id));
     nhomNut.appendChild(nutIn);
 
-    // Nếu đã có phiếu cân, thêm nút in phiếu cân
-    const canIn = trangThai.dsPhieuCan.find((c) => c.phieu_id === p.id);
-    if (canIn) {
-      const nutInCan = nutIcon('ico-in', 'In phiếu cân', { them: 'nut--nho' });
-      nutInCan.addEventListener('click', () => moTrangInCan(canIn.id));
+    // In phiếu cân: phiếu đã chốt là chuyến đã đi cân. Tờ phiếu tự tính
+    // từ lượng xuất + bì xe, nên chưa cần có bản ghi can_xe vẫn in được.
+    if (p.trang_thai === 'chot') {
+      const nutInCan = nutIcon('ico-can', 'In phiếu cân', { them: 'nut--nho' });
+      nutInCan.addEventListener('click', () => moTrangInCan(p.id));
       nhomNut.appendChild(nutInCan);
     }
 
@@ -1754,97 +1729,11 @@ async function saoChepPhieuCapHang(p, don) {
 }
 
 // =====================================================================
-// FORM NHẬP PHIẾU CÂN
-// =====================================================================
-function moFormCan(phieuId) {
-  if (!trangThai.donDangCap) return;
-  o.formCanXe.dataset.phieuId = phieuId;
-  o.formCanXe.hidden = false;
-  o.formCanXe.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  o.canSoCan.focus();
-}
-
-function dongFormCan() {
-  o.formCanXe.hidden = true;
-  o.capHangCanForm.reset();
-  xoaLoiTruong('loi-can-so-can', 'loi-can-khoi-luong-tong', 'loi-can-khoi-luong-xe');
-}
-
-async function luuPhiieuCan(suKien) {
-  suKien.preventDefault();
-  const don = trangThai.donDangCap;
-  if (!don) return;
-
-  const phieuId = o.formCanXe.dataset.phieuId;
-  if (!phieuId) {
-    baoLoi('Thiếu thông tin phiếu. Đóng rồi mở lại form.');
-    return;
-  }
-
-  xoaLoiTruong('loi-can-so-can', 'loi-can-khoi-luong-tong', 'loi-can-khoi-luong-xe');
-
-  const soCan = o.canSoCan.value.trim();
-  const loaiCan = o.canLoaiCan.value;
-  const tong = docSo(o.canKhoiLuongTong.value);
-  const xe = docSo(o.canKhoiLuongXe.value);
-
-  let hopLe = true;
-  if (!soCan) {
-    hienLoiTruong('loi-can-so-can', 'Nhập số phiếu cân.');
-    hopLe = false;
-  }
-  if (!Number.isFinite(tong) || tong <= 0) {
-    hienLoiTruong('loi-can-khoi-luong-tong', 'Khối Lượng Tổng phải là số lớn hơn 0.');
-    hopLe = false;
-  }
-  if (!Number.isFinite(xe) || xe < 0) {
-    hienLoiTruong('loi-can-khoi-luong-xe', 'Khối Lượng Xe phải là số từ 0 trở lên.');
-    hopLe = false;
-  }
-  if (!hopLe) {
-    baoLoi('Còn thiếu hoặc sai. Sửa các ô đánh dấu đỏ rồi lưu lại.');
-    return;
-  }
-
-  trangThai.dangLuuPhieu = true;
-  const khoiPhuc = dangLuu(o.nutLuuCan, 'Đang lưu...');
-
-  try {
-    const duLieu = {
-      don_hang_id: don.id,
-      phieu_id: phieuId,
-      so_can: soCan,
-      loai_can: loaiCan,
-      khoi_luong_tong: tong,
-      khoi_luong_xe: xe,
-      ngay_can_vao: o.canNgayVao.value ? new Date(o.canNgayVao.value).toISOString() : null,
-      ngay_can_ra: o.canNgayRa.value ? new Date(o.canNgayRa.value).toISOString() : null,
-      ten_kho: o.canTenKho.value.trim(),
-      ghi_chu: o.canGhiChu.value.trim(),
-      nguoi_tao_ten: '', // để trống, không ghi tên người lập
-    };
-
-    const kq = await taoPhiieuCan(duLieu);
-    if (!kq.ok) {
-      baoLoi('Không lưu được phiếu cân: ' + kq.loi);
-      return;
-    }
-
-    themLichSu('Đã lưu phiếu cân cho đơn ' + (don.so_don || '') + '.', 'can_xe');
-    baoThanhCong('Đã lưu phiếu cân.');
-    dongFormCan();
-    await vePhieuCuaDon(don);
-  } finally {
-    trangThai.dangLuuPhieu = false;
-    khoiPhuc();
-  }
-}
-
-// =====================================================================
 // MỞ TRANG IN PHIẾU CÂN
 // =====================================================================
-function moTrangInCan(idCan) {
-  const cuaSo = window.open('in-can-xe.html?id=' + encodeURIComponent(idCan) + '&in=1', '_blank');
+/** Nhận id PHIẾU (phieu_id), không phải id phiếu cân. */
+function moTrangInCan(phieuId) {
+  const cuaSo = window.open('in-can-xe.html?phieu=' + encodeURIComponent(phieuId) + '&in=1', '_blank');
   if (!cuaSo) {
     baoLoi('Trình duyệt chặn tab mới nên chưa mở được phiếu cân. Cho phép cửa sổ bật lên cho trang này, rồi thử lại.');
   }

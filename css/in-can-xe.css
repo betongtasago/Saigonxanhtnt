@@ -128,17 +128,19 @@
 /* ---------------------------------------------------------------------
    5. BẢNG THÔNG TIN — 2 cột, KHÔNG kẻ
    --------------------------------------------------------------------- */
-/* Cột nhãn trái 42%: mọi giá trị bắt đầu sát ":" cùng một cột dọc
-   (như mẫu in kim). Cột phải tự co giãn, không vỡ bảng. */
+/* KHÔNG ép cột: nội dung nằm NGAY BÊN PHẢI dấu ":" và cùng dòng
+   với nhãn (bảng tự co giãn theo nội dung dài nhất). */
 .bang-can {
-  width: 100%;
+  width: auto;
   border-collapse: collapse;
   table-layout: auto;
   font-size: 11.5pt;
 }
 
-.bang-can tr > td:nth-child(1) { width: 42%; }
-.bang-can tr > td:nth-child(3) { width: 42%; }
+.bang-can td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
 
 .bang-can td {
   padding: 0.8mm 0;
@@ -174,11 +176,8 @@
    chỗ ngang; tên dài hơn thì cắt gọn sau dòng 2 (dấu ...). */
 #id-khach-hang,
 #khach-hang {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  max-width: 85mm;
+  display: inline;
+  max-width: none;
   white-space: normal;
   overflow-wrap: break-word;
   overflow: hidden;

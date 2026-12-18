@@ -25,6 +25,7 @@
 
 import { taoPhieu, soThuTuTiepTheoTuServer } from './db.js';
 import { docMaMay, luuMaMay } from './db.js';
+import { batImLang, tit } from './am-thanh.js';
 
 // ---------------------------------------------------------------------
 // Khóa localStorage
@@ -371,6 +372,11 @@ export async function dayHangDoi({ maMacDinh = 'A' } = {}) {
   let loiDauTien = '';
 
   try {
+    // Đẩy hàng đợi KHÔNG phải thao tác người dùng đang chờ: đây là máy
+    // tự đẩy lại phiếu cũ lúc mở trang hoặc khi có mạng lại. Nếu để
+    // nguyên, mỗi lần mở trang sẽ có một tiếng "tít" vô cớ.
+    batImLang(true);
+
     // Đọc lại mỗi vòng: trong lúc đẩy có thể có phiếu mới được thêm vào
     const ds = docHangDoi();
 
@@ -398,7 +404,12 @@ export async function dayHangDoi({ maMacDinh = 'A' } = {}) {
     }
   } finally {
     dangDay = false;
+    batImLang(false);
   }
+
+  // Tự đẩy thành công (không ai bấm nút nào): một tiếng nhỏ để biết là
+  // phiếu cũ đã lên mạng. Không có gì để tít thì không phát.
+  if (daGui > 0) tit('ok');
 
   return { daGui, conLai: soPhieuChoGui(), loi: loiDauTien };
 }

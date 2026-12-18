@@ -11,6 +11,7 @@
 
 import { supabase } from './supabase-client.js';
 import { docSo } from './doc-so.js';
+import { tit } from './am-thanh.js';
 
 // ---------------------------------------------------------------------
 // Tiện ích nội bộ
@@ -133,6 +134,35 @@ async function chay(truyVan, viecDangLam) {
   }
 }
 
+/**
+ * ÂM THANH CHO THAO TÁC GHI DỮ LIỆU — "tít" khi thành công, tiếng trầm
+ * khi lỗi. Gắn tại đây vì MỌI lệnh ghi (tạo/xóa/sửa phiếu, đơn, tài
+ * khoản, danh mục, công trình...) đều đi qua các hàm dưới; gắn ở giao
+ * diện thì phải gắn rải rác và sẽ sót.
+ *
+ * - Không phải kiểm tra cài đặt database: đó là máy chủ đang được hỏi,
+ *   không phải người dùng vừa thao tác gì.
+ * - Không phát khi có kết quả rỗng (kq.data === null/[]): nhiều hàm dùng
+ *   select('id') rồi tự kiểm tra "không xóa được vì không có quyền" —
+ *   lệnh đó coi như THẤT BẠI dù chay() trả ok.
+ * - Lỗi đã được chặn sẵn ở hàm gọi (trả { ok:false } trước khi tới
+ *   chay()) thì không có tiếng — đúng, vì người dùng đã thấy thông báo
+ *   lỗi ngay trên màn hình.
+ */
+function coThanhCong(kq) {
+  return kq && kq.ok && kq.data !== null && kq.data !== undefined;
+}
+
+/**
+ * Bọc kết quả của một lệnh GHI: phát "tít" khi xong, khi xóa thì tiếng
+ * khác. Không bao giờ ném lỗi ra ngoài.
+ */
+function kemAmThanh(kq, { xoa = false } = {}) {
+  if (coThanhCong(kq)) tit(xoa ? 'xoa' : 'ok');
+  else if (kq && !kq.ok) tit('tho');
+  return kq;
+}
+
 // =====================================================================
 // DANH MỤC
 // Năm danh mục dùng chung một bộ hàm, khác nhau ở tên bảng và cột tên.
@@ -251,7 +281,7 @@ export async function themDanhMuc(tenBang, duLieu) {
     supabase.from(tenBang).insert(sach).select().single(),
     'thêm ' + cauHinh.nhan
   );
-  return kq;
+  return kemAmThanh(kq);
 }
 
 /** Sửa một mục danh mục theo id. */
@@ -272,7 +302,7 @@ export async function suaDanhMuc(tenBang, id, duLieu) {
     supabase.from(tenBang).update(sach).eq('id', id).select().single(),
     'sửa ' + cauHinh.nhan
   );
-  return kq;
+  return kemAmThanh(kq);
 }
 
 /**
@@ -283,9 +313,11 @@ export async function doiTrangThaiDanhMuc(tenBang, id, active) {
   const cauHinh = DANH_MUC[tenBang];
   if (!cauHinh) return { ok: false, data: null, loi: 'Danh mục không tồn tại: ' + tenBang };
 
-  return chay(
-    supabase.from(tenBang).update({ active }).eq('id', id).select().single(),
-    active ? 'dùng lại ' + cauHinh.nhan : 'ngừng dùng ' + cauHinh.nhan
+  return kemAmThanh(
+    await chay(
+      supabase.from(tenBang).update({ active }).eq('id', id).select().single(),
+      active ? 'dùng lại ' + cauHinh.nhan : 'ngừng dùng ' + cauHinh.nhan
+    )
   );
 }
 
@@ -302,9 +334,10 @@ export async function xoaDanhMuc(tenBang, id) {
     'xóa ' + cauHinh.nhan
   );
   if (kq.ok && (!kq.data || kq.data.length === 0)) {
+    tit('tho');
     return { ok: false, data: null, loi: 'Không xóa được mục này. Có thể bạn không có quyền.', ma: '', tho: '' };
   }
-  return kq;
+  return kemAmThanh(kq, { xoa: true });
 }
 
 /** Chỉ giữ lại đúng các cột khai báo trong DANH_MUC, ép kiểu, cắt khoảng trắng. */
@@ -374,9 +407,11 @@ export async function suaHoSo(id, thayDoi) {
   if (choPhep.ho_ten === '') {
     return { ok: false, data: null, loi: 'Họ tên không được để trống.' };
   }
-  return chay(
-    supabase.from('profiles').update(choPhep).eq('id', id).select().single(),
-    'cập nhật tài khoản'
+  return kemAmThanh(
+    await chay(
+      supabase.from('profiles').update(choPhep).eq('id', id).select().single(),
+      'cập nhật tài khoản'
+    )
   );
 }
 
@@ -403,10 +438,14 @@ export async function docNhatKy({ gioiHan = 300 } = {}) {
  */
 export async function xoaDongNhatKy(id) {
   if (!id) return { ok: false, loi: 'Thiếu dòng lịch sử cần xóa.' };
-  return chay(
+  const kq = await chay(
     supabase.rpc('xoa_dong_nhat_ky', { p_id: id }),
     'xóa dòng lịch sử'
   );
+  // hàm SQL không trả dữ liệu — chỉ có ok/lỗi là để phân biệt
+  if (kq.ok) tit('xoa');
+  else tit('tho');
+  return kq;
 }
 
 // =====================================================================
@@ -444,6 +483,8 @@ export async function taoTaiKhoan({ email, matKhau, hoTen, vaiTro }) {
       return { ok: false, data: null, loi: 'Email không đúng định dạng. Ví dụ: taixe1@congty.vn' };
     }
   }
+  // RPC trả về không có dữ liệu — chỉ ok/lỗi là để phân biệt
+  if (kq.ok) tit('ok');
   return kq;
 }
 
@@ -468,6 +509,7 @@ export async function xoaTaiKhoan(userId) {
       return { ok: false, data: null, loi: 'Không tìm thấy tài khoản này.' };
     }
   }
+  if (kq.ok) tit('xoa');
   return kq;
 }
 
@@ -484,6 +526,7 @@ export async function datLaiMatKhau(userId, matKhau) {
   if (!kq.ok && (kq.loi || '').toLowerCase().includes('ít nhất 6 ký tự')) {
     return { ok: false, data: null, loi: 'Mật khẩu phải có ít nhất 6 ký tự.' };
   }
+  if (kq.ok) tit('ok');
   return kq;
 }
 
@@ -616,7 +659,7 @@ export async function taoPhieu(duLieu) {
     supabase.from('phieu').insert(sach).select().single(),
     'lưu phiếu'
   );
-  return kq;
+  return kemAmThanh(kq);
 }
 
 /**
@@ -685,6 +728,7 @@ export async function capNhatPhieu(id, duLieu, versionMongDoi) {
     .select();
 
   if (error) {
+    tit('tho');
     return { ok: false, data: null, loi: dichLoiDb(error, 'cập nhật phiếu'), ma: error.code || '', xungDot: false };
   }
 
@@ -699,6 +743,8 @@ export async function capNhatPhieu(id, duLieu, versionMongDoi) {
     };
   }
 
+  if (sach.trang_thai === 'huy') tit('xoa');
+  else tit('ok');
   return { ok: true, data: data[0], loi: '', ma: '', xungDot: false };
 }
 
@@ -725,9 +771,10 @@ export async function xoaPhieu(id) {
     'xóa phiếu'
   );
   if (kq.ok && (!kq.data || kq.data.length === 0)) {
+    tit('tho');
     return { ok: false, data: null, loi: 'Không xóa được phiếu. Có thể bạn không có quyền.', ma: '', tho: '' };
   }
-  return kq;
+  return kemAmThanh(kq, { xoa: true });
 }
 
 /** Chốt phiếu: nhap -> chot. Điều độ và quản trị viên. */
@@ -916,7 +963,9 @@ export async function taoDonHang(duLieu) {
   if (loiKiemTra) return { ok: false, data: null, loi: loiKiemTra, ma: '' };
   sach.khoi_luong = Number(sach.khoi_luong);
 
-  return chay(supabase.from('don_hang').insert(sach).select().single(), 'lưu đơn hàng');
+  return kemAmThanh(
+    await chay(supabase.from('don_hang').insert(sach).select().single(), 'lưu đơn hàng')
+  );
 }
 
 /**
@@ -939,7 +988,9 @@ export async function taoNhanhCongTrinh({ ten, khachHangId, diaDiem, soKm }) {
   }
   if (!sach.ten) return { ok: false, data: null, loi: 'Chưa nhập tên công trình.', ma: '' };
 
-  return chay(supabase.from('cong_trinh').insert(sach).select().single(), 'thêm công trình');
+  return kemAmThanh(
+    await chay(supabase.from('cong_trinh').insert(sach).select().single(), 'thêm công trình')
+  );
 }
 
 /**
@@ -1071,7 +1122,9 @@ export async function suaDonHang(id, duLieu) {
   if (loiKiemTra) return { ok: false, data: null, loi: loiKiemTra, ma: '' };
   sach.khoi_luong = Number(sach.khoi_luong);
 
-  return chay(supabase.from('don_hang').update(sach).eq('id', id).select().single(), 'cập nhật đơn hàng');
+  return kemAmThanh(
+    await chay(supabase.from('don_hang').update(sach).eq('id', id).select().single(), 'cập nhật đơn hàng')
+  );
 }
 
 /**
@@ -1082,9 +1135,12 @@ export async function huyDonHang(id, lyDo) {
   const ly = String(lyDo || '').trim();
   if (!ly) return { ok: false, data: null, loi: 'Phải nhập lý do hủy để còn truy vết.', ma: '' };
 
-  return chay(
-    supabase.from('don_hang').update({ trang_thai: 'huy', ly_do_huy: ly }).eq('id', id).select().single(),
-    'hủy đơn hàng'
+  return kemAmThanh(
+    await chay(
+      supabase.from('don_hang').update({ trang_thai: 'huy', ly_do_huy: ly }).eq('id', id).select().single(),
+      'hủy đơn hàng'
+    ),
+    { xoa: true }
   );
 }
 
@@ -1101,15 +1157,17 @@ export async function huyDonHang(id, lyDo) {
 export async function khoiPhucDonHang(id) {
   if (!id) return { ok: false, data: null, loi: 'Thiếu đơn cần khôi phục.', ma: '' };
 
-  return chay(
-    supabase
-      .from('don_hang')
-      .update({ trang_thai: 'moi', ly_do_huy: null })
-      .in('trang_thai', ['huy', 'xoa'])
-      .eq('id', id)
-      .select()
-      .single(),
-    'khôi phục đơn hàng'
+  return kemAmThanh(
+    await chay(
+      supabase
+        .from('don_hang')
+        .update({ trang_thai: 'moi', ly_do_huy: null })
+        .in('trang_thai', ['huy', 'xoa'])
+        .eq('id', id)
+        .select()
+        .single(),
+      'khôi phục đơn hàng'
+    )
   );
 }
 
@@ -1136,6 +1194,7 @@ export async function xoaDonHang(id, { han = false } = {}) {
       'xóa hẳn đơn hàng'
     );
     if (kq.ok && (!kq.data || kq.data.length === 0)) {
+      tit('tho');
       return {
         ok: false,
         data: null,
@@ -1144,7 +1203,7 @@ export async function xoaDonHang(id, { han = false } = {}) {
         tho: '',
       };
     }
-    return kq;
+    return kemAmThanh(kq, { xoa: true });
   }
 
   const kq = await chay(
@@ -1157,9 +1216,10 @@ export async function xoaDonHang(id, { han = false } = {}) {
     'xóa đơn hàng'
   );
   if (kq.ok && !kq.data) {
+    tit('tho');
     return { ok: false, data: null, loi: 'Không xóa được đơn hàng. Có thể bạn không có quyền, hoặc database chưa chạy sql/21-khoi-phuc-don.sql.', ma: '', tho: '' };
   }
-  return kq;
+  return kemAmThanh(kq, { xoa: true });
 }
 
 /**
@@ -1170,10 +1230,12 @@ export async function xoaDonHang(id, { han = false } = {}) {
  * chạy dưới quyền người gọi nên RLS vẫn chặn kế toán.
  */
 export async function taoBanSaoDonHang(idDonGoc) {
-  return chay(
+  const kq = await chay(
     supabase.rpc('sao_chep_don_hang', { p_id: idDonGoc }),
     'tạo đơn phát sinh'
   );
+  if (kq.ok) tit('ok');
+  return kq;
 }
 
 // =====================================================================

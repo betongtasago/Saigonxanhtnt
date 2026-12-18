@@ -167,12 +167,16 @@
   white-space: nowrap;
 }
 
-/* Tên khách hàng: tên DÀI QUÁ thì tự xuống dòng. max-width giới hạn
-   để tên không nuốt mất cột Số Xe bên phải. */
+/* Tên khách hàng: tối đa 2 DÒNG (line-clamp). Ô rộng 100mm,
+   tên dài hơn 2 dòng thì cắt gọn (dấu ...), không nuốt cột Số Xe. */
 #id-khach-hang,
 #khach-hang {
-  display: inline-block;
-  max-width: 52mm;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  max-width: 100mm;
   white-space: normal;
   overflow-wrap: break-word;
   vertical-align: middle;

@@ -65,13 +65,12 @@ create table if not exists public.cham_cong_tai_xe (
     unique (tai_xe_id, thang)
 );
 
-comment on table public.cham_cong_tai_xe is
-  'Chấm công theo tháng của tài xế. Mỗi tài xế mỗi tháng một dòng. '
-  || 'Là dữ liệu hành chính, tách rời dữ liệu kỹ thuật ở bảng phieu.';
+-- Chuỗi ghi chú viết MỘT dòng liền, không nối bằng || xuống dòng mới:
+-- Supabase SQL Editor tách từng dòng thành một câu riêng, nên dòng bắt
+-- đầu bằng || sẽ báo "syntax error at or near ||" (đã gặp).
+comment on table public.cham_cong_tai_xe is 'Chấm công theo tháng của tài xế. Mỗi tài xế mỗi tháng một dòng. Là dữ liệu hành chính, tách rời dữ liệu kỹ thuật ở bảng phieu.';
 
-comment on column public.cham_cong_tai_xe.thang is
-  'Tháng theo định dạng ''YYYY-MM'', ví dụ 2026-12. Định dạng này chọn được '
-  || 'thang so sánh theo chữ, nên 2026-12 lớn hơn 2026-11 là đúng.';
+comment on column public.cham_cong_tai_xe.thang is 'Tháng theo định dạng ''YYYY-MM'', ví dụ 2026-12. Định dạng này chọn được tháng so sánh theo chữ, nên 2026-12 lớn hơn 2026-11 là đúng.';
 
 create index if not exists cham_cong_thang_idx
   on public.cham_cong_tai_xe (thang);

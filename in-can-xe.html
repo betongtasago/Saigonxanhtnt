@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <title>In phiếu cân · Cấp hàng bê tông TSG TNT</title>
-  <!-- Icon tieu de trang (favicon): thu nho tu assets/icon.png, 64px ~5KB -->
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
@@ -27,23 +26,29 @@
     </div>
   </div>
 
-  <!-- Thông báo khi không mở được phiếu cân -->
   <div class="hop-loi" id="thong-bao" hidden></div>
 
   <!-- ============================================================
-       TỜ PHIẾU CÂN XE — theo mẫu giấy, 2 cột nhãn : giá trị
+       TỜ PHIẾU CÂN XE — in khổ LETTER, máy in kim.
+       - Toàn bộ nội dung dồn lên 1/2 trang đầu; chữ ký nằm ngay
+         dưới khối thông tin, không đẩy xuống cuối trang.
+       - Hàng "Số Xe / Biển số xe" nằm cùng hàng với "Số phiếu".
        ============================================================ -->
   <main class="to-in" id="to-in" hidden>
 
-    <!-- ---------- Công ty (in đậm, trên tiêu đề) ---------- -->
+    <!-- ---------- Công ty ---------- -->
     <div class="dau-trang-can">
       <div class="dau-trang-can__cong-ty" id="ten-cong-ty">CÔNG TY CỔ PHẦN SX KD DV BÊ TÔNG TSG TNT</div>
       <div class="dau-trang-can__dia-chi" id="dia-chi">Địa chỉ: Lô B3-4, Đường DB2, KCN Thành Thành Công, P.Trảng Bàng, Tỉnh Tây Ninh.</div>
     </div>
 
     <h1 class="tieu-de-can">PHIẾU CÂN XE</h1>
-    <div class="so-phieu-can">
-      Số phiếu: <strong id="so-phieu">—</strong>
+
+    <!-- ---------- Số phiếu + Số xe + Biển số: cùng MỘT hàng ---------- -->
+    <div class="dau-so-phieu">
+      <span class="o-so-phieu">Số phiếu: <strong id="so-phieu">—</strong></span>
+      <span class="o-so-xe">Số Xe: <strong id="so-xe"></strong></span>
+      <span class="o-bien-so">Biển số xe: <strong id="bien-so-xe"></strong></span>
     </div>
 
     <!-- ---------- Thông tin chính: 2 cột, KHÔNG kẻ bảng ---------- -->
@@ -61,17 +66,17 @@
           <td class="nhan">Khách Hàng</td>
           <td class="dau">:</td>
           <td class="gia-tri" id="id-khach-hang"><span id="khach-hang"></span></td>
-          <td class="nhan">Số Xe</td>
+          <td class="nhan">Tên Kho</td>
           <td class="dau">:</td>
-          <td class="gia-tri" id="id-so-xe"><span id="so-xe"></span></td>
+          <td class="gia-tri" id="ten-kho"></td>
         </tr>
         <tr>
           <td class="nhan">Tên Hàng</td>
           <td class="dau">:</td>
           <td class="gia-tri" id="id-ten-hang"><span id="ten-hang"></span></td>
-          <td class="nhan">Tên Kho</td>
-          <td class="dau">:</td>
-          <td class="gia-tri" id="ten-kho"></td>
+          <td></td>
+          <td></td>
+          <td></td>
         </tr>
         <tr>
           <td class="nhan">Khối Lượng Tổng :</td>
@@ -97,18 +102,10 @@
           <td class="dau">:</td>
           <td class="gia-tri" id="loai-can"></td>
         </tr>
-        <tr>
-          <td class="nhan"></td>
-          <td class="dau">:</td>
-          <td></td>
-          <td></td>
-          <td></td>
-          <td></td>
-        </tr>
       </tbody>
     </table>
 
-    <!-- ---------- Dòng chữ ký ---------- -->
+    <!-- ---------- Chữ ký: ngay dưới khối thông tin ---------- -->
     <table class="bang-ky">
       <colgroup>
         <col><col><col><col><col>

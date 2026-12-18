@@ -1,19 +1,15 @@
 /* =====================================================================
    css/in-can-xe.css
-   Tờ phiếu cân xe để in — làm theo đúng mẫu giấy của công ty.
+   Tờ phiếu cân xe — IN KHỔ LETTER, máy in kim.
 
-   MẪU GỐC (ảnh phiếu cân 169195):
-   - Công ty in đậm + địa chỉ ở trên, canh giữa/trái, không kẻ khung.
-   - "PHIẾU CÂN XE" in hoa, đậm, lớn, canh giữa.
-   - "Số phiếu: 169195" đậm, canh giữa, ngay dưới tiêu đề.
-   - BODY là 2 CỘT nhãn : giá trị, KHÔNG có bảng kẻ, chỉ có dấu ":"
-     và chữ "Khối Lượng Tổng :" tự kèm dấu hai chấm.
-   - Cột phải: Số Xe / Tên Kho / Ngày Cân Vào / Ngày Cân Ra / Loại.
-   - Dòng cuối: 3 chỗ ký — NGƯỜI CÂN XE | TÀI XẾ | THỦ KHO.
-
-   Khổ giấy: A4 portrait. Muốn đổi, sửa đúng hai chỗ:
-     1. @page  ->  size: A4 portrait;   (hoặc Letter)
-     2. .to-in -> width của tờ giấy xem trước.
+   Nguyên tắc trình bày (theo yêu cầu 18/12/2026):
+   1. Letter portrait, lề hẹp — máy in kim thường ăn ít lề hơn A4.
+   2. Toàn bộ nội dung dồn lên NỬA TRANG ĐẦU: sau khối thông tin là
+      ngay đến hàng chữ ký NGƯỜI CÂN XE | TÀI XẾ | THỦ KHO, không
+      đẩy chữ ký xuống cuối trang.
+   3. Số phiếu / Số Xe / Biển số xe nằm CÙNG MỘT HÀNG ngay dưới
+      tiêu đề, như trên phiếu cân gốc.
+   4. Body 2 cột nhãn : giá trị, không kẻ bảng.
    ===================================================================== */
 
 /* ---------------------------------------------------------------------
@@ -57,14 +53,14 @@
 }
 
 /* ---------------------------------------------------------------------
-   2. TỜ PHIẾU
+   2. TỜ PHIẾU — Letter (215.9 x 279.4mm)
    --------------------------------------------------------------------- */
 .to-in {
   position: relative;
-  width: 216mm;
-  min-height: 297mm;
+  width: 215.9mm;
+  min-height: 279.4mm;
   margin: 10px auto;
-  padding: 12mm 14mm;
+  padding: 10mm 12mm;
   background: #fff;
   border: 1px solid var(--mau-vien);
   border-radius: 6px;
@@ -72,7 +68,7 @@
   color: #000;
   font-family: 'Times New Roman', Times, serif;
   font-size: 11.5pt;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 @media (max-width: 860px) {
@@ -88,10 +84,10 @@
 }
 
 /* ---------------------------------------------------------------------
-   3. ĐẦU TRANG — công ty, địa chỉ
+   3. ĐẦU TRANG
    --------------------------------------------------------------------- */
 .dau-trang-can {
-  margin-bottom: 6mm;
+  margin-bottom: 4mm;
 }
 
 .dau-trang-can__cong-ty {
@@ -107,7 +103,7 @@
 }
 
 /* ---------------------------------------------------------------------
-   4. TIÊU ĐỀ + SỐ PHIẾU
+   4. TIÊU ĐỀ
    --------------------------------------------------------------------- */
 .tieu-de-can {
   font-size: 18pt;
@@ -115,17 +111,40 @@
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  margin: 8mm 0 4mm;
+  margin: 5mm 0 3mm;
 }
 
-.so-phieu-can {
-  text-align: center;
+/* ---------- Số phiếu / Số Xe / Biển số: cùng MỘT hàng ---------- */
+.dau-so-phieu {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4mm;
   font-size: 11.5pt;
-  margin-bottom: 5mm;
+  margin-bottom: 3mm;
 }
 
-.so-phieu-can strong {
+.dau-so-phieu strong {
   font-weight: 700;
+}
+
+.dau-so-phieu .o-so-phieu {
+  flex: 0 0 auto;
+}
+
+.dau-so-phieu .o-so-xe,
+.dau-so-phieu .o-bien-so {
+  flex: 1 1 auto;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .dau-so-phieu {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 2mm 5mm;
+  }
 }
 
 /* ---------------------------------------------------------------------
@@ -144,9 +163,10 @@
   border: none;
 }
 
-.bang-can .cot-nhan  { width: 22%; }
+/* Cột nhãn trái HẸP lại để tên khách hàng có nhiều chỗ đứng */
+.bang-can .cot-nhan  { width: 17%; }
 .bang-can .cot-dau   { width: 3%; }
-.bang-can .cot-gtri  { width: 25%; }
+.bang-can .cot-gtri  { width: 30%; }
 
 .bang-can .nhan {
   padding-right: 2mm;
@@ -157,8 +177,17 @@
   text-align: left;
 }
 
+/* Tên khách hàng: cho WRAP — tên dài 2 dòng cũng không tràn cột */
 .bang-can .gia-tri {
   padding-right: 6mm;
+  overflow-wrap: break-word;
+}
+
+#id-khach-hang,
+#khach-hang {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
 }
 
 .bang-can .so-lon {
@@ -166,26 +195,26 @@
   font-weight: 700;
 }
 
-/* Ô "Khối Lượng Hàng" có khung mờ như mẫu (ô số liệu chốt) */
+/* Ô "Khối Lượng Hàng" có khung như mẫu */
 .bang-can .o-ket {
   display: inline-block;
   padding: 0.5mm 2mm;
   border: 1pt solid #000;
 }
 
-/* Hàng trống cuối (dấu ":" thừa như mẫu) */
 .khong-chen {
   visibility: hidden;
 }
 
 /* ---------------------------------------------------------------------
-   6. DÒNG CHỮ KÝ
+   6. DÒNG CHỮ KÝ — ngay dưới khối thông tin, KHÔNG đẩy xuống cuối
+      trang (máy in kim: mỗi dòng giấy thừa là một lần chạy giấy).
    --------------------------------------------------------------------- */
 .bang-ky {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  margin-top: 40mm;
+  margin-top: 12mm;
   font-size: 11.5pt;
   font-weight: 700;
   text-transform: uppercase;
@@ -198,19 +227,21 @@
   vertical-align: bottom;
 }
 
-.bang-ky td:nth-child(1) { width: 20%; }
-.bang-ky td:nth-child(2) { width: 10%; }
+.bang-ky td:nth-child(1) { width: 22%; }
+.bang-ky td:nth-child(2) { width: 8%; }
 .bang-ky td:nth-child(3) { width: 40%; }
-.bang-ky td:nth-child(4) { width: 10%; }
-.bang-ky td:nth-child(5) { width: 20%; }
+.bang-ky td:nth-child(4) { width: 8%; }
+.bang-ky td:nth-child(5) { width: 22%; }
 
 /* ---------------------------------------------------------------------
-   7. IN RA GIẤY
+   7. IN RA GIẤY — LETTER, máy in kim
    --------------------------------------------------------------------- */
 @media print {
   @page {
-    size: A4 portrait;
-    margin: 10mm 12mm;
+    size: Letter portrait;
+    /* Máy in kim kéo giấy: lề trên/dưới hẹp, trái rộng hơn một chút
+       để thoát kẹp giấy */
+    margin: 8mm 10mm 8mm 12mm;
   }
 
   html,
@@ -233,10 +264,18 @@
     box-shadow: none;
   }
 
+  /* Không để khối nào bị cắt giữa hai trang */
   .dau-trang-can,
   .tieu-de-can,
+  .dau-so-phieu,
   .bang-can,
   .bang-ky {
     break-inside: avoid;
+  }
+
+  /* Không đẩy chữ ký xuống trang sau */
+  .bang-ky {
+    break-before: avoid;
+    page-break-before: avoid;
   }
 }

@@ -130,6 +130,24 @@ async function khoiDong() {
   }
   const phieu = kqPhieu.data;
 
+  // Xe trong danh mục: cần cho bì xe, mã xe và biển số.
+  let xeDaChon = null;
+  if (phieu.xe_id || phieu.so_xe) {
+    const kqXe = await docTatCaDanhMuc({ gomNgungDung: true });
+    const dsXe =
+      kqXe.ok && kqXe.data && Array.isArray(kqXe.data.xe) ? kqXe.data.xe : [];
+    let tim = phieu.xe_id ? dsXe.find((x) => x.id === phieu.xe_id) : null;
+    if (!tim && phieu.so_xe) {
+      const maPhieu = String(phieu.so_xe).trim().toLowerCase();
+      tim = dsXe.find(
+        (x) =>
+          String(x.bien_so || '').trim().toLowerCase() === maPhieu ||
+          (x.ma && String(x.ma).trim().toLowerCase() === maPhieu)
+      );
+    }
+    if (tim) xeDaChon = tim;
+  }
+
   // 2. Phiếu cân đã lưu cho chuyến này (nếu sql/26 đã chạy)
   let canDaLu = null;
   if (phieu.don_hang_id) {
@@ -139,25 +157,13 @@ async function khoiDong() {
     }
   }
 
-  // 3. Bì xe: theo xe của phiếu, không thấy thì đối chiếu biển số
-  let biXe = null;
-  if (phieu.xe_id || phieu.so_xe) {
-    const kqXe = await docTatCaDanhMuc({ gomNgungDung: true });
-    const dsXe =
-      kqXe.ok && kqXe.data && Array.isArray(kqXe.data.xe) ? kqXe.data.xe : [];
-    let xe = phieu.xe_id ? dsXe.find((x) => x.id === phieu.xe_id) : null;
-    if (!xe && phieu.so_xe) {
-      const maPhieu = String(phieu.so_xe).trim().toLowerCase();
-      xe = dsXe.find(
-        (x) =>
-          String(x.bien_so || '').trim().toLowerCase() === maPhieu ||
-          (x.ma && String(x.ma).trim().toLowerCase() === maPhieu)
-      );
-    }
-    if (xe && xe.bi_xe_kg !== null && xe.bi_xe_kg !== undefined) biXe = Number(xe.bi_xe_kg);
-  }
+  // 3. Bì xe từ danh mục xe đã tra ở trên
+  const biXe =
+    xeDaChon && xeDaChon.bi_xe_kg !== null && xeDaChon.bi_xe_kg !== undefined
+      ? Number(xeDaChon.bi_xe_kg)
+      : null;
 
-  vePhieuCan(phieu, canDaLu, biXe);
+  vePhieuCan(phieu, canDaLu, biXe, xeDaChon);
 
   document.getElementById('nut-in').addEventListener('click', moHopThoaiIn);
 
@@ -178,7 +184,7 @@ async function moHopThoaiIn() {
 // =====================================================================
 // VẼ PHIẾU CÂN
 // =====================================================================
-function vePhieuCan(phieu, canDaLu, biXe) {
+function vePhieuCan(phieu, canDaLu, biXe, xeDaChon) {
   document.title = 'Phiếu cân chuyến ' + (phieu.so_phieu || '') + ' · TSGTNT';
 
   dat('ten-cong-ty', TEN_CONG_TY);
@@ -195,6 +201,7 @@ function vePhieuCan(phieu, canDaLu, biXe) {
   dat('khach-hang', phieu.khach_hang_ten || '');
   dat('ten-hang', phieu.mac_be_tong_ten || '');
   dat('so-xe', phieu.so_xe || '');
+  dat('bien-so-xe', biBienSo(phieu, xeDaChon));
   dat('ten-kho', (canDaLu && canDaLu.ten_kho) || '');
 
   // ---------- Thời gian cân ----------
@@ -252,6 +259,18 @@ function kg(so, duPhong) {
   return n !== null && n !== undefined && Number.isFinite(Number(n))
     ? Number(n).toFixed(3) + ' kg'
     : '';
+}
+
+/**
+ * Biển số xe: phiếu chỉ lưu mã xe (xe_id), không lưu biển số.
+ * Ở trang in không có danh mục để tra, nên tạm lấy chính số xe đã
+ * ghi trên phiếu (phieu.so_xe vốn là biển số). Sau này nếu muốn
+ * hiện 2 giá trị khác nhau (Số Xe = mã, Biển số = biển) thì bổ sung
+ * cột bien_so vào bảng phieu.
+ */
+function biBienSo(phieu, xeDaChon) {
+  if (xeDaChon && xeDaChon.bien_so) return xeDaChon.bien_so;
+  return phieu.so_xe || '';
 }
 
 /** Neo thời gian: giờ khởi hành của chuyến, không có thì lấy bây giờ. */

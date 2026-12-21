@@ -18,6 +18,7 @@ import { docPhieu, docDanhSachPhieu } from './db.js';
 import { TEN_CONG_TY, KY_HIEU_PHIEU, LOGO_PHIEU } from './config.js';
 import { ngayVN, gioVN, soVN, thamSoUrl, baoLoi, baoThanhCong, baoCanhBao } from './ui.js';
 import { chupVaChiaSe } from './chup-phieu.js';
+import { maMacHienThi } from './ma-mac.js';
 
 // ---------------------------------------------------------------------
 // Điền chữ vào một ô theo id. Ô không có trên trang thì bỏ qua,
@@ -156,7 +157,9 @@ function vePhieu(p) {
 
   // ---------- Hàng hóa ----------
   dat('ten-mac', p.mac_be_tong_ten || '');
-  dat('ma-mac', p.ma_mac || '');
+  // Ô Mã Mác in GỘP: mác + độ sụt + cấp bền + phụ gia (vd M200S10R28B6).
+  // Phiếu cũ chưa có cấp bền / phụ gia thì in đúng mã đã lưu.
+  dat('ma-mac', maMacHienThi(p));
   dat('do-sut', p.do_sut || '');
   dat('don-vi', p.don_vi || 'm3');
   dat('luong-xuat', soVN(p.luong_xuat));

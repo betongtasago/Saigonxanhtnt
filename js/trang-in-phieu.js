@@ -19,6 +19,7 @@ import { TEN_CONG_TY, KY_HIEU_PHIEU, LOGO_PHIEU } from './config.js';
 import { ngayVN, gioVN, soVN, thamSoUrl, baoLoi, baoThanhCong, baoCanhBao } from './ui.js';
 import { chupVaChiaSe } from './chup-phieu.js';
 import { maMacHienThi } from './ma-mac.js';
+import { batTuDongIn } from './in-tu-dong.js';
 
 // ---------------------------------------------------------------------
 // Điền chữ vào một ô theo id. Ô không có trên trang thì bỏ qua,
@@ -96,6 +97,10 @@ async function khoiDong() {
   // Mở kèm ?in=1 thì bật luôn hộp thoại in — tiện khi in liền nhiều phiếu.
   if (thamSoUrl('in') === '1') {
     await moHopThoaiIn();
+  } else {
+    // Không có ?in=1: xem trước phiếu, hết ~40 giây không ai thao tác gì
+    // thì tự mở hộp thoại in (yêu cầu 21/12/2026, js/in-tu-dong.js).
+    batTuDongIn(moHopThoaiIn, { nut: 'nut-in' });
   }
 }
 

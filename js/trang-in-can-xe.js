@@ -26,6 +26,7 @@ import { batBuocDangNhap } from './auth.js';
 import { docPhieu, docTatCaDanhMuc, docPhieuCuaDonCan } from './db.js';
 import { TEN_CONG_TY } from './config.js';
 import { ngayVN } from './ui.js';
+import { batTuDongIn } from './in-tu-dong.js';
 
 // ---------------------------------------------------------------------
 // Mật độ bê tông (kg/m3) — giống hệt tinh_khoi_luong_hang trong sql/26
@@ -175,6 +176,10 @@ async function khoiDong() {
   // Mở kèm ?in=1 thì bật luôn hộp thoại in.
   if (thamSo.get('in') === '1') {
     await moHopThoaiIn();
+  } else {
+    // Không có ?in=1: xem trước phiếu, hết ~40 giây không ai thao tác gì
+    // thì tự mở hộp thoại in (yêu cầu 21/12/2026, js/in-tu-dong.js).
+    batTuDongIn(moHopThoaiIn, { nut: 'nut-in' });
   }
 }
 

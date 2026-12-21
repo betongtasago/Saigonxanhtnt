@@ -8,6 +8,7 @@
 
 import { batBuocDangNhap, coQuyen, layPhien, QUYEN } from './auth.js';
 import { dungThanhTren } from './thanh-tren.js';
+import { batNutLenDauTrang } from './nut-len-dau.js';
 import {
   DANH_MUC,
   docDanhMuc,
@@ -1505,3 +1506,5 @@ function ganSuKien() {
 
 // ---------------------------------------------------------------------
 khoiDong();
+batNutLenDauTrang();
+

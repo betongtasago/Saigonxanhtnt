@@ -18,6 +18,7 @@
 
 import { batBuocDangNhap, coQuyen, layPhien } from './auth.js';
 import { dungThanhTren } from './thanh-tren.js';
+import { batNutLenDauTrang } from './nut-len-dau.js';
 import { supabase } from './supabase-client.js';
 import {
   el, xoaCon, baoLoi, baoThanhCong, dongTrong, dongDangTai, thongBao,
@@ -1112,3 +1113,4 @@ function taiXuong(blob, tenFile) {
 // CHẠY
 // =====================================================================
 khoiDong();
+batNutLenDauTrang();

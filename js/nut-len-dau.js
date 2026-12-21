@@ -54,16 +54,28 @@ export function batNutLenDauTrang() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  // Đếm số dòng trong bảng đơn (bảng id="bang-don").
-  const demSoDon = () => {
-    const bang = document.getElementById('bang-don');
-    if (!bang) return 0;
-    return bang.querySelectorAll('tbody tr').length;
+  // Trang in phiếu / phiếu cân thì không bao giờ hiện nút: đó là tài liệu
+  // để bấm in hoặc chụp, thêm nút nổi sẽ lạc và dễ bấm nhầm.
+  const duongDan = window.location.pathname;
+  if (/in-phieu\.html|in-can-xe\.html/i.test(duongDan)) return;
+
+  // Đếm tổng số dòng dữ liệu trên mọi bảng của trang. Mỗi bảng dữ liệu của
+  // app đều có <tbody>, nên đếm theo tbody là đủ mà không phụ thuộc id
+  // bảng nào. Dòng "đang tải" / "trống" (colspan) không tính là dữ liệu.
+  const demSoDong = () => {
+    let tong = 0;
+    for (const bang of document.querySelectorAll('table')) {
+      for (const tr of bang.querySelectorAll('tbody tr')) {
+        if (tr.querySelector('td[colspan]')) continue;
+        tong += 1;
+      }
+    }
+    return tong;
   };
 
-  // Ẩn/hiện theo số đơn và vị trí cuộn.
+  // Ẩn/hiện theo số dòng và vị trí cuộn.
   const capNhat = () => {
-    const duDon = demSoDon() > SO_DON_TOI_THIEU;
+    const duDon = demSoDong() > SO_DON_TOI_THIEU;
     const daCuonDu =
       window.scrollY > NGUONG_HIEN &&
       document.documentElement.scrollHeight > window.innerHeight + 200;
@@ -72,13 +84,11 @@ export function batNutLenDauTrang() {
   window.addEventListener('scroll', capNhat, { passive: true });
   window.addEventListener('resize', capNhat, { passive: true });
 
-  // Bảng đơn được vẽ lại (tìm kiếm, đổi tab) sau khi trang chạy: theo dõi
-  // các thay đổi trong tbody để đếm lại số đơn, không cần sửa trang.
-  const bang = document.getElementById('bang-don');
-  if (bang) {
-    const observer = new MutationObserver(capNhat);
-    observer.observe(bang, { childList: true, subtree: true });
-  }
+  // Bảng được vẽ lại (tìm kiếm, đổi tab, thêm/xóa dòng) sau khi trang chạy:
+  // theo dõi chính <body> để đếm lại số dòng, không cần biết id bảng nào
+  // và không phụ thuộc thứ tự các module chạy.
+  const observer = new MutationObserver(capNhat);
+  observer.observe(document.body, { childList: true, subtree: true });
 
   document.body.appendChild(nut);
   capNhat();

@@ -16,6 +16,7 @@
 
 import { batBuocDangNhap, coQuyen } from './auth.js';
 import { dungThanhTren } from './thanh-tren.js';
+import { batNutLenDauTrang } from './nut-len-dau.js';
 import {
   docDanhMuc, themDanhMuc, suaDanhMuc, doiTrangThaiDanhMuc, xoaDanhMuc,
 } from './db.js';
@@ -425,3 +426,5 @@ function ganSuKien() {
 
 // ---------------------------------------------------------------------
 khoiDong();
+batNutLenDauTrang();
+

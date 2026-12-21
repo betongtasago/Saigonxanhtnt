@@ -229,7 +229,7 @@ export const DANH_MUC = {
       // Không suy luận ý nghĩa các ký tự.
       { ten: 'ma_mac', nhan: 'Mã mác', kieu: 'text', batBuoc: true, goiY: 'M10S1028' },
       { ten: 'ten_mac', nhan: 'Mác bê tông', kieu: 'text', batBuoc: true, goiY: 'M100R28' },
-      { ten: 'do_sut', nhan: 'Độ sụt', kieu: 'text', batBuoc: false, goiY: '10 +/-2' },
+      { ten: 'do_sut', nhan: 'Độ sụt', kieu: 'text', batBuoc: false, goiY: 'Ví dụ: 10 +/-2 (tự nhập khi lập đơn/phiếu)' },
       { ten: 'don_vi', nhan: 'Đơn vị', kieu: 'text', batBuoc: false, goiY: 'm3' },
     ],
   },

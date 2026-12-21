@@ -31,6 +31,8 @@ import { ngayVN } from './ui.js';
 // Mật độ bê tông (kg/m3) — giống hệt tinh_khoi_luong_hang trong sql/26
 // ---------------------------------------------------------------------
 const MAT_DO_MAC = {
+  M50: 2250,
+  M75: 2280,
   M100: 2300,
   M150: 2350,
   M200: 2400,
@@ -38,7 +40,10 @@ const MAT_DO_MAC = {
   M300: 2450,
   M350: 2475,
   M400: 2500,
+  M450: 2525,
   M500: 2550,
+  M550: 2550,
+  M600: 2550,
 };
 
 function matDoCuaMac(mac) {

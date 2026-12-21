@@ -428,11 +428,11 @@ function ganSuKien() {
     dienKmTheoDiaChi(o.congTrinh.value, o.diaDiem.value);
   });
 
-  // Chọn mác: tự điền mã mác, độ sụt, đơn vị.
+  // Chọn mác: tự điền mã mác, đơn vị.
+  // Độ sụt KHÔNG tự điền theo mác — người dùng tự nhập cho từng đơn.
   o.macBeTong.addEventListener('change', () => {
     const mac = timMac(o.macBeTong.value);
     o.maMac.value = mac ? mac.ma_mac || '' : '';
-    o.doSut.value = mac ? mac.do_sut || '' : '';
     o.donVi.value = mac ? mac.don_vi || 'm3' : 'm3';
   });
 

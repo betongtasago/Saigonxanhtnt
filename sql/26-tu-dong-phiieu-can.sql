@@ -127,6 +127,8 @@ begin
   -- Mật độ bê tông: M250 ~2400 kg/m3, M300 ~2450, M400 ~2500, ...
   -- (ước lượng theo tiêu chuẩn, có thể điều chỉnh)
   case upper(coalesce(p_mac_be_tong, 'M250'))
+    when 'M50'  then v_mat_do := 2250;
+    when 'M75'  then v_mat_do := 2280;
     when 'M100' then v_mat_do := 2300;
     when 'M150' then v_mat_do := 2350;
     when 'M200' then v_mat_do := 2400;
@@ -134,7 +136,10 @@ begin
     when 'M300' then v_mat_do := 2450;
     when 'M350' then v_mat_do := 2475;
     when 'M400' then v_mat_do := 2500;
+    when 'M450' then v_mat_do := 2525;
     when 'M500' then v_mat_do := 2550;
+    when 'M550' then v_mat_do := 2550;
+    when 'M600' then v_mat_do := 2550;
     else v_mat_do := 2400;  -- mặc định
   end case;
 

@@ -386,7 +386,8 @@ function ganSuKien() {
     dienTuDonHang(don);
   });
 
-  // Chọn mác -> tự điền mã mác, độ sụt, đơn vị
+  // Chọn mác -> tự điền mã mác, đơn vị.
+  // Độ sụt KHÔNG tự điền theo mác — người dùng tự nhập cho từng chuyến.
   o.macBeTong.addEventListener('change', () => {
     const m = trangThai.danhMuc.mac_be_tong.find((x) => x.id === o.macBeTong.value);
     if (!m) {
@@ -395,7 +396,6 @@ function ganSuKien() {
     }
     // Mã mác hiển thị ĐÚNG giá trị trong danh mục, không suy luận gì
     o.maMac.value = m.ma_mac || '';
-    if (m.do_sut) o.doSut.value = m.do_sut;
     o.donVi.value = m.don_vi || 'm3';
     xoaLoiTruong('loi-mac-be-tong');
     capNhatCongDon();

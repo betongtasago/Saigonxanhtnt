@@ -1,4 +1,4 @@
-﻿// =====================================================================
+// =====================================================================
 // js/trang-quan-tri.js
 // Điều khiển trang quan-tri.html: tài khoản, danh mục, mã máy, nhật ký.
 //
@@ -372,6 +372,7 @@ function khoiTaoChonTaiKhoan() {
   chonTaiKhoan.capNhatSoCot();
   const khung = document.getElementById('bang-tai-khoan').closest('.khung-bang');
   (khung || document.getElementById('bang-tai-khoan').parentElement).before(chonTaiKhoan.nut);
+  (khung || document.getElementById('bang-tai-khoan').parentElement).before(chonTaiKhoan.nutTatCa);
 }
 
 function veBangTaiKhoan() {
@@ -794,6 +795,7 @@ function khoiTaoChonDanhMuc() {
   chonDanhMuc.capNhatSoCot();
   const khung = bang.closest('.khung-bang');
   (khung || bang.parentElement).before(chonDanhMuc.nut);
+  (khung || bang.parentElement).before(chonDanhMuc.nutTatCa);
 }
 
 async function xuLyDoiTrangThaiDanhMuc(muc) {
@@ -1117,6 +1119,7 @@ function khoiTaoChonMaMay() {
   chonMaMay.capNhatSoCot();
   const khung = bang.closest('.khung-bang');
   (khung || bang.parentElement).before(chonMaMay.nut);
+  (khung || bang.parentElement).before(chonMaMay.nutTatCa);
 }
 
 function xuLyLuuMaMay() {
@@ -1351,6 +1354,7 @@ function khoiTaoChonNhatKy() {
   chonNhatKy.capNhatSoCot();
   const khung = bang.closest('.khung-bang');
   (khung || bang.parentElement).before(chonNhatKy.nut);
+  (khung || bang.parentElement).before(chonNhatKy.nutTatCa);
 }
 
 /**

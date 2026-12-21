@@ -234,6 +234,7 @@ function khoiTaoChonChuyen() {
   // Đặt nút ngay trước khung bảng, như các trang danh mục khác.
   const khung = bang.closest('.khung-bang');
   (khung || bang.parentElement).before(chonChuyen.nut);
+  (khung || bang.parentElement).before(chonChuyen.nutTatCa);
 }
 
 // =====================================================================

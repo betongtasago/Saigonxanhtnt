@@ -25,11 +25,12 @@
 -- ---------------------------------------------------------------------
 -- 1. Dọn dữ liệu mồ côi: don_goc_id trỏ tới id không còn tồn tại
 --    -> đặt về NULL và ghi chú vào ghi_chu để không mất dấu.
+--    (Ghi chú: Postgres coi NULL || 'abc' là 'abc', nên không cần
+--    tách trường hợp ghi_chu rỗng bằng CASE.)
 -- ---------------------------------------------------------------------
 update public.don_hang d
 set ghi_chu = btrim(
-      coalesce(d.ghi_chu, '') ||
-      case when coalesce(d.ghi_chu, '') = '' then '' else char(10) end ||
+      coalesce(d.ghi_chu, '') || char(10) ||
       '[hệ thống 30: đơn gốc ' || coalesce(d.don_goc_so, '?') ||
       ' không còn tồn tại -- đã gỡ liên kết ngày 2026-12-21]'
     ),

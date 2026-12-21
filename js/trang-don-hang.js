@@ -24,7 +24,7 @@ import {
   el, xoaCon, baoLoi, baoThanhCong, baoCanhBao,
   xacNhan, xacNhanNhieuChon, hoiChuoi, dangLuu, soVN, ngayVN, homNayISO,
   hienLoiTruong, xoaLoiTruong, dongTrong, dongDangTai, moTrangIn, moTrangInUrl,
-  nutIcon, datNutIcon, themLichSu, taoChonXoa,
+  nutIcon, datNutIcon, themLichSu, taoChonXoa, thamSoUrl,
 } from './ui.js';
 import { docSo } from './doc-so.js';
 import { chupAnhPhieu } from './chup-phieu.js';
@@ -45,6 +45,51 @@ import { docChuKyDaLuu } from './chu-ky.js';
 // ---------------------------------------------------------------------
 // Trạng thái trang
 // ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+// GIU TRANG THAI KHI F5 (yêu cầu 21/12/2026)
+//
+// Tab đang mở và ngày đang lọc được ghi vào địa chỉ trang
+// (don-hang.html?loai=phat_sinh&ngay=2026-12-21) bằng replaceState:
+//   - F5 / Ctrl+R tải lại đúng trang đó, đúng tab, đúng ngày đang xem;
+//   - replaceState không tạo lịch sử mới nên không sinh thêm nút Back.
+// F5 nguyên bản của trình duyệt đã tải lại đúng URL — chỉ cần URL mang
+// theo trạng thái nên không cần (và không nên) gọi location.reload().
+// ---------------------------------------------------------------------
+
+const LOAI_TAB = ['chinh', 'phat_sinh'];
+const MAU_NGAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Ghi tab + ngày đang lọc vào địa chỉ trang (không thêm lịch sử). */
+function luuTrangThaiVaoUrl() {
+  try {
+    const thamSo = new URLSearchParams(window.location.search);
+
+    if (LOAI_TAB.includes(trangThai.loai)) thamSo.set('loai', trangThai.loai);
+    else thamSo.delete('loai');
+
+    const ngay = (o.locNgayGiao && o.locNgayGiao.value) || '';
+    if (MAU_NGAY.test(ngay)) thamSo.set('ngay', ngay);
+    else thamSo.delete('ngay');
+
+    const diaChiMoi = window.location.pathname + '?' + thamSo.toString();
+    if (diaChiMoi !== window.location.pathname + window.location.search) {
+      window.history.replaceState(null, '', diaChiMoi);
+    }
+  } catch { /* URL lạ / trình duyệt cũ — bỏ qua, không chặn việc đang làm */ }
+}
+
+/** Tab hợp lệ trong địa chỉ trang, không có hoặc sai thì null. */
+function tabTuUrl() {
+  const loai = thamSoUrl('loai');
+  return LOAI_TAB.includes(loai) ? loai : null;
+}
+
+/** Ngày trong địa chỉ trang, đúng mẫu YYYY-MM-DD, không thì null. */
+function ngayTuUrl() {
+  const ngay = thamSoUrl('ngay');
+  return MAU_NGAY.test(ngay || '') ? ngay : null;
+}
+
 const trangThai = {
   loai: 'chinh',   // tab đang mở: 'chinh' | 'phat_sinh'
   dsPhieuCan: [],  // danh sách phiếu cân của đơn đang xem
@@ -135,6 +180,12 @@ async function khoiDong() {
   ganSuKien();
   // Chỉ quản trị (người có nút Xóa đơn) mới cần cột tích chọn.
   if (coQuyen('xoaTatCa')) khoiTaoChonDon();
+  // F5 tải lại đúng trang đang xem: lấy tab và ngày lọc từ địa chỉ trang
+  // trước khi vẽ bảng (xem luuTrangThaiVaoUrl ở trên).
+  const tabTuDiaChi = tabTuUrl();
+  if (tabTuDiaChi) trangThai.loai = tabTuDiaChi;
+  const ngayTuDiaChi = ngayTuUrl();
+  if (ngayTuDiaChi) o.locNgayGiao.value = ngayTuDiaChi;
   // Mặc định lọc theo NGÀY HÔM NAY: mở trang là thấy đơn giao hôm nay.
   // Muốn xem ngày khác, dùng mục "Tìm đơn hàng" phía trên.
   if (!o.locNgayGiao.value) o.locNgayGiao.value = homNayISO();
@@ -458,12 +509,14 @@ function ganSuKien() {
   // Tìm đơn theo ngày giao (bấm Tìm hoặc Enter).
   o.formTimDon.addEventListener('submit', (suKien) => {
     suKien.preventDefault();
+    luuTrangThaiVaoUrl();
     veBang();
   });
 
   // Xóa trắng: bỏ điều kiện ngày, xem lại mọi ngày của tab đang mở.
   o.nutXoaTrang.addEventListener('click', () => {
     o.locNgayGiao.value = '';
+    luuTrangThaiVaoUrl();
     veBang();
   });
 
@@ -509,6 +562,7 @@ async function chuyenTab(loai) {
   // Đổi tab: bỏ ngày đã chọn, quay về mặc định hôm nay.
   o.locNgayGiao.value = homNayISO();
   capNhatTieuDe();
+  luuTrangThaiVaoUrl();
   await veBang();
 }
 

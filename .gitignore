@@ -12,3 +12,6 @@ xem-thu-*.pdf
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# File tạm khi commit
+.commit-msg.txt

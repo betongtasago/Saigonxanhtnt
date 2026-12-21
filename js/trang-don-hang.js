@@ -1721,7 +1721,7 @@ async function vePhieuCuaDon(don) {
 
     // Chụp ảnh phiếu (gửi Zalo). Phiếu đã hủy thì không chụp.
     if (p.trang_thai !== 'huy') {
-      const nutAnh = nutIcon('ico-may-anh', 'Chụp ảnh phiếu gửi Zalo', { them: 'nut--nho' });
+      const nutAnh = nutIcon('ico-may-anh', 'Sao chép ảnh phiếu', { them: 'nut--nho' });
       nutAnh.addEventListener('click', () => chupAnhPhieu(p.id, moTrangInUrl));
       nhomNut.appendChild(nutAnh);
     }

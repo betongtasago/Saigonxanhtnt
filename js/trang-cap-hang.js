@@ -754,7 +754,7 @@ async function hienPhieuVuaLuu(id, { tuHangDoi = null } = {}) {
   nutIn.addEventListener('click', () => moTrangIn(phieu.id));
   hangNut.appendChild(nutIn);
 
-  const nutAnh = nutIcon('ico-may-anh', 'Chụp ảnh phiếu gửi Zalo');
+  const nutAnh = nutIcon('ico-may-anh', 'Sao chép ảnh phiếu');
   nutAnh.addEventListener('click', () => chupAnhPhieu(phieu.id, moTrangInUrl));
   hangNut.appendChild(nutAnh);
 
@@ -851,7 +851,7 @@ async function veBangGanDay() {
     nutXem.addEventListener('click', () => moPhieu(p.id));
     tdNut.appendChild(nutXem);
     if (p.trang_thai !== 'huy') {
-      const nutAnh = nutIcon('ico-may-anh', 'Chụp ảnh phiếu gửi Zalo', { them: 'nut--nho' });
+      const nutAnh = nutIcon('ico-may-anh', 'Sao chép ảnh phiếu', { them: 'nut--nho' });
       nutAnh.addEventListener('click', () => chupAnhPhieu(p.id, moTrangInUrl));
       tdNut.appendChild(nutAnh);
     }

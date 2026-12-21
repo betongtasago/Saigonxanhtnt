@@ -4,12 +4,12 @@
 // cấp) và bảng Phiếu đã cấp, cùng trang in phiếu.
 //
 // LUỒNG: mở in-phieu.html?id=...&chup=1 trong tab mới. Trang in đọc
-// phiếu, vẽ xong rồi TỰ chụp bằng html2canvas (thư viện nội bộ vendor/):
-//   - điện thoại: menu chia sẻ của máy hiện ra — chọn Zalo gửi luôn;
-//   - máy tính: ảnh vào bộ nhớ tạm, tự mở Zalo Web để Ctrl+V dán.
+// phiếu, vẽ xong rồi TỰ chụp bằng html2canvas (thư viện nội bộ vendor/)
+// và SAO CHÉP nhanh ảnh vào bộ nhớ tạm (yêu cầu 21/12/2026 — bỏ chia
+// sẻ qua Zalo Web): người dùng dán Ctrl+V vào Zalo hoặc bất cứ đâu.
 // Lý do chụp ở trang in, không phải trang Cấp hàng: app chạy trong
-// iframe của OnRender, iframe chặn cả navigator.share lẫn clipboard
-// ảnh — chỉ tab/cửa sổ đầy đủ mới dùng được.
+// iframe của OnRender, iframe chặn clipboard ảnh — chỉ tab/cửa sổ đầy
+// đủ mới dùng được.
 //
 // Phiếu CHƯA ĐỒNG BỘ (offline) báo rõ là chưa chụp được.
 // =====================================================================
@@ -58,30 +58,20 @@ export async function chupVaChiaSe(mo, soPhieu) {
     const tenFile = 'phieu-' + String(soPhieu || '').replace(/[^\w.-]/g, '') + '.png';
     const file = new File([blob], tenFile, { type: 'image/png' });
 
-    // 1) ĐIỆN THOẠI: menu chia sẻ của máy — chọn Zalo gửi luôn.
-    if (
-      typeof navigator.share === 'function' &&
-      navigator.canShare &&
-      navigator.canShare({ files: [file] })
-    ) {
-      await navigator.share({ files: [file], title: 'Phiếu giao nhận bê tông' });
-      mo.baoThanhCong('Đã chia sẻ ảnh phiếu.');
-      return;
-    }
-
-    // 2) MÁY TÍNH: copy ảnh vào bộ nhớ tạm + mở Zalo Web để Ctrl+V.
+    // Sao chép nhanh ảnh phiếu vào bộ nhớ tạm — dán (Ctrl+V) vào đâu
+    // cũng được: Zalo, Zalo OA, Messenger, Excel... (yêu cầu 21/12/2026,
+    // bỏ luồng chia sẻ qua Zalo Web).
     if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
-        mo.baoThanhCong('Đã copy ảnh phiếu vào bộ nhớ tạm. Dán vào Zalo (Ctrl+V) rồi gửi.');
-        window.open('https://web.zalo.me', '_blank');
+        mo.baoThanhCong('Đã sao chép ảnh phiếu. Dán (Ctrl+V) vào Zalo hoặc nơi khác để gửi.');
         return;
-      } catch { /* trình duyệt chặn — rơi xuống phương án 3 */ }
+      } catch { /* trình duyệt chặn — rơi xuống phương án dự phòng */ }
     }
 
-    // 3) DỰ PHÒNG: tải ảnh về máy.
+    // DỰ PHÒNG: trình duyệt không cho sao chép ảnh — tải ảnh về máy.
     taiVeMay(URL.createObjectURL(blob), tenFile);
-    mo.baoCanhBao('Đã tải ảnh phiếu về máy. Mở Zalo rồi đính kèm ảnh để gửi.');
+    mo.baoCanhBao('Trình duyệt không cho sao chép ảnh nên đã tải ảnh phiếu về máy. Đính kèm ảnh để gửi.');
   } catch (err) {
     if (err && err.name === 'AbortError') return; // người dùng tự hủy — không báo
     mo.baoLoi('Không chụp được ảnh phiếu: ' + (err && err.message ? err.message : err));

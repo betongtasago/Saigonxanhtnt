@@ -87,8 +87,8 @@ async function khoiDong() {
 
   document.getElementById('nut-in').addEventListener('click', moHopThoaiIn);
 
-  // ?chup=1: mở từ nút "Chụp ảnh" ở trang Cấp hàng — không in, tự chụp
-  // phiếu và chia sẻ (Zalo) ngay sau khi vẽ xong. Xem js/chup-phieu.js.
+  // ?chup=1: mở từ nút "Sao chép ảnh phiếu" — không in, tự chụp phiếu
+  // rồi sao chép ảnh vào bộ nhớ tạm. Xem js/chup-phieu.js.
   if (thamSoUrl('chup') === '1') {
     chupVaChiaSe({ baoThanhCong, baoLoi, baoCanhBao }, phieu.so_phieu);
     return;

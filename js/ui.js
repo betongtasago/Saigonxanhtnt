@@ -8,6 +8,8 @@
 //   Dùng textContent, hoặc esc() khi buộc phải ghép chuỗi HTML.
 // =====================================================================
 
+import { tamImLang, hoangSo } from './am-thanh.js';
+
 // ---------------------------------------------------------------------
 // 1. CHỐNG XSS
 // ---------------------------------------------------------------------
@@ -660,12 +662,15 @@ export function taoChonXoa({ bang, soCot, chayXoa, tenDonVi, nhanNut = 'Xóa đ�
     nut.disabled = true;
     let ok = 0;
     let thatBai = 0;
+    tamImLang(true); // xóa hàng loạt: tắt tít từng dòng, chỉ 1 tiếng cuối
     for (const muc of ds) {
       const kq = await chayXoa(muc);
       if (kq === false) thatBai++;
       else ok++;
       daChon.delete(muc);
     }
+    tamImLang(false);
+    if (ok > 0) hoangSo(); // 1 tiếng vang, rõ, phát đúng MỘT lần
     nut.disabled = false;
     capNhat();
     capNhatTatCa();

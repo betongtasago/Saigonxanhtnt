@@ -62,6 +62,61 @@ export function tit(loai = 'ok') {
   }
 }
 
+/**
+ * TẮT/BẬT tạm các tiếng "tít" thường.
+ *
+ * Dùng cho thao tác HÀNG LOẠT: xóa 20 dòng là 20 lệnh ghi, mỗi lệnh
+ * gọi tit('xoa') một lần — nghe như tiếng bíp liên tục rất khó chịu.
+ * Khi tắt, cả nhóm im lặng và sau khi xong chỉ phát MỘT tiếng
+ * "hoangSo" vang cho cả nhóm.
+ */
+export function tamImLang(dung = true) {
+  imLang = !!dung;
+}
+
+/**
+ * TIẾNG HOANG SỐ cho thao tác hàng loạt: vang, rõ, CHỈ MỘT lần.
+ * Hai lớp sóng lệch pha + một harmonics, to gấp nhiều lần tiếng tít
+ * thường và có tiếng ngân ngắn — nghe "đanh" hơn hẳn giữa tiếng ồn
+ * nhà máy.
+ */
+export function hoangSo() {
+  if (imLang) return;
+  try {
+    const ctx = lamContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+    const batDau = ctx.currentTime + 0.01;
+    // Lớp 1: cao, to, dài
+    chuoiVang(batDau, 1318, 0.22, 0.28);
+    // Lớp 2: lệch pha nhẹ (~1310 Hz) tạo tiếng ngân dày
+    chuoiVang(batDau + 0.004, 1310, 0.22, 0.18);
+    // Harmonics: thêm "đout" kim loại
+    chuoiVang(batDau, 2637, 0.12, 0.08);
+  } catch {
+    // Không có Web Audio — bỏ qua.
+  }
+}
+
+/** Một tiếng vang: dùng cho hoangSo. to hơn chuoi() ~4 lần. */
+function chuoiVang(batDau, tanSo, doDai, vol) {
+  const osc = context.createOscillator();
+  const tang = context.createGain();
+
+  osc.type = 'triangle'; // dày hơn sine
+  osc.frequency.value = tanSo;
+
+  const len = batDau + doDai + 0.05;
+  tang.gain.setValueAtTime(0.0001, batDau);
+  tang.gain.exponentialRampToValueAtTime(vol, batDau + 0.008); // lên rất nhanh
+  tang.gain.exponentialRampToValueAtTime(0.0001, len); // tắt dần
+
+  osc.connect(tang).connect(context.destination);
+  osc.start(batDau);
+  osc.stop(len + 0.02);
+}
+
 /** Một tiếng tít: sóng sin ngắn, có envelope cho mềm tai, không "bốp". */
 function chuoi(batDau, tanSo, doDai, doLech) {
   const osc = context.createOscillator();

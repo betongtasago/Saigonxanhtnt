@@ -61,21 +61,68 @@ export async function chupVaChiaSe(mo, soPhieu) {
     // Sao chép nhanh ảnh phiếu vào bộ nhớ tạm — dán (Ctrl+V) vào đâu
     // cũng được: Zalo, Zalo OA, Messenger, Excel... (yêu cầu 21/12/2026,
     // bỏ luồng chia sẻ qua Zalo Web).
+    //
+    // LƯU Ý TRÌNH DUYỆT: chỉ cho phép GHI clipboard khi tab có thao tác
+    // của người dùng (click). Tab này tự mở và tự chụp — không có click
+    // nào — nên clipboard.write sẽ bị chặn (NotAllowedError). Khi đó hiện
+    // nút "Sao chép ảnh": người dùng bấm thật thì copy được.
     if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
         mo.baoThanhCong('Đã sao chép ảnh phiếu. Dán (Ctrl+V) vào Zalo hoặc nơi khác để gửi.');
         return;
-      } catch { /* trình duyệt chặn — rơi xuống phương án dự phòng */ }
+      } catch { /* chưa có click — rơi xuống nút bấm bên dưới */ }
+      hienNutSaoChep(file, mo);
+      return;
     }
 
-    // DỰ PHÒNG: trình duyệt không cho sao chép ảnh — tải ảnh về máy.
+    // DỰ PHÒNG: trình duyệt không hỗ trợ clipboard ảnh — tải ảnh về máy.
     taiVeMay(URL.createObjectURL(blob), tenFile);
-    mo.baoCanhBao('Trình duyệt không cho sao chép ảnh nên đã tải ảnh phiếu về máy. Đính kèm ảnh để gửi.');
+    mo.baoCanhBao('Trình duyệt này chưa hỗ trợ sao chép ảnh nên đã tải ảnh phiếu về máy. Đính kèm ảnh để gửi.');
   } catch (err) {
     if (err && err.name === 'AbortError') return; // người dùng tự hủy — không báo
     mo.baoLoi('Không chụp được ảnh phiếu: ' + (err && err.message ? err.message : err));
   }
+}
+
+/**
+ * Hiện nút "Sao chép ảnh" ngay giữa màn hình. Bấm nút là clipboard.write
+ * chạy trong sự kiện click của người dùng — trình duyệt cho phép.
+ * Nút tự biến mất sau khi copy xong hoặc sau 60 giây.
+ */
+function hienNutSaoChep(file, mo) {
+  const cu = document.getElementById('nut-sao-chep-anh');
+  if (cu) cu.remove();
+
+  const nut = document.createElement('button');
+  nut.id = 'nut-sao-chep-anh';
+  nut.type = 'button';
+  nut.textContent = 'Sao chép ảnh phiếu';
+  nut.setAttribute('style', [
+    'position:fixed', 'inset:0', 'margin:auto', 'width:max-content',
+    'height:max-content', 'z-index:9999', 'padding:14px 28px',
+    'font:600 16px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif',
+    'color:#fff', 'background:#0f4569', 'border:0', 'border-radius:12px',
+    'box-shadow:0 6px 20px rgba(15,69,105,.35)', 'cursor:pointer',
+  ].join(';'));
+
+  const het = () => setTimeout(() => nut.remove(), 60000);
+
+  nut.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
+      nut.remove();
+      mo.baoThanhCong('Đã sao chép ảnh phiếu. Dán (Ctrl+V) vào Zalo hoặc nơi khác để gửi.');
+    } catch {
+      mo.baoLoi('Trình duyệt vẫn chưa cho sao chép. Bấm đúp vào ảnh phiếu để chọn, Ctrl+C rồi dán (Ctrl+V).');
+      het();
+    }
+  });
+
+  document.body.appendChild(nut);
+  nut.focus();
+  mo.baoCanhBao('Trình duyệt yêu cầu bấm nút một lần để được sao chép ảnh phiếu vào bộ nhớ tạm.');
+  het();
 }
 
 /** Tải thư viện chụp ảnh một lần, từ file nội bộ vendor/ — không CDN. */

@@ -26,13 +26,15 @@ alter table public.don_hang
   foreign key (don_goc_id) references public.don_hang (id)
   on delete set null;
 
--- 3. Tu kiem tra sau khi va (neu muon xem ket qua):
+-- 3. Tu kiem tra sau khi va - chay tung cau neu muon xem ket qua:
 --
---    a) Phai ra 0 (khong con dong mo co):
+--    - Cau a: phai ra 0, tuc khong con dong mo co nao:
 -- select count(*) from public.don_hang d
 -- where d.don_goc_id is not null
---   and not exists (select 1 from public.don_hang g where g.id = d.don_goc_id);
+--   and not exists
+--     (select 1 from public.don_hang g where g.id = d.don_goc_id);
 --
---    b) Phai thay don_hang_don_goc_id_fkey trong danh sach:
+--    - Cau b: phai thay don_hang_don_goc_id_fkey trong danh sach FK:
 -- select conname from pg_constraint
--- where conrelid = 'public.don_hang'::regclass and contype = 'f';
+-- where conrelid = 'public.don_hang'::regclass
+--   and contype = 'f';

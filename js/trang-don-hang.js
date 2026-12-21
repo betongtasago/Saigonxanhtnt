@@ -17,6 +17,7 @@
 
 import { batBuocDangNhap, coQuyen } from './auth.js';
 import { dungThanhTren } from './thanh-tren.js';
+import { batNutLenDauTrang } from './nut-len-dau.js';
 import { MA_MAY_MAC_DINH } from './config.js';
 import { sinhMaMac, maMacHienThi } from './ma-mac.js';
 import {
@@ -1769,4 +1770,5 @@ function moTrangInCan(phieuId) {
 // =====================================================================
 // CHẠY
 // =====================================================================
+batNutLenDauTrang();
 khoiDong();

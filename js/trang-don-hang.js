@@ -917,10 +917,10 @@ function veNutHanhDong(don) {
     nhom.appendChild(nutHuy);
   }
 
-  // Chỉ đơn CHÍNH mới có nút sao chép sang đơn phát sinh.
+  // Chỉ đơn CHÍNH mới có nút bản sao: mở hộp thoại chọn 1 trong 2 kiểu.
   if (conSuaDuoc && don.loai === 'chinh' && coQuyen('taoDonPhatSinh')) {
-    const nutSaoChep = nutIcon('ico-chep', 'Tạo đơn phát sinh', { them: 'nut--nho' });
-    nutSaoChep.addEventListener('click', () => saoChep(don));
+    const nutSaoChep = nutIcon('ico-chep', 'Bản sao', { them: 'nut--nho' });
+    nutSaoChep.addEventListener('click', () => chonKieuBanSao(don));
     nhom.appendChild(nutSaoChep);
   }
 
@@ -948,6 +948,83 @@ function veNutHanhDong(don) {
 // =====================================================================
 // HÀNH ĐỘNG TRÊN MỘT ĐƠN
 // =====================================================================
+
+/**
+ * Bấm nút Bản sao trên một đơn chính: hỏi trước dùng kiểu nào.
+ *   1. Bản sao đơn chính — tạo đơn CHÍNH mới giống hệt (DH số mới).
+ *   2. Bản sao qua đơn phát sinh — tạo đơn phát sinh (PS số mới) từ đơn này.
+ */
+async function chonKieuBanSao(don) {
+  const luaChon = await xacNhanNhieuChon({
+    tieuDe: 'Bản sao đơn ' + (don.so_don || ''),
+    cacLuaChon: [
+      {
+        ma: 'chinh',
+        nhan: 'Bản sao đơn chính',
+        moTa: 'Tạo đơn chính mới giống hệt đơn này, số DH riêng. ' +
+             'Dùng khi phải lập lại đơn cùng thông tin.',
+      },
+      {
+        ma: 'phat_sinh',
+        nhan: 'Bản sao qua đơn phát sinh',
+        moTa: 'Tạo đơn phát sinh mới từ đơn này, số PS riêng, có ghi ' +
+             'chú thích lấy từ đơn nào. Sửa lại khối lượng cho đúng thực tế.',
+      },
+    ],
+    macDinh: 'chinh',
+  });
+  if (luaChon === 'chinh') return saoChepThanhDonChinh(don);
+  if (luaChon === 'phat_sinh') return saoChep(don);
+  return null;
+}
+
+/** Tạo bản sao của một đơn chính thành đơn CHÍNH mới (loại 'chinh'). */
+async function saoChepThanhDonChinh(don) {
+  const dongY = await xacNhan({
+    tieuDe: 'Tạo bản sao đơn ' + (don.so_don || ''),
+    noiDung:
+      'Đơn chính mới giữ nguyên công ty, công trình, mác và khối lượng, ' +
+      'có số DH riêng. Sau khi tạo, bạn sửa lại nội dung cho đúng.',
+    chuNutDong: 'Tạo bản sao',
+  });
+  if (!dongY) return;
+
+  // Chép các cột dùng chung của đơn chính. Số đơn và người lập do
+  // database cấp, không chép. don_goc_id cố ý không chép: đơn mới là
+  // đơn gốc của chính nó, không phải đơn con của đơn này.
+  const duLieu = {
+    loai: 'chinh',
+    khach_hang_id: don.khach_hang_id,
+    khach_hang_ten: don.khach_hang_ten,
+    cong_trinh_id: don.cong_trinh_id,
+    cong_trinh_ten: don.cong_trinh_ten,
+    dia_diem: don.dia_diem,
+    hang_muc: don.hang_muc,
+    ngay_giao: don.ngay_giao,
+    mac_be_tong_id: don.mac_be_tong_id,
+    ma_mac: don.ma_mac,
+    mac_be_tong_ten: don.mac_be_tong_ten,
+    do_sut: don.do_sut,
+    don_vi: don.don_vi,
+    cap_ben: don.cap_ben,
+    phu_gia: don.phu_gia,
+    khoi_luong: don.khoi_luong,
+    ghi_chu: don.ghi_chu,
+  };
+
+  const kq = await taoDonHang(duLieu);
+  if (!kq.ok) {
+    baoLoi('Không tạo được bản sao đơn chính: ' + kq.loi);
+    return;
+  }
+
+  const thongBao =
+    'Đã tạo bản sao đơn chính ' + (kq.data?.so_don || '') + ' từ đơn ' + (don.so_don || '') + '.';
+  themLichSu(thongBao, 'don');
+  baoThanhCong(thongBao);
+
+  await veBang();
+}
 
 /** Tạo bản sao từ đơn chính sang đơn phát sinh. */
 async function saoChep(don) {

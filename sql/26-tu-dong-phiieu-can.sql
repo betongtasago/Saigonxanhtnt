@@ -196,11 +196,17 @@ begin
   from public.don_hang
   where id = v_phieu.don_hang_id;
 
-  -- Tính số kg hàng
+  -- Tính số kg hàng: lượng xuất x mật độ mác + lệch cân 100-300 kg
+  -- (yêu cầu 21/12/2026). Mỗi chuyến một lệch cân cố định: sinh từ id
+  -- phiếu nên chạy lại cùng phiếu vẫn ra cùng một số.
   v_kg_hang := public.tinh_khoi_luong_hang(
     v_phieu.luong_xuat,
     coalesce(v_phieu.mac_be_tong, v_don.mac_be_tong, 'M250')
-  );
+  )
+  + (100 + floor(mod(
+       (hashtext(p_phieu_id::text) + 2147483648)::bigint,
+       201
+     )::numeric));
 
   -- Lấy bì xe
   v_kg_xe := coalesce(v_xe.bi_xe_kg, 0);

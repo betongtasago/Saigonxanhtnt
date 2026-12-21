@@ -223,9 +223,18 @@ function vePhieuCan(phieu, canDaLu, biXe, xeDaChon) {
   dat('loai-can', 'Xuất');
 
   // ---------- Khối lượng (kg) ----------
+  // Khối lượng HÀNG = lượng xuất (m3) x mật độ mác + lệch cân 100-300 kg
+  // (yêu cầu 21/12/2026). Mỗi phiếu một lệch cân cố định, seed theo id
+  // phiếu: in lại bao nhiêu lần cũng ra cùng một số. Phiếu đã lưu từ máy
+  // cân thì giữ số cân thật, không cộng lệch vào.
+  const lechCan = 100 + Math.floor(
+    randomCoSeed(seedTuChuoi(String(phieu.id || '') + '|kg'))() * 201
+  );
   const kgHang = canDaLu
     ? laySo(canDaLu.khoi_luong_hang)
-    : lamTron3(Number(phieu.luong_xuat || 0) * matDoCuaMac(phieu.mac_be_tong));
+    : lamTron3(
+        Number(phieu.luong_xuat || 0) * matDoCuaMac(phieu.mac_be_tong) + lechCan
+      );
 
   const kgXe = canDaLu ? laySo(canDaLu.khoi_luong_xe) : biXe;
 

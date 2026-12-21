@@ -1838,7 +1838,7 @@ async function saoChepPhieuCapHang(p, don) {
 // =====================================================================
 /** Nhận id PHIẾU (phieu_id), không phải id phiếu cân. */
 function moTrangInCan(phieuId) {
-  const cuaSo = window.open('in-can-xe.html?phieu=' + encodeURIComponent(phieuId) + '&in=1', '_blank');
+  const cuaSo = window.open('in-can-xe.html?phieu=' + encodeURIComponent(phieuId), '_blank');
   if (!cuaSo) {
     baoLoi('Trình duyệt chặn tab mới nên chưa mở được phiếu cân. Cho phép cửa sổ bật lên cho trang này, rồi thử lại.');
   }

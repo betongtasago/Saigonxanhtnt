@@ -207,13 +207,15 @@ export function xoaLichSu() {
 }
 
 /**
- * Mở trang in của một phiếu trong tab mới.
+ * Mở trang in của một phiếu trong tab mới — hiện TRANG XEM TRƯỚC trước
+ * (không bật hộp thoại in ngay); hết ~40 giây không ai thao tác gì thì
+ * trang in tự mở hộp thoại in. Xem js/in-tu-dong.js.
  * Trình duyệt chặn tab mới thì báo cho người dùng biết, để họ không tưởng
  * là nút In hỏng.
  */
 export function moTrangIn(idPhieu) {
   const cuaSo = window.open(
-    'in-phieu.html?id=' + encodeURIComponent(idPhieu) + '&in=1',
+    'in-phieu.html?id=' + encodeURIComponent(idPhieu),
     '_blank'
   );
   if (!cuaSo) {

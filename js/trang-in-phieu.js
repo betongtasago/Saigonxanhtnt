@@ -90,7 +90,7 @@ async function khoiDong() {
   // ?chup=1: mở từ nút "Chụp ảnh" ở trang Cấp hàng — không in, tự chụp
   // phiếu và chia sẻ (Zalo) ngay sau khi vẽ xong. Xem js/chup-phieu.js.
   if (thamSoUrl('chup') === '1') {
-    chupVaChiaSe({ baoThanhCong, baoLoi, baoCanhBao }, p.so_phieu);
+    chupVaChiaSe({ baoThanhCong, baoLoi, baoCanhBao }, phieu.so_phieu);
     return;
   }
 

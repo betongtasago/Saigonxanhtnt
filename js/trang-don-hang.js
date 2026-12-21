@@ -18,6 +18,7 @@
 import { batBuocDangNhap, coQuyen } from './auth.js';
 import { dungThanhTren } from './thanh-tren.js';
 import { MA_MAY_MAC_DINH } from './config.js';
+import { sinhMaMac, maMacHienThi } from './ma-mac.js';
 import {
   el, xoaCon, baoLoi, baoThanhCong, baoCanhBao,
   xacNhan, xacNhanNhieuChon, hoiChuoi, dangLuu, soVN, ngayVN, homNayISO,
@@ -84,7 +85,7 @@ function gomO() {
     'nut-tao-don', 'khong-du-quyen', 'tab-chinh', 'tab-phat-sinh',
     'khu-form', 'tieu-de-form', 'nut-dong-form', 'form-don',
     'khach-hang', 'cong-trinh', 'ds-cong-trinh', 'dia-diem', 'hang-muc', 'ngay-giao',
-    'mac-be-tong', 'ma-mac', 'do-sut', 'don-vi', 'khoi-luong', 'bttd', 'loai-bom', 'nv-giao-nhan', 'ghi-chu',
+    'mac-be-tong', 'ma-mac', 'do-sut', 'cap-ben', 'phu-gia', 'don-vi', 'khoi-luong', 'bttd', 'loai-bom', 'nv-giao-nhan', 'ghi-chu',
     'loi-khach-hang', 'loi-cong-trinh', 'loi-ngay-giao', 'loi-khoi-luong',
     'nut-huy-form', 'nut-luu-don',
     'tieu-de-bang', 'trang-thai-loc', 'nut-tai-lai', 'bang-don',
@@ -430,11 +431,26 @@ function ganSuKien() {
 
   // Chọn mác: tự điền mã mác, đơn vị.
   // Độ sụt KHÔNG tự điền theo mác — người dùng tự nhập cho từng đơn.
+  // Mã mác hiển thị = mác + độ sụt + cấp bền + phụ gia (vd M200S10R28B6),
+  // cập nhật lại mỗi lần đổi mác / độ sụt / cấp bền / phụ gia.
+  const capNhatMaMacDon = () => {
+    const mac = timMac(o.macBeTong.value);
+    o.maMac.value = sinhMaMac({
+      mac: mac ? mac.ma_mac || '' : '',
+      doSut: o.doSut.value,
+      capBen: o.capBen.value,
+      phuGia: o.phuGia.value,
+    }) || (mac ? mac.ma_mac || '' : '');
+  };
   o.macBeTong.addEventListener('change', () => {
     const mac = timMac(o.macBeTong.value);
-    o.maMac.value = mac ? mac.ma_mac || '' : '';
+    o.doSut.value = '';
     o.donVi.value = mac ? mac.don_vi || 'm3' : 'm3';
+    capNhatMaMacDon();
   });
+  for (const el2 of [o.doSut, o.capBen, o.phuGia]) {
+    if (el2) el2.addEventListener('input', capNhatMaMacDon);
+  }
 
   o.nutTaiLai.addEventListener('click', veBang);
 
@@ -533,6 +549,8 @@ function moForm(don) {
     o.macBeTong.value = don.mac_be_tong_id || '';
     o.maMac.value = don.ma_mac || '';
     o.doSut.value = don.do_sut || '';
+    o.capBen.value = don.cap_ben || '';
+    o.phuGia.value = don.phu_gia || '';
     o.donVi.value = don.don_vi || 'm3';
     o.khoiLuong.value = soVN(don.khoi_luong);
     o.bttd.value = don.bttd !== null && don.bttd !== undefined ? soVN(don.bttd) : '';
@@ -586,9 +604,16 @@ function docForm() {
     hang_muc: o.hangMuc.value.trim(),
     ngay_giao: o.ngayGiao.value,
     mac_be_tong_id: o.macBeTong.value || null,
-    ma_mac: mac ? mac.ma_mac || '' : '',
+    ma_mac: sinhMaMac({
+      mac: mac ? mac.ma_mac || '' : '',
+      doSut: o.doSut.value,
+      capBen: o.capBen.value,
+      phuGia: o.phuGia.value,
+    }) || (mac ? mac.ma_mac || '' : ''),
     mac_be_tong_ten: mac ? mac.ten_mac || '' : '',
     do_sut: o.doSut.value.trim(),
+    cap_ben: o.capBen.value || '',
+    phu_gia: o.phuGia.value || '',
     don_vi: o.donVi.value.trim() || 'm3',
     khoi_luong: docSo(o.khoiLuong.value),
     // BTTD không nhập ở đơn nữa: sửa đơn giữ nguyên BTTD cũ (nếu có).

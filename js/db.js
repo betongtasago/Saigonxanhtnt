@@ -591,6 +591,7 @@ const COT_GHI_PHIEU = [
   'khach_hang_id', 'khach_hang_ten', 'cong_trinh_id', 'cong_trinh_ten',
   'dia_diem', 'hang_muc', 'ngay_giao',
   'mac_be_tong_id', 'ma_mac', 'mac_be_tong_ten', 'don_vi', 'do_sut',
+  'cap_ben', 'phu_gia',
   'luong_xuat', 'ghi_chu',
   'tai_xe_id', 'tai_xe_ten', 'xe_id', 'so_xe', 'niem_chi',
   'gio_khoi_hanh', 'gio_den', 'gio_xa_bom', 'gio_cham_dut',
@@ -906,6 +907,7 @@ const COT_GHI_DON = [
   'khach_hang_id', 'khach_hang_ten', 'cong_trinh_id', 'cong_trinh_ten',
   'dia_diem', 'hang_muc', 'ngay_giao',
   'mac_be_tong_id', 'ma_mac', 'mac_be_tong_ten', 'do_sut', 'don_vi',
+  'cap_ben', 'phu_gia',
   'khoi_luong', 'bttd', 'loai_bom', 'nv_giao_nhan', 'ghi_chu',
 ];
 
@@ -1031,7 +1033,7 @@ export async function docPhieuCuaDonHang(donHangId, { gioiHan = 200 } = {}) {
  */
 const COT_CHUYEN =
   'id, so_phieu, ngay_giao, khach_hang_ten, cong_trinh_ten, hang_muc, ' +
-  'ma_mac, mac_be_tong_ten, do_sut, don_vi, luong_xuat, so_km, bttd, loai_chuyen, loai_bom, nv_giao_nhan, cong_trinh_id, dia_diem, ghi_chu, ' +
+  'ma_mac, mac_be_tong_ten, do_sut, don_vi, cap_ben, phu_gia, luong_xuat, so_km, bttd, loai_chuyen, loai_bom, nv_giao_nhan, cong_trinh_id, dia_diem, ghi_chu, ' +
   'tai_xe_id, tai_xe_ten, xe_id, so_xe, niem_chi, ' +
   'gio_khoi_hanh, gio_den, gio_xa_bom, gio_cham_dut, ' +
   'trang_thai, don_hang_id, created_at';
@@ -1210,7 +1212,7 @@ export async function docDonHangDangMo({ gioiHan = 200 } = {}) {
       .select(
         'id, so_don, loai, don_goc_so, khach_hang_id, khach_hang_ten, cong_trinh_id, ' +
           'cong_trinh_ten, dia_diem, hang_muc, ngay_giao, mac_be_tong_id, ma_mac, ' +
-          'mac_be_tong_ten, do_sut, don_vi, bttd, loai_bom, nv_giao_nhan'
+          'mac_be_tong_ten, do_sut, don_vi, cap_ben, phu_gia, bttd, loai_bom, nv_giao_nhan'
       )
       .eq('trang_thai', 'moi')
       .order('created_at', { ascending: false })

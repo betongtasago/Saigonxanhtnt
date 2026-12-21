@@ -21,6 +21,7 @@
 import { batBuocDangNhap, coQuyen, layPhien } from './auth.js';
 import { dungThanhTren } from './thanh-tren.js';
 import { MA_MAY_MAC_DINH } from './config.js';
+import { sinhMaMac, maMacHienThi } from './ma-mac.js';
 import {
   el, xoaCon, baoLoi, baoThanhCong, baoCanhBao, xacNhan,
   hienLoiTruong, xoaLoiTruong, dangLuu, dongTrong, dongDangTai,
@@ -61,7 +62,7 @@ function gomO() {
   const id = [
     'don-hang',
     'cong-trinh', 'khach-hang', 'dia-diem', 'hang-muc', 'ngay-giao',
-    'mac-be-tong', 'ma-mac', 'do-sut', 'don-vi', 'luong-xuat', 'cong-don', 'ghi-chu',
+    'mac-be-tong', 'ma-mac', 'do-sut', 'cap-ben', 'phu-gia', 'don-vi', 'luong-xuat', 'cong-don', 'ghi-chu',
     'so-km',
     'tai-xe', 'so-xe', 'niem-chi',
     'gio-khoi-hanh',
@@ -285,6 +286,8 @@ function dienTuDonHang(don) {
   o.hangMuc.value = don.hang_muc || '';
   o.maMac.value = don.ma_mac || '';
   o.doSut.value = don.do_sut || '';
+  o.capBen.value = don.cap_ben || '';
+  o.phuGia.value = don.phu_gia || '';
   o.donVi.value = don.don_vi || 'm3';
   // Số km theo ĐỊA CHỈ của đơn này, không theo công ty. Đơn chưa có km
   // thì ô trống, người cấp nhập cho chuyến này.
@@ -388,6 +391,20 @@ function ganSuKien() {
 
   // Chọn mác -> tự điền mã mác, đơn vị.
   // Độ sụt KHÔNG tự điền theo mác — người dùng tự nhập cho từng chuyến.
+  // Mã mác hiển thị = mác + độ sụt + cấp bền + phụ gia (vd M200S10R28B6).
+  const capNhatMaMacPhieu = () => {
+    const m = trangThai.danhMuc.mac_be_tong.find((x) => x.id === o.macBeTong.value);
+    if (!m) {
+      o.maMac.value = '';
+      return;
+    }
+    o.maMac.value = sinhMaMac({
+      mac: m.ma_mac || '',
+      doSut: o.doSut.value,
+      capBen: o.capBen.value,
+      phuGia: o.phuGia.value,
+    }) || (m.ma_mac || '');
+  };
   o.macBeTong.addEventListener('change', () => {
     const m = trangThai.danhMuc.mac_be_tong.find((x) => x.id === o.macBeTong.value);
     if (!m) {
@@ -395,11 +412,15 @@ function ganSuKien() {
       return;
     }
     // Mã mác hiển thị ĐÚNG giá trị trong danh mục, không suy luận gì
-    o.maMac.value = m.ma_mac || '';
+    o.doSut.value = '';
     o.donVi.value = m.don_vi || 'm3';
+    capNhatMaMacPhieu();
     xoaLoiTruong('loi-mac-be-tong');
     capNhatCongDon();
   });
+  for (const el2 of [o.doSut, o.capBen, o.phuGia]) {
+    if (el2) el2.addEventListener('input', capNhatMaMacPhieu);
+  }
 
   // Chọn xe -> tự điền tài xế mặc định
   o.soXe.addEventListener('change', () => {
@@ -541,10 +562,17 @@ function kiemTraForm() {
     mac_be_tong_id: o.macBeTong.value,
     // Ô mã mác / độ sụt có thể trống khi đơn cũ thiếu bản chụp: lấy từ mác
     // đang chọn trong danh mục để phiếu không lưu ô trống.
-    ma_mac: o.maMac.value.trim() || mac?.ma_mac || '',
+    ma_mac: sinhMaMac({
+      mac: mac ? mac.ma_mac || '' : '',
+      doSut: o.doSut.value,
+      capBen: o.capBen.value,
+      phuGia: o.phuGia.value,
+    }) || o.maMac.value.trim() || mac?.ma_mac || '',
     mac_be_tong_ten: mac?.ten_mac || '',
     don_vi: o.donVi.value.trim() || mac?.don_vi || 'm3',
     do_sut: o.doSut.value.trim() || mac?.do_sut || '',
+    cap_ben: o.capBen.value || '',
+    phu_gia: o.phuGia.value || '',
     luong_xuat: luong,
     // Số km của chuyến: tự điền theo ĐỊA CHỈ công trình đang chọn, sửa
     // được cho từng chuyến. Ô trống hoặc gõ sai thì gửi null, khỏi chặn

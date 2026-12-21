@@ -173,6 +173,15 @@ async function khoiDong() {
 
   document.getElementById('nut-in').addEventListener('click', moHopThoaiIn);
 
+// ---------------------------------------------------------------------
+// Esc = thoát tác vụ: tab này app mở bằng window.open nên đóng được
+// bằng window.close (yêu cầu 21/12/2026). Tab mở thẳng bằng địa chỉ
+// thì window.close bị trình duyệt từ chối — bỏ qua, không sao.
+// ---------------------------------------------------------------------
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && window.opener) window.close();
+});
+
   // Mở kèm ?in=1 thì bật luôn hộp thoại in.
   if (thamSo.get('in') === '1') {
     await moHopThoaiIn();

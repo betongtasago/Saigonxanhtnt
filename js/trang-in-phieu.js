@@ -87,6 +87,15 @@ async function khoiDong() {
 
   document.getElementById('nut-in').addEventListener('click', moHopThoaiIn);
 
+// ---------------------------------------------------------------------
+// Esc = thoát tác vụ: tab này app mở bằng window.open nên đóng được
+// bằng window.close (yêu cầu 21/12/2026). Tab mở thẳng bằng địa chỉ
+// thì window.close bị trình duyệt từ chối — bỏ qua, không sao.
+// ---------------------------------------------------------------------
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && window.opener) window.close();
+});
+
   // ?chup=1: mở từ nút "Sao chép ảnh phiếu" — không in, tự chụp phiếu
   // rồi sao chép ảnh vào bộ nhớ tạm. Xem js/chup-phieu.js.
   if (thamSoUrl('chup') === '1') {

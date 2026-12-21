@@ -38,6 +38,17 @@ export function chupAnhPhieu(idPhieu, moTrangIn) {
  */
 export async function chupVaChiaSe(mo, soPhieu) {
   const toIn = document.getElementById('to-in');
+
+  // Esc = thoát tác vụ: hủy nút sao chép (nếu đang chờ bấm) và đóng tab.
+  // Tab này app mở bằng window.open nên window.close đóng được.
+  const thoatBangEsc = (e) => {
+    if (e.key !== 'Escape') return;
+    const nut = document.getElementById('nut-sao-chep-anh');
+    if (nut) nut.remove();
+    if (window.opener) window.close();
+  };
+  document.addEventListener('keydown', thoatBangEsc);
+
   try {
     await taiThuVien();
 
@@ -82,6 +93,8 @@ export async function chupVaChiaSe(mo, soPhieu) {
   } catch (err) {
     if (err && err.name === 'AbortError') return; // người dùng tự hủy — không báo
     mo.baoLoi('Không chụp được ảnh phiếu: ' + (err && err.message ? err.message : err));
+  } finally {
+    document.removeEventListener('keydown', thoatBangEsc);
   }
 }
 

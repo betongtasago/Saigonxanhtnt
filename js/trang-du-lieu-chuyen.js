@@ -35,6 +35,7 @@ const tt = {
   taiXe: [],       // danh mục tài xế của nhà máy
   danhMucXe: [],   // danh mục xe (lấy mã xe theo xe_id của phiếu)
   chiTietLoc: '',  // ô tìm nhanh của tab chi tiết (chữ, theo tài xế / công trình / biển số)
+  locXeId: '',     // mã xe đang lọc ở tab chi tiết; '' = tất cả các xe
   dangTai: false,
   kenhRealtime: null,
   henTaiLai: null,
@@ -181,6 +182,9 @@ function ganSuKien() {
 
   document.getElementById('nut-tai-lai').addEventListener('click', () => taiDuLieu());
 
+  // Bộ lọc theo xe: chỉ hiện ở tab Chi tiết chuyến.
+  ganSuKienLocXe();
+
   // Bộ tích chọn + "Xóa đã chọn" cho tab Chi tiết chuyến.
   khoiTaoChonChuyen();
 
@@ -196,6 +200,111 @@ function ganSuKien() {
       // Rời tab Chi tiết chuyến: bỏ nút xóa và mọi lựa chọn đã tích, vì
       // bảng Tổng hợp theo tài xế không xóa được gì.
       if (chonChuyen) chonChuyen.nut.hidden = true;
+      // Bộ lọc theo xe chỉ thuộc tab Chi tiết chuyến: ẩn khi rời tab này.
+      capNhatHienLocXe();
+    });
+  }
+}
+
+// =====================================================================
+// LỌC THEO XE — chỉ tab Chi tiết chuyến
+//
+// Biển số là khóa của bộ lọc, vì đó chính là giá trị cột "Biển số xe"
+// hiển thị trên bảng. Chuyến có thể trỏ xe qua id danh mục, hoặc ghi số
+// xe tự do trên phiếu; cả hai đều quy ra một biển số nên vẫn gộp chung
+// một xe. Chuyến không ghi biển số nào thì không nằm trong bộ lọc.
+// =====================================================================
+
+/** Xe của một phiếu: tra danh mục qua id, không tra được thì lấy số xe
+ *  ghi tay trên phiếu. Cùng cách tra với lúc vẽ dòng, nên lọc không bao
+ *  giờ lệch với cột đang hiển thị. */
+function xeCuaPhieu(p) {
+  const trongDanhMuc = p.xe_id ? tt.danhMucXe.find((x) => x.id === p.xe_id) : null;
+  const ma = ((trongDanhMuc && trongDanhMuc.ma) || '').trim();
+  const bienSo = ((trongDanhMuc && trongDanhMuc.bien_so) || p.so_xe || '').trim();
+  return {
+    ma: ma,
+    bienSo: bienSo,
+    // Khóa lọc: biển số viết thường, không phân biệt hoa/thường và dấu cách.
+    khoa: bienSo.replace(/\s+/g, ' ').toLowerCase(),
+  };
+}
+
+/** Danh sách xe cho ô lọc: cộng danh mục xe với xe có mặt trong chuyến,
+ *  gộp theo biển số, sắp theo tên để tìm nhanh. */
+function danhSachXeLoc() {
+  const bang = new Map();
+
+  const them = (ma, bienSo) => {
+    const bien = (bienSo || '').trim();
+    if (!bien) return;               // không biển số thì không lọc được
+    const { khoa } = xeCuaPhieu({ xe_id: null, so_xe: bien });
+    const maChuan = (ma || '').trim();
+    if (bang.has(khoa)) return;
+    bang.set(khoa, {
+      id: khoa,
+      nhan: maChuan ? maChuan + ' · ' + bien : bien,
+    });
+  };
+
+  for (const x of tt.danhMucXe) them(x.ma, x.bien_so);
+  // Chuyến tham chiếu xe qua id danh mục, hoặc ghi số xe tự do.
+  for (const p of tt.dong) {
+    const { ma, bienSo } = xeCuaPhieu(p);
+    if (bienSo) them(ma, bienSo);
+  }
+
+  return [...bang.values()].sort((a, b) => a.nhan.localeCompare(b.nhan, 'vi'));
+}
+
+/** Nạp lựa chọn vào ô lọc theo dữ liệu đang có. */
+function napLocXe() {
+  const o = document.getElementById('o-loc-xe');
+  if (!o) return;
+
+  const ds = danhSachXeLoc();
+  // Giữ lựa chọn cũ nếu xe đó vẫn còn trong dữ liệu; mất thì về mặc định.
+  if (tt.locXeId && !ds.some((x) => x.id === tt.locXeId)) tt.locXeId = '';
+
+  xoaCon(o);
+  o.appendChild(el('option', { value: '' }, 'Tất cả các xe'));
+  for (const x of ds) o.appendChild(el('option', { value: x.id }, x.nhan));
+  o.value = tt.locXeId;
+  // Chỉ một xe (hoặc không có) thì việc lọc là vô nghĩa: khóa ô lại.
+  o.disabled = ds.length < 2;
+
+  capNhatHienLocXe();
+}
+
+/** Hiện/ẩn bộ lọc và nút bỏ lọc theo tab đang mở. */
+function capNhatHienLocXe() {
+  const khu = document.getElementById('loc-xe');
+  if (!khu) return;
+  khu.hidden = tt.xem !== 'chi-tiet';
+
+  const nutXoa = document.getElementById('nut-xoa-loc-xe');
+  if (nutXoa) nutXoa.hidden = !tt.locXeId;
+}
+
+/** Gắn sự kiện cho bộ lọc theo xe. */
+function ganSuKienLocXe() {
+  const o = document.getElementById('o-loc-xe');
+  const nutXoa = document.getElementById('nut-xoa-loc-xe');
+
+  if (o) {
+    o.addEventListener('change', () => {
+      tt.locXeId = o.value || '';
+      capNhatHienLocXe();
+      veBang();
+    });
+  }
+
+  if (nutXoa) {
+    nutXoa.addEventListener('click', () => {
+      tt.locXeId = '';
+      if (o) o.value = '';
+      capNhatHienLocXe();
+      veBang();
     });
   }
 }
@@ -320,6 +429,11 @@ function veBang() {
 
   document.getElementById('tieu-de-bang').textContent = TIEU_DE[tt.xem];
 
+  // Danh mục xe có thể đổi (thêm xe, chuyến mới ghi số xe khác): nạp lại
+  // lựa chọn trước khi vẽ để ô lọc luôn khớp dữ liệu đang có.
+  if (tt.xem === 'chi-tiet') napLocXe();
+  capNhatHienLocXe();
+
   xoaCon(thead);
   xoaCon(tbody);
   xoaCon(tfoot);
@@ -334,13 +448,23 @@ function veBang() {
 
   document.getElementById('so-dong-bang').textContent = soVN(dong.length) + ' dòng';
 
+  // Số dòng sau khi lọc theo xe, hiện ngay cạnh bộ lọc.
+  const oSoLoc = document.getElementById('loc-xe-so');
+  if (oSoLoc) {
+    oSoLoc.textContent = tt.xem === 'chi-tiet' && tt.locXeId
+      ? soVN(dong.length) + ' / ' + soVN(tt.dong.length) + ' chuyến'
+      : '';
+  }
+
   if (!dong.length) {
     dongTrong(
       bang,
       cot.length + (coChonXoa ? 1 : 0),
       tt.xem === 'tai-xe'
         ? 'Chưa có tài xế nào trong danh mục tài xế.'
-        : 'Không có chuyến nào khớp bộ lọc đang chọn.'
+        : tt.locXeId
+          ? 'Xe này chưa có chuyến nào. Bấm "Bỏ lọc" để xem tất cả.'
+          : 'Không có chuyến nào khớp bộ lọc đang chọn.'
     );
     if (coChonXoa && chonChuyen) chonChuyen.sauKhiVeLai();
     return;
@@ -507,7 +631,13 @@ function dungDongChiTiet() {
   let tongKhoiLuong = 0;
   let donVi = 'm3';
 
-  const dong = tt.dong.map((p) => {
+  // Lọc theo xe: chỉ khi người dùng chọn một xe cụ thể. Thẻ số liệu phía
+  // trên và bảng Tổng hợp theo tài xế vẫn tính trên tất cả chuyến.
+  const chungTa = tt.locXeId
+    ? tt.dong.filter((p) => xeCuaPhieu(p).khoa === tt.locXeId)
+    : tt.dong;
+
+  const dong = chungTa.map((p) => {
     if (p.trang_thai !== 'huy') {
       tongKhoiLuong += Number(p.luong_xuat || 0);
       if (p.don_vi) donVi = p.don_vi;
@@ -544,11 +674,9 @@ function dungDongChiTiet() {
     const maTaiXe = p.tai_xe_id
       ? (tt.taiXe.find((x) => x.id === p.tai_xe_id) || {}).ma || ''
       : '';
-    const xeCuaPhieu = p.xe_id
-      ? (tt.danhMucXe.find((x) => x.id === p.xe_id) || null)
-      : null;
-    const maXe = (xeCuaPhieu && xeCuaPhieu.ma) || '';
-    const bienSo = (xeCuaPhieu && xeCuaPhieu.bien_so) || p.so_xe || '';
+    const xe = xeCuaPhieu(p);
+    const maXe = xe.maGoc;
+    const bienSo = xe.bienSoGoc;
 
     // _phieu: giữ nguyên bản ghi phiếu của dòng này để bộ tích chọn
     // (xóa hàng loạt) biết dòng nào là phiếu nào. Không hiển thị.
@@ -587,9 +715,9 @@ function dungDongChiTiet() {
     '',
     '',
     soVN(tongKhoiLuong) + ' ' + donVi,
-    soVN(tt.dong.reduce((s, p) => s + (p.trang_thai !== 'huy' ? Number(p.bttd) || 0 : 0), 0)),
+    soVN(chungTa.reduce((s, p) => s + (p.trang_thai !== 'huy' ? Number(p.bttd) || 0 : 0), 0)),
     '',
-    soVN(tt.dong.reduce((s, p) => s + (p.trang_thai !== 'huy' ? Number(p.so_km) || 0 : 0), 0)),
+    soVN(chungTa.reduce((s, p) => s + (p.trang_thai !== 'huy' ? Number(p.so_km) || 0 : 0), 0)),
     '',
     '',
     '',

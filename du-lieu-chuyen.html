@@ -115,6 +115,25 @@
       </div>
 
       <!-- ============================================================
+           LỌC THEO XE — chỉ hiện ở tab Chi tiết chuyến.
+           Chọn xe (biển số) để chỉ xem chuyến của xe đó. Thẻ số liệu
+           phía trên vẫn tính trên tất cả chuyến, vì đó là tổng quan.
+           ============================================================ -->
+      <div class="loc-xe" id="loc-xe" hidden>
+        <label class="loc-xe__nhan" for="o-loc-xe">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-xe"></use></svg>
+          Lọc theo xe
+        </label>
+        <select class="o-chon loc-xe__o" id="o-loc-xe" aria-label="Chọn xe để lọc chuyến">
+          <option value="">Tất cả các xe</option>
+        </select>
+        <button class="nut nut--vien nut--nho" type="button" id="nut-xoa-loc-xe" hidden>
+          Bỏ lọc
+        </button>
+        <span class="chu-mo chu-nho loc-xe__so" id="loc-xe-so"></span>
+      </div>
+
+      <!-- ============================================================
            BẢNG DỮ LIỆU CHUYẾN
            ============================================================ -->
       <section class="the the--goon">

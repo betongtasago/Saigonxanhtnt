@@ -193,3 +193,53 @@
     font-size: 0.74rem;
   }
 }
+
+/* ---------------------------------------------------------------------
+   LỌC THEO XE (tab Chi tiết chuyến)
+   Cùng bộ màu, cùng kiểu ô với các trang danh mục khác.
+   --------------------------------------------------------------------- */
+.loc-xe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--mau-vien);
+  border-radius: 10px;
+  background: var(--mau-nen);
+}
+
+.loc-xe__nhan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--mau-chu-mo);
+  white-space: nowrap;
+}
+
+.loc-xe__nhan .bieu-tuong {
+  width: 15px;
+  height: 15px;
+  color: var(--mau-chinh);
+}
+
+/* Ô chọn rộng vừa đủ cho biển số, không kéo giãn hết hàng */
+.loc-xe__o {
+  width: auto;
+  min-width: 210px;
+  max-width: 100%;
+}
+
+.loc-xe__so {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .loc-xe { gap: 6px; }
+  .loc-xe__o { min-width: 0; flex: 1 1 160px; }
+  .loc-xe__so { margin-left: 0; width: 100%; }
+}

@@ -7,11 +7,15 @@
 // HTML — chính nó tạo nút và gắn vào cuối <body>.
 // =====================================================================
 
-/** Chỉ số px cuộn xuống trước khi nút hiện. */
+/** Số đơn hàng tối thiểu để nút hiện ra. Dưới mức này trang không đủ dài. */
+const SO_DON_TOI_THIEU = 10;
+
+/** Chỉ số px cuộn xuống trước khi nút hiện (bổ sung, không thay thế điều kiện số đơn). */
 const NGUONG_HIEN = 500;
 
 /**
  * Bật nút lên đầu trang cho trang hiện tại.
+ * Điều kiện hiện: số đơn hàng hiển thị > 10 VÀ đã cuộn xuống quá 500px.
  * Gọi một lần khi trang chạy xong; an toàn nếu gọi lại (không tạo đôi).
  */
 export function batNutLenDauTrang() {
@@ -50,15 +54,31 @@ export function batNutLenDauTrang() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  // Ẩn/hiện theo vị trí cuộn.
+  // Đếm số dòng trong bảng đơn (bảng id="bang-don").
+  const demSoDon = () => {
+    const bang = document.getElementById('bang-don');
+    if (!bang) return 0;
+    return bang.querySelectorAll('tbody tr').length;
+  };
+
+  // Ẩn/hiện theo số đơn và vị trí cuộn.
   const capNhat = () => {
+    const duDon = demSoDon() > SO_DON_TOI_THIEU;
     const daCuonDu =
       window.scrollY > NGUONG_HIEN &&
       document.documentElement.scrollHeight > window.innerHeight + 200;
-    nut.classList.toggle('nut-len-dau--hien', daCuonDu);
+    nut.classList.toggle('nut-len-dau--hien', duDon && daCuonDu);
   };
   window.addEventListener('scroll', capNhat, { passive: true });
   window.addEventListener('resize', capNhat, { passive: true });
+
+  // Bảng đơn được vẽ lại (tìm kiếm, đổi tab) sau khi trang chạy: theo dõi
+  // các thay đổi trong tbody để đếm lại số đơn, không cần sửa trang.
+  const bang = document.getElementById('bang-don');
+  if (bang) {
+    const observer = new MutationObserver(capNhat);
+    observer.observe(bang, { childList: true, subtree: true });
+  }
 
   document.body.appendChild(nut);
   capNhat();

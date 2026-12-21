@@ -780,6 +780,7 @@ function khoiTaoChonDon() {
   chonDon.capNhatSoCot();
   const khung = o.bangDon.closest('.khung-bang');
   (khung || o.bangDon.parentElement).before(chonDon.nut);
+  (khung || o.bangDon.parentElement).before(chonDon.nutTatCa);
 }
 
 function veDong(don) {
@@ -1654,6 +1655,7 @@ function khoiTaoChonPhieu() {
   chonPhieu.capNhatSoCot();
   const khung = o.bangPhieuCuaDon.closest('.khung-bang');
   (khung || o.bangPhieuCuaDon.parentElement).before(chonPhieu.nut);
+  (khung || o.bangPhieuCuaDon.parentElement).before(chonPhieu.nutTatCa);
 }
 
 /**

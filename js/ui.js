@@ -541,6 +541,24 @@ export function taoChonXoa({ bang, soCot, chayXoa, tenDonVi, nhanNut = 'Xóa đ�
   nut.appendChild(bieuTuong('ico-xoa'));
   nut.appendChild(el('span', {}, ' ' + nhanNut));
 
+  // Nút "Chọn tất cả / Bỏ chọn tất cả" cạnh nút xóa.
+  const nutTatCa = el('button', {
+    type: 'button',
+    class: 'nut nut--chon-tat-ca',
+    title: 'Chọn tất cả các dòng đang hiển thị',
+  });
+  nutTatCa.appendChild(el('span', {}, 'Chọn tất cả'));
+  const capNhatNutTatCa = () => {
+    const cacDong = cacHopDong().filter((h) => !h.disabled);
+    const daTich = cacDong.filter((h) => h.checked).length;
+    const het = cacDong.length > 0 && daTich === cacDong.length;
+    nutTatCa.hidden = cacDong.length === 0;
+    xoaCon(nutTatCa);
+    nutTatCa.appendChild(
+      el('span', {}, het ? 'Bỏ chọn tất cả' : 'Chọn tất cả (' + daTich + '/' + cacDong.length + ')')
+    );
+  };
+
   const capNhat = () => {
     nut.hidden = daChon.size === 0;
     if (!nut.hidden) {
@@ -548,6 +566,7 @@ export function taoChonXoa({ bang, soCot, chayXoa, tenDonVi, nhanNut = 'Xóa đ�
       nut.appendChild(bieuTuong('ico-xoa'));
       nut.appendChild(el('span', {}, ' ' + soVN(daChon.size) + ' — ' + nhanNut));
     }
+    capNhatNutTatCa();
   };
 
   const cacHopDong = () =>
@@ -658,7 +677,19 @@ export function taoChonXoa({ bang, soCot, chayXoa, tenDonVi, nhanNut = 'Xóa đ�
     if (ok && typeof sauKhiXoa === 'function') await sauKhiXoa(ok);
   });
 
-  return { oChon, capNhatSoCot, nut, capNhatTatCa, sauKhiVeLai };
+  nutTatCa.addEventListener('click', () => {
+    const cacDong = cacHopDong().filter((h) => !h.disabled);
+    const daTich = cacDong.filter((h) => h.checked).length;
+    const het = cacDong.length > 0 && daTich === cacDong.length;
+    for (const h of cacDong) {
+      if (h.checked === !het) continue;
+      h.checked = !het;
+      h.dispatchEvent(new Event('change'));
+    }
+    capNhat();
+  });
+
+  return { oChon, capNhatSoCot, nut, nutTatCa, capNhatTatCa, sauKhiVeLai };
 }
 export function dongTrong(bang, soCot, noiDung) {
   const tbody = bang.querySelector('tbody') || bang;

@@ -1429,6 +1429,24 @@ input[type='checkbox'] {
 }
 .tich-dong:disabled { cursor: not-allowed; opacity: 0.35; }
 
+/* Checkbox to hơn, dễ bấm (ô chọn dòng / chọn tất cả) */
+.o-chon__cot,
+th.o-chon__cot { text-align: center; }
+.tich-dong {
+  width: 18px;
+  height: 18px;
+  accent-color: #b91c1c;
+  cursor: pointer;
+}
+
+/* Nút "Chọn tất cả" cạnh nút "Xóa đã chọn" */
+.nut--chon-tat-ca {
+  margin-right: 6px;
+  background: #fff;
+  border: 1px solid var(--mau-vien, #d0d5dd);
+}
+.nut--chon-tat-ca[hidden] { display: none; }
+
 /* Nút "Xóa đã chọn" hiện phía trên bảng khi có dòng được tích */
 .nut--xoa-chon {
   margin: 0 0 var(--khoang);

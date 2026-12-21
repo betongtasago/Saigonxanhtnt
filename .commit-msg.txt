@@ -1,0 +1,8 @@
+Them sql/30 va FK don_goc_id bi thieu tren database
+
+- Phat hien 21/12: don_hang_don_goc_id_fkey khong ton tai trong DB that (test insert voi id chet van thanh cong), du sql/09 khai bao
+- sql/30: don soc du lieu mo co (don_goc_id tro toi id da mat -> set null + ghi chu), roi add lai constraint on delete set null
+- Da xoa PS0001, PS0002 qua UI app (trang_thai='xoa', nhat ky ghi du)
+
+Co-authored-by: Perch <perch@users.noreply.github.com>
+Made-with: Perch

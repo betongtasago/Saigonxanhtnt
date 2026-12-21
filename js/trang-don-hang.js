@@ -801,7 +801,36 @@ function moTaLocDon(loc) {
   return phan;
 }
 
+// ---------------------------------------------------------------------
+// CHỐNG TẢI BẢNG LIÊN TỤC (yêu cầu 21/12/2026)
+//
+// F5 nhiều lần, bấm Tìm liên tục hay đổi tab nhanh đều sinh nhiều lần
+// gọi veBang gần như cùng lúc. Mỗi lần gọi là một truy vấn lên mạng:
+// mạng chậm sẽ chồng chất yêu cầu, bảng nháy tới lui và kết quả có thể
+// về lộn xộn (câu hỏi chậm hơn trả về sau).
+//
+// Cách chặn: một lần tải đang chạy thì các lần gọi sau bị bỏ qua.
+// Bảng luôn theo điều kiện lọc đang có tại lúc bấm, nên bỏ lần gọi dư
+// không làm mất thông tin gì.
+// ---------------------------------------------------------------------
+let dangVeBang = false;   // có một lần vẽ bảng đang chạy hay không
+
+/** Vẽ bảng đơn hàng; đang có lần vẽ khác chạy thì bỏ qua lần này. */
 async function veBang() {
+  if (dangVeBang) return;
+  dangVeBang = true;
+  if (o.nutTaiLai) o.nutTaiLai.disabled = true;
+
+  try {
+    return await veBangThat();
+  } finally {
+    dangVeBang = false;
+    if (o.nutTaiLai) o.nutTaiLai.disabled = false;
+  }
+}
+
+/** Phần vẽ bảng thật — veBang ở trên chỉ là lớp chặn gọi trùng. */
+async function veBangThat() {
   const loc = layLocDon();
   const kq = await docDanhSachDonHang(loc);
 

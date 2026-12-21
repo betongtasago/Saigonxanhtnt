@@ -4,7 +4,7 @@
 --
 -- Cấp bền: R3 / R7 / R14 / R28 (mác cường độ ở 3, 7, 14, 28 ngày —
 --           TCVN 3118:2015).
--- Phụ gia chống thấm: B4, B6, B8, B10, B12, W4, W6, W8W, W10, W12.
+-- Phụ gia chống thấm: B4, B6, B8, B10, B12, W4, W6, W8, W10, W12.
 --
 -- Đây là 2 giá trị NGƯỜI DÙNG CHỌN TAY khi lập đơn / cấp hàng (không
 -- suy ra từ danh mục mác). Mã mác hiển thị sẽ tự GỘP theo quy tắc:

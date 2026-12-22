@@ -9,9 +9,9 @@
 //   tên công ty + công trình + địa chỉ nhận bê tông, mã mác, độ sụt,
 //   khối lượng, loại bơm, thời gian cấp, tên NV giao nhận.
 //
-// Nút "Xuất Excel" tạo file .xlsx GỌN theo đúng các cột trên bảng (9 cột):
+// Nút "Xuất Excel" tạo file .xlsx GỌN theo đúng các cột trên bảng (10 cột):
 // STT, tên công ty, công trình/địa chỉ nhận bê tông, mã mác, độ sụt,
-// khối lượng, loại bơm, thời gian cấp, NV giao nhận; kèm TỔNG CỘNG NGÀY
+// hạng mục, khối lượng, loại bơm, thời gian cấp, NV giao nhận; kèm TỔNG CỘNG NGÀY
 // và hai cột chữ ký. Không cài thư viện: file .xlsx là một file zip chứa
 // XML, phần cuối file này tự đóng gói bằng deflate của trình duyệt.
 // =====================================================================
@@ -213,6 +213,8 @@ function veChiSo() {
 const COT = [
   { nhan: 'Công ty / Công trình', canTrai: true },
   { nhan: 'Mã mác', canTrai: true },
+  { nhan: 'Độ sụt', giua: true },
+  { nhan: 'Hạng mục', canTrai: true },
   { nhan: 'Lũy kế khối lượng', giua: true },
   { nhan: 'Loại bơm', giua: true },
   { nhan: 'Thời gian cấp', giua: true },
@@ -344,6 +346,8 @@ function dungDong(duLieu, timKiem) {
     dong.push([
       oMotaKy(p, tenCty),
       lietKe(n.p, (x) => x.ma_mac),
+      lietKe(n.p, (x) => x.do_sut),
+      lietKe(n.p, (x) => x.hang_muc),
       oKL,
       nhanLoaiBom(p.loai_bom) !== '—' ? lietKe(n.p, (x) => nhanLoaiBom(x)) : '—',
       thoiGianHien,
@@ -353,7 +357,7 @@ function dungDong(duLieu, timKiem) {
 
   return {
     dong,
-    tongDong: ['Tổng', '', soVN(tongKhoiLuong), '', '', ''],
+    tongDong: ['Tổng', '', '', '', soVN(tongKhoiLuong), '', '', ''],
   };
 }
 
@@ -625,7 +629,7 @@ function batDauRealtime() {
 
 /**
  * tenCoT: đúng các cột anh yêu cầu, theo thứ tự từ trái sang phải.
- * Cột đầu là STT (đánh số thứ tự chuyến trong ngày) nên tổng cộng 9 cột.
+ * Cột đầu là STT (đánh số thứ tự chuyến trong ngày) nên tổng cộng 10 cột.
  */
 const TIEU_DE_MAU = [
   'STT',
@@ -633,6 +637,7 @@ const TIEU_DE_MAU = [
   'CÔNG TRÌNH / ĐỊA CHỈ NHẬN BÊ TÔNG',
   'MÃ MÁC',
   'ĐỘ SỤT',
+  'HẠNG MỤC',
   'KHỐI LƯỢNG (m3)',
   'LOẠI BƠM',
   'THỜI GIAN CẤP',
@@ -646,7 +651,7 @@ const SO_COT = TIEU_DE_MAU.length;
  * Cột chứa SỐ: STT, mã mác, độ sụt, khối lượng, loại bơm — đặt canh giữa.
  * Các cột chữ (công ty, công trình, thời gian, NV giao nhận) canh trái.
  */
-const COT_SO = [1, 4, 5, 6, 7];
+const COT_SO = [1, 4, 5, 7, 8];
 
 /** Ten cong ty in o dau bao cao. */
 const TEN_CONG_TY_HANG = 'CÔNG TY CỔ PHẦN ĐẦU TƯ TSG TNT';
@@ -654,7 +659,7 @@ const TEN_CONG_TY_HANG = 'CÔNG TY CỔ PHẦN ĐẦU TƯ TSG TNT';
 /**
  * Xuat file XLSX cho ngay dang chon.
  * Chi xuat phiieu KHONG huy. Tong cong ngay = tong khoi luong cac phieu
- * trong ngay. File gom 9 cot dung theo cac cot anh yeu cau.
+ * trong ngay. File gom 10 cot dung theo cac cot anh yeu cau.
  */
 async function xuatExcel() {
   if (!tt.daTaiLanDau) {
@@ -720,9 +725,9 @@ async function dungFileXlsx(ngay, cacPhieu) {
   // --- TỔNG CỘNG NGÀY ---
   const tongNgay = cacPhieu.reduce((s, p) => s + Number(p.luong_xuat || 0), 0);
   rows.push(r([
-    { col: 1, colspan: 5, value: 'TỔNG CỘNG NGÀY', kien: 4, can: 'giua' },
-    { col: 6, value: soBang(tongNgay), kien: 4, can: 'phai' },
-    { col: 7, colspan: 3, value: '', kien: 4 },
+    { col: 1, colspan: 6, value: 'TỔNG CỘNG NGÀY', kien: 4, can: 'giua' },
+    { col: 7, value: soBang(tongNgay), kien: 4, can: 'phai' },
+    { col: 8, colspan: 3, value: '', kien: 4 },
   ]));
 
   rows.push(r([]));   // dòng trống tách chữ ký
@@ -750,7 +755,7 @@ async function dungFileXlsx(ngay, cacPhieu) {
 }
 
 /**
- * Cac dong du lieu cho ngay: moi chuyen mot dong, dung 9 cot.
+ * Cac dong du lieu cho ngay: moi chuyen mot dong, dung 10 cot.
  * Cot "Công trình / địa chỉ nhận bê tông" gộp công trình và địa chỉ
  * trong cùng một ô xuống dòng cho gọn, giống bảng trên màn hình.
  */
@@ -765,6 +770,7 @@ function cacDongDuLieu(cacPhieu) {
       congTrinh,                                      // CÔNG TRÌNH / ĐỊA CHỈ
       p.ma_mac || '',                                 // MÃ MÁC
       p.do_sut || '',                                 // ĐỘ SỤT
+      p.hang_muc || '',                               // HẠNG MỤC
       soBang(p.luong_xuat),                           // KHỐI LƯỢNG
       phanLoai(p.loai_bom),                           // LOẠI BƠM
       thoiGianCapNgay(p),                            // THỜI GIAN CẤP (Excel cần ngày)
@@ -1057,9 +1063,9 @@ async function dongGoiZipXlsx(rows) {
     '</cellXfs>' +
     '</styleSheet>';
 
-  // Do rong cot theo noi dung (9 cot: STT, cong ty, cong trinh/dia chi,
-  // ma mac, do sut, khoi luong, loai bom, thoi gian cap, NV giao nhan).
-  const doRong = [6, 30, 36, 10, 9, 13, 11, 26, 20];
+  // Do rong cot theo noi dung (10 cot: STT, cong ty, cong trinh/dia chi,
+  // ma mac, do sut, hang muc, khoi luong, loai bom, thoi gian cap, NV giao nhan).
+  const doRong = [6, 30, 36, 10, 9, 18, 13, 11, 26, 20];
   const cotXml = doRong.map((w, i) =>
     `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
 

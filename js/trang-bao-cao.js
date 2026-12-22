@@ -213,7 +213,6 @@ function veChiSo() {
 const COT = [
   { nhan: 'Công ty / Công trình', canTrai: true },
   { nhan: 'Mã mác', canTrai: true },
-  { nhan: 'Số chuyến', giua: true },
   { nhan: 'Lũy kế khối lượng', giua: true },
   { nhan: 'Loại bơm', giua: true },
   { nhan: 'Thời gian cấp', giua: true },
@@ -322,9 +321,6 @@ function dungDong(duLieu, timKiem) {
 
     const oKL = el('div');
     oKL.textContent = soVN(n.tong) + ' ' + n.donVi;
-    oKL.appendChild(
-      el('div', { class: 'chu-mo chu-nho' }, n.p.length + ' chuyến cộng dồn')
-    );
 
     // Tên công ty bấm được: hiện danh sách chuyến đã cấp cho công ty đó.
     const tenCty = el(
@@ -348,7 +344,6 @@ function dungDong(duLieu, timKiem) {
     dong.push([
       oMotaKy(p, tenCty),
       lietKe(n.p, (x) => x.ma_mac),
-      String(n.p.length),
       oKL,
       nhanLoaiBom(p.loai_bom) !== '—' ? lietKe(n.p, (x) => nhanLoaiBom(x)) : '—',
       thoiGianHien,
@@ -358,7 +353,7 @@ function dungDong(duLieu, timKiem) {
 
   return {
     dong,
-    tongDong: ['Tổng', '', soVN(dong.reduce((s, d) => s + Number(d[2]), 0)), soVN(tongKhoiLuong), '', '', ''],
+    tongDong: ['Tổng', '', soVN(tongKhoiLuong), '', '', ''],
   };
 }
 
@@ -885,9 +880,12 @@ function sheetXml(rows) {
         cells.push(`<c r="${oA1(rowSo, cot)}" s="${styleId}"${colspan}><v>${xmlS(giaTri)}</v></c>`);
       } else {
         // WrapText dat trong style; o day tach thanh nhieu <t> cho Excel.
-        const t = xuongDong
-          ? giaTri.split('\n').map((doan) => `<t xml:space="preserve">${xmlS(doan)}</t>`).join('')
-          : `<t xml:space="preserve">${xmlS(giaTri)}</t>`;
+        // Chuong trinh con chi duoc phep CO MOT <t> trong <is>. O co nhieu
+        // dong chu (cong trinh \n dia chi) thi xuong dong bang ky tu CR
+        // (ascii 13, hien thanh xuong dong trong Excel) trong CUNG mot <t>:
+        // dung ca Excel lan openpyxl, khong can run <r> trong <is>.
+        const noiDung = giaTri.replace(/\r\n|\n/g, '\r');
+        const t = `<t xml:space="preserve">${xmlS(noiDung)}</t>`;
         cells.push(`<c r="${oA1(rowSo, cot)}" s="${styleId}"${colspan} t="inlineStr"><is>${t}</is></c>`);
       }
       cot += c.colspan || 1;

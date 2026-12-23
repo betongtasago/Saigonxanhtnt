@@ -12,6 +12,8 @@
 import { supabase } from './supabase-client.js';
 import { docSo } from './doc-so.js';
 import { tit } from './am-thanh.js';
+import { docCoNho, xoaCacheTheoDau } from './bo-nho.js';
+import { luuTru } from './nen-tang.js';
 
 // ---------------------------------------------------------------------
 // Tiện ích nội bộ
@@ -110,8 +112,19 @@ export function dichLoiDb(error, viecDangLam = '') {
  * nó chứa tên ràng buộc, ví dụ "phieu_so_phieu_key" hay "phieu_pkey".
  * Đoán qua bản dịch là đoán mò, và đoán sai ở đây làm mất phiếu.
  */
-async function chay(truyVan, viecDangLam) {
+async function chay(truyVan, viecDangLam, { choToiDaMs = 20000 } = {}) {
+  let dieuKhien = null;
+  let henGio = null;
+
   try {
+    // Cắt yêu cầu treo quá lâu (mạng chập chờn): người dùng nhận thông
+    // báo rõ ràng thay vì chờ mãi. Chỉ dùng khi builder hỗ trợ abortSignal.
+    if (typeof truyVan?.abortSignal === 'function' && typeof AbortController !== 'undefined') {
+      dieuKhien = new AbortController();
+      truyVan = truyVan.abortSignal(dieuKhien.signal);
+      henGio = setTimeout(() => dieuKhien.abort(), choToiDaMs);
+    }
+
     const { data, error } = await truyVan;
     if (error) {
       return {
@@ -124,13 +137,18 @@ async function chay(truyVan, viecDangLam) {
     }
     return { ok: true, data, loi: '', ma: '', tho: '' };
   } catch (e) {
+    const biHuy = e?.name === 'AbortError' || dieuKhien?.signal?.aborted === true;
     return {
       ok: false,
       data: null,
-      loi: dichLoiDb(e, viecDangLam),
-      ma: e?.code || '',
-      tho: e?.message || '',
+      loi: biHuy
+        ? 'Máy chủ trả lời chậm. Kiểm tra mạng rồi thử lại.'
+        : dichLoiDb(e, viecDangLam),
+      ma: biHuy ? 'TIMEOUT' : (e?.code || ''),
+      tho: e?.message || (biHuy ? 'AbortError' : ''),
     };
+  } finally {
+    if (henGio) clearTimeout(henGio);
   }
 }
 
@@ -244,25 +262,44 @@ export async function docDanhMuc(tenBang, { gomNgungDung = false } = {}) {
   const cauHinh = DANH_MUC[tenBang];
   if (!cauHinh) return { ok: false, data: [], loi: 'Danh mục không tồn tại: ' + tenBang };
 
-  let q = supabase.from(tenBang).select('*').order(cauHinh.sapXep, { ascending: true });
-  if (!gomNgungDung) q = q.eq('active', true);
-
-  const kq = await chay(q, 'tải danh mục ' + cauHinh.nhan);
+  const kq = await docCoNho(
+    'dm:' + tenBang + (gomNgungDung ? ':tat' : ':dung'),
+    () => {
+      let q = supabase.from(tenBang).select('*').order(cauHinh.sapXep, { ascending: true });
+      if (!gomNgungDung) q = q.eq('active', true);
+      return chay(q, 'tải danh mục ' + cauHinh.nhan);
+    },
+    { tuoiMs: 60 * 1000 }
+  );
   return { ok: kq.ok, data: kq.data || [], loi: kq.loi };
 }
 
 /** Đọc toàn bộ 5 danh mục cùng lúc, trả về object theo tên bảng. */
 export async function docTatCaDanhMuc({ gomNgungDung = false } = {}) {
   const ten = Object.keys(DANH_MUC);
-  const ketQua = await Promise.all(ten.map((t) => docDanhMuc(t, { gomNgungDung })));
 
-  const gop = {};
-  const loi = [];
-  ten.forEach((t, i) => {
-    gop[t] = ketQua[i].data;
-    if (!ketQua[i].ok) loi.push(ketQua[i].loi);
-  });
-  return { ok: loi.length === 0, data: gop, loi: loi.join(' ') };
+  const kq = await docCoNho(
+    'dm:tat_ca:' + (gomNgungDung ? 'all' : 'dung'),
+    async () => {
+      const ketQua = await Promise.all(ten.map((t) => docDanhMuc(t, { gomNgungDung })));
+
+      const gop = {};
+      const loi = [];
+      ten.forEach((t, i) => {
+        gop[t] = ketQua[i].data;
+        if (!ketQua[i].ok) loi.push(ketQua[i].loi);
+      });
+      return { ok: loi.length === 0, data: gop, loi: loi.join(' ') };
+    },
+    { tuoiMs: 60 * 1000 }
+  );
+
+  let duLieu = kq.data;
+  if (!duLieu) {
+    duLieu = {};
+    for (const t of ten) duLieu[t] = [];
+  }
+  return { ok: kq.ok, data: duLieu, loi: kq.loi || '' };
 }
 
 /** Thêm mới một mục danh mục. */
@@ -283,6 +320,7 @@ export async function themDanhMuc(tenBang, duLieu) {
     supabase.from(tenBang).insert(sach).select().single(),
     'thêm ' + cauHinh.nhan
   );
+  if (kq.ok) xoaCacheTheoDau('dm:');
   return kemAmThanh(kq);
 }
 
@@ -304,6 +342,7 @@ export async function suaDanhMuc(tenBang, id, duLieu) {
     supabase.from(tenBang).update(sach).eq('id', id).select().single(),
     'sửa ' + cauHinh.nhan
   );
+  if (kq.ok) xoaCacheTheoDau('dm:');
   return kemAmThanh(kq);
 }
 
@@ -315,12 +354,12 @@ export async function doiTrangThaiDanhMuc(tenBang, id, active) {
   const cauHinh = DANH_MUC[tenBang];
   if (!cauHinh) return { ok: false, data: null, loi: 'Danh mục không tồn tại: ' + tenBang };
 
-  return kemAmThanh(
-    await chay(
-      supabase.from(tenBang).update({ active }).eq('id', id).select().single(),
-      active ? 'dùng lại ' + cauHinh.nhan : 'ngừng dùng ' + cauHinh.nhan
-    )
+  const kq = await chay(
+    supabase.from(tenBang).update({ active }).eq('id', id).select().single(),
+    active ? 'dùng lại ' + cauHinh.nhan : 'ngừng dùng ' + cauHinh.nhan
   );
+  if (kq.ok) xoaCacheTheoDau('dm:');
+  return kemAmThanh(kq);
 }
 
 /**
@@ -339,6 +378,7 @@ export async function xoaDanhMuc(tenBang, id) {
     tit('tho');
     return { ok: false, data: null, loi: 'Không xóa được mục này. Có thể bạn không có quyền.', ma: '', tho: '' };
   }
+  if (kq.ok) xoaCacheTheoDau('dm:');
   return kemAmThanh(kq, { xoa: true });
 }
 
@@ -409,12 +449,12 @@ export async function suaHoSo(id, thayDoi) {
   if (choPhep.ho_ten === '') {
     return { ok: false, data: null, loi: 'Họ tên không được để trống.' };
   }
-  return kemAmThanh(
-    await chay(
-      supabase.from('profiles').update(choPhep).eq('id', id).select().single(),
-      'cập nhật tài khoản'
-    )
+  const kq = await chay(
+    supabase.from('profiles').update(choPhep).eq('id', id).select().single(),
+    'cập nhật tài khoản'
   );
+  if (kq.ok) xoaCacheTheoDau('hoso:');
+  return kemAmThanh(kq);
 }
 
 // =====================================================================
@@ -511,7 +551,10 @@ export async function xoaTaiKhoan(userId) {
       return { ok: false, data: null, loi: 'Không tìm thấy tài khoản này.' };
     }
   }
-  if (kq.ok) tit('xoa');
+  if (kq.ok) {
+    tit('xoa');
+    xoaCacheTheoDau('hoso:');
+  }
   return kq;
 }
 
@@ -552,7 +595,7 @@ const KHOA_MA_MAY = 'tsgtnt.ma_may';
 
 export function docMaMay() {
   try {
-    return localStorage.getItem(KHOA_MA_MAY) || '';
+    return luuTru.doc(KHOA_MA_MAY) || '';
   } catch {
     return '';
   }
@@ -564,7 +607,9 @@ export function luuMaMay(chu) {
     return { ok: false, loi: 'Mã máy phải là một chữ cái từ A đến Z.' };
   }
   try {
-    localStorage.setItem(KHOA_MA_MAY, sach);
+    if (!luuTru.ghi(KHOA_MA_MAY, sach)) {
+      return { ok: false, loi: 'Trình duyệt chặn lưu trữ. Không đổi được mã máy.' };
+    }
     return { ok: true, loi: '' };
   } catch {
     return { ok: false, loi: 'Trình duyệt chặn lưu trữ. Không đổi được mã máy.' };
@@ -662,6 +707,7 @@ export async function taoPhieu(duLieu) {
     supabase.from('phieu').insert(sach).select().single(),
     'lưu phiếu'
   );
+  if (kq.ok) xoaCacheTheoDau('phieu:', 'dsphieu:', 'chuyen:', 'tongkl:');
   return kemAmThanh(kq);
 }
 
@@ -677,23 +723,29 @@ export async function taoPhieu(duLieu) {
  * cong_don từ view, để bản in đúng dù view chưa được tạo lại.
  */
 export async function docPhieu(id) {
-  const kq = await chay(
-    supabase.from('phieu').select('*').eq('id', id).maybeSingle(),
-    'tải phiếu'
-  );
-  if (!kq.ok || !kq.data) return kq;
+  return docCoNho(
+    'phieu:' + id,
+    async () => {
+      const kq = await chay(
+        supabase.from('phieu').select('*').eq('id', id).maybeSingle(),
+        'tải phiếu'
+      );
+      if (!kq.ok || !kq.data) return kq;
 
-  const kqCong = await chay(
-    supabase.from('v_phieu').select('cong_don').eq('id', id).maybeSingle(),
-    'tải cộng dồn'
-  );
-  return {
-    ...kq,
-    data: {
-      ...kq.data,
-      cong_don: kqCong.ok && kqCong.data ? kqCong.data.cong_don : null,
+      const kqCong = await chay(
+        supabase.from('v_phieu').select('cong_don').eq('id', id).maybeSingle(),
+        'tải cộng dồn'
+      );
+      return {
+        ...kq,
+        data: {
+          ...kq.data,
+          cong_don: kqCong.ok && kqCong.data ? kqCong.data.cong_don : null,
+        },
+      };
     },
-  };
+    { chiKhiMatMang: true }
+  );
 }
 
 /**
@@ -748,6 +800,7 @@ export async function capNhatPhieu(id, duLieu, versionMongDoi) {
 
   if (sach.trang_thai === 'huy') tit('xoa');
   else tit('ok');
+  xoaCacheTheoDau('phieu:', 'dsphieu:', 'chuyen:', 'tongkl:');
   return { ok: true, data: data[0], loi: '', ma: '', xungDot: false };
 }
 
@@ -777,6 +830,7 @@ export async function xoaPhieu(id) {
     tit('tho');
     return { ok: false, data: null, loi: 'Không xóa được phiếu. Có thể bạn không có quyền.', ma: '', tho: '' };
   }
+  if (kq.ok) xoaCacheTheoDau('phieu:', 'dsphieu:', 'chuyen:', 'tongkl:');
   return kemAmThanh(kq, { xoa: true });
 }
 
@@ -793,37 +847,57 @@ export async function chotPhieu(id, versionMongDoi) {
  *         trangThai, timKiem, gioiHan }
  */
 export async function docDanhSachPhieu(loc = {}) {
-  let q = supabase.from('v_phieu').select('*');
+  const khoa =
+    'dsphieu:' +
+    JSON.stringify({
+      tuNgay: loc.tuNgay || '',
+      denNgay: loc.denNgay || '',
+      khachHangId: loc.khachHangId || '',
+      congTrinhId: loc.congTrinhId || '',
+      macId: loc.macId || '',
+      taiXeId: loc.taiXeId || '',
+      trangThai: loc.trangThai || '',
+      timKiem: loc.timKiem || '',
+      gioiHan: loc.gioiHan || '',
+    });
 
-  if (loc.tuNgay) q = q.gte('ngay_giao', loc.tuNgay);
-  if (loc.denNgay) q = q.lte('ngay_giao', loc.denNgay);
-  if (loc.khachHangId) q = q.eq('khach_hang_id', loc.khachHangId);
-  if (loc.congTrinhId) q = q.eq('cong_trinh_id', loc.congTrinhId);
-  if (loc.macId) q = q.eq('mac_be_tong_id', loc.macId);
-  if (loc.taiXeId) q = q.eq('tai_xe_id', loc.taiXeId);
-  if (loc.trangThai) q = q.eq('trang_thai', loc.trangThai);
+  return docCoNho(
+    khoa,
+    () => {
+      let q = supabase.from('v_phieu').select('*');
 
-  if (loc.timKiem) {
-    // Tìm theo số phiếu, khách hàng, công trình, biển số, tài xế
-    const tu = String(loc.timKiem).trim().replace(/[%,]/g, '');
-    if (tu) {
-      q = q.or(
-        [
-          'so_phieu.ilike.%' + tu + '%',
-          'khach_hang_ten.ilike.%' + tu + '%',
-          'cong_trinh_ten.ilike.%' + tu + '%',
-          'so_xe.ilike.%' + tu + '%',
-          'tai_xe_ten.ilike.%' + tu + '%',
-        ].join(',')
-      );
-    }
-  }
+      if (loc.tuNgay) q = q.gte('ngay_giao', loc.tuNgay);
+      if (loc.denNgay) q = q.lte('ngay_giao', loc.denNgay);
+      if (loc.khachHangId) q = q.eq('khach_hang_id', loc.khachHangId);
+      if (loc.congTrinhId) q = q.eq('cong_trinh_id', loc.congTrinhId);
+      if (loc.macId) q = q.eq('mac_be_tong_id', loc.macId);
+      if (loc.taiXeId) q = q.eq('tai_xe_id', loc.taiXeId);
+      if (loc.trangThai) q = q.eq('trang_thai', loc.trangThai);
 
-  q = q.order('ngay_giao', { ascending: false }).order('so_thu_tu', { ascending: false });
+      if (loc.timKiem) {
+        // Tìm theo số phiếu, khách hàng, công trình, biển số, tài xế
+        const tu = String(loc.timKiem).trim().replace(/[%,]/g, '');
+        if (tu) {
+          q = q.or(
+            [
+              'so_phieu.ilike.%' + tu + '%',
+              'khach_hang_ten.ilike.%' + tu + '%',
+              'cong_trinh_ten.ilike.%' + tu + '%',
+              'so_xe.ilike.%' + tu + '%',
+              'tai_xe_ten.ilike.%' + tu + '%',
+            ].join(',')
+          );
+        }
+      }
 
-  if (loc.gioiHan) q = q.limit(loc.gioiHan);
+      q = q.order('ngay_giao', { ascending: false }).order('so_thu_tu', { ascending: false });
 
-  return chay(q, 'tải danh sách phiếu');
+      if (loc.gioiHan) q = q.limit(loc.gioiHan);
+
+      return chay(q, 'tải danh sách phiếu');
+    },
+    { chiKhiMatMang: true }
+  );
 }
 
 /**
@@ -834,13 +908,18 @@ export async function docDanhSachPhieu(loc = {}) {
 export async function tongKhoiLuong({ tuNgay, denNgay } = {}) {
   if (!tuNgay || !denNgay) return { ok: false, data: null, loi: 'Thiếu khoảng ngày.', ma: '', tho: '' };
 
-  return chay(
-    supabase
-      .from('v_tong_hop_theo_ngay')
-      .select('ngay_giao, so_chuyen, tong_khoi_luong')
-      .gte('ngay_giao', tuNgay)
-      .lte('ngay_giao', denNgay),
-    'tính lũy kế khối lượng'
+  return docCoNho(
+    'tongkl:' + tuNgay + ':' + denNgay,
+    () =>
+      chay(
+        supabase
+          .from('v_tong_hop_theo_ngay')
+          .select('ngay_giao, so_chuyen, tong_khoi_luong')
+          .gte('ngay_giao', tuNgay)
+          .lte('ngay_giao', denNgay),
+        'tính lũy kế khối lượng'
+      ),
+    { chiKhiMatMang: true }
   );
 }
 
@@ -967,9 +1046,9 @@ export async function taoDonHang(duLieu) {
   if (loiKiemTra) return { ok: false, data: null, loi: loiKiemTra, ma: '' };
   sach.khoi_luong = Number(sach.khoi_luong);
 
-  return kemAmThanh(
-    await chay(supabase.from('don_hang').insert(sach).select().single(), 'lưu đơn hàng')
-  );
+  const kq = await chay(supabase.from('don_hang').insert(sach).select().single(), 'lưu đơn hàng');
+  if (kq.ok) xoaCacheTheoDau('dsdon:', 'dmdon:');
+  return kemAmThanh(kq);
 }
 
 /**
@@ -992,9 +1071,9 @@ export async function taoNhanhCongTrinh({ ten, khachHangId, diaDiem, soKm }) {
   }
   if (!sach.ten) return { ok: false, data: null, loi: 'Chưa nhập tên công trình.', ma: '' };
 
-  return kemAmThanh(
-    await chay(supabase.from('cong_trinh').insert(sach).select().single(), 'thêm công trình')
-  );
+  const kq = await chay(supabase.from('cong_trinh').insert(sach).select().single(), 'thêm công trình');
+  if (kq.ok) xoaCacheTheoDau('dm:');
+  return kemAmThanh(kq);
 }
 
 /**
@@ -1039,17 +1118,33 @@ const COT_CHUYEN =
   'trang_thai, don_hang_id, created_at';
 
 export async function docDanhSachChuyen(loc = {}) {
-  let q = supabase.from('phieu').select(COT_CHUYEN);
+  const khoa =
+    'chuyen:' +
+    JSON.stringify({
+      tuNgay: loc.tuNgay || '',
+      denNgay: loc.denNgay || '',
+      taiXeId: loc.taiXeId || '',
+      trangThai: loc.trangThai || '',
+      gioiHan: loc.gioiHan || '',
+    });
 
-  if (loc.tuNgay) q = q.gte('ngay_giao', loc.tuNgay);
-  if (loc.denNgay) q = q.lte('ngay_giao', loc.denNgay);
-  if (loc.taiXeId) q = q.eq('tai_xe_id', loc.taiXeId);
-  if (loc.trangThai) q = q.eq('trang_thai', loc.trangThai);
+  return docCoNho(
+    khoa,
+    () => {
+      let q = supabase.from('phieu').select(COT_CHUYEN);
 
-  q = q.order('ngay_giao', { ascending: false }).order('created_at', { ascending: false });
-  if (loc.gioiHan) q = q.limit(loc.gioiHan);
+      if (loc.tuNgay) q = q.gte('ngay_giao', loc.tuNgay);
+      if (loc.denNgay) q = q.lte('ngay_giao', loc.denNgay);
+      if (loc.taiXeId) q = q.eq('tai_xe_id', loc.taiXeId);
+      if (loc.trangThai) q = q.eq('trang_thai', loc.trangThai);
 
-  return chay(q, 'tải dữ liệu chuyến');
+      q = q.order('ngay_giao', { ascending: false }).order('created_at', { ascending: false });
+      if (loc.gioiHan) q = q.limit(loc.gioiHan);
+
+      return chay(q, 'tải dữ liệu chuyến');
+    },
+    { chiKhiMatMang: true }
+  );
 }
 
 
@@ -1137,6 +1232,7 @@ export async function taoPhiieuCan(duLieu) {
     'lập phiếu cân'
   );
   if (!kq.ok) return kq;
+  xoaCacheTheoDau('dsdon:');
   return kemAmThanh(kq);
 }
 
@@ -1154,6 +1250,7 @@ export async function suaPhiieuCan(id, duLieu) {
     'cập nhật phiếu cân'
   );
   if (!kq.ok) return kq;
+  xoaCacheTheoDau('dsdon:');
   return kemAmThanh(kq);
 }
 
@@ -1164,6 +1261,7 @@ export async function xoaPhiieuCan(id) {
     'xóa phiếu cân'
   );
   if (!kq.ok) return kq;
+  xoaCacheTheoDau('dsdon:');
   return kemAmThanh(kq, { xoa: true });
 }
 
@@ -1206,66 +1304,88 @@ export function mapPhieuCanTheoPhieu(dsCan) {
  * Gồm cả đơn chính và đơn phát sinh; chỉ lấy các cột cần điền vào form.
  */
 export async function docDonHangDangMo({ gioiHan = 200 } = {}) {
-  return chay(
-    supabase
-      .from('don_hang')
-      .select(
-        'id, so_don, loai, don_goc_so, khach_hang_id, khach_hang_ten, cong_trinh_id, ' +
-          'cong_trinh_ten, dia_diem, hang_muc, ngay_giao, mac_be_tong_id, ma_mac, ' +
-          'mac_be_tong_ten, do_sut, don_vi, cap_ben, phu_gia, bttd, loai_bom, nv_giao_nhan'
-      )
-      .eq('trang_thai', 'moi')
-      .order('created_at', { ascending: false })
-      .limit(gioiHan),
-    'tải danh sách đơn hàng'
+  return docCoNho(
+    'dmdon:' + gioiHan,
+    () =>
+      chay(
+        supabase
+          .from('don_hang')
+          .select(
+            'id, so_don, loai, don_goc_so, khach_hang_id, khach_hang_ten, cong_trinh_id, ' +
+              'cong_trinh_ten, dia_diem, hang_muc, ngay_giao, mac_be_tong_id, ma_mac, ' +
+              'mac_be_tong_ten, do_sut, don_vi, cap_ben, phu_gia, bttd, loai_bom, nv_giao_nhan'
+          )
+          .eq('trang_thai', 'moi')
+          .order('created_at', { ascending: false })
+          .limit(gioiHan),
+        'tải danh sách đơn hàng'
+      ),
+    { chiKhiMatMang: true }
   );
 }
 
 /** Đọc danh sách đơn hàng của một loại, mới nhất trước. */
 export async function docDanhSachDonHang(loc = {}) {
-  let q = supabase.from('don_hang').select('*');
+  const khoa =
+    'dsdon:' +
+    JSON.stringify({
+      loai: loc.loai || '',
+      gomHuy: !!loc.gomHuy,
+      ngayGiao: loc.ngayGiao || '',
+      congTy: loc.congTy || '',
+      timKiem: loc.timKiem || '',
+      gioiHan: loc.gioiHan || '',
+    });
 
-  // Join với can_xe để lấy thông tin phiếu cân (nếu có)
-  q = q.select('*, can_xe(id, so_can, khoi_luong_tong, khoi_luong_xe, phieu_id)');
+  return docCoNho(
+    khoa,
+    () => {
+      let q = supabase.from('don_hang').select('*');
 
-  if (loc.loai) q = q.eq('loai', loc.loai);
+      // Join với can_xe để lấy thông tin phiếu cân (nếu có)
+      q = q.select('*, can_xe(id, so_can, khoi_luong_tong, khoi_luong_xe, phieu_id)');
 
-  // Đơn đã hủy KHÔNG nằm trong danh sách làm việc: nó chuyển sang mục
-  // Lịch sử thao tác, nơi có thể khôi phục lại. Đơn đã "xóa" cũng vậy.
-  // Muốn lấy cả hai thì truyền gomHuy: true.
-  if (!loc.gomHuy) q = q.or('trang_thai.eq.moi,trang_thai.is.null');
+      if (loc.loai) q = q.eq('loai', loc.loai);
 
-  // Lọc đúng ngày giao (màn hình tìm đơn theo ngày).
-  if (loc.ngayGiao) q = q.eq('ngay_giao', loc.ngayGiao);
+      // Đơn đã hủy KHÔNG nằm trong danh sách làm việc: nó chuyển sang mục
+      // Lịch sử thao tác, nơi có thể khôi phục lại. Đơn đã "xóa" cũng vậy.
+      // Muốn lấy cả hai thì truyền gomHuy: true.
+      if (!loc.gomHuy) q = q.or('trang_thai.eq.moi,trang_thai.is.null');
 
-  // Lọc theo tên công ty: chứa đoạn người dùng gõ, không phân biệt hoa thường.
-  if (loc.congTy) {
-    const tu = String(loc.congTy).trim().replace(/[%,]/g, '');
-    if (tu) q = q.ilike('khach_hang_ten', '%' + tu + '%');
-  }
+      // Lọc đúng ngày giao (màn hình tìm đơn theo ngày).
+      if (loc.ngayGiao) q = q.eq('ngay_giao', loc.ngayGiao);
 
-  if (loc.timKiem) {
-    const tu = String(loc.timKiem).trim().replace(/[%,]/g, '');
-    if (tu) {
-      q = q.or(
-        [
-          'so_don.ilike.%' + tu + '%',
-          'khach_hang_ten.ilike.%' + tu + '%',
-          'cong_trinh_ten.ilike.%' + tu + '%',
-          'ma_mac.ilike.%' + tu + '%',
-        ].join(',')
-      );
-    }
-  }
+      // Lọc theo tên công ty: chứa đoạn người dùng gõ, không phân biệt hoa thường.
+      if (loc.congTy) {
+        const tu = String(loc.congTy).trim().replace(/[%,]/g, '');
+        if (tu) q = q.ilike('khach_hang_ten', '%' + tu + '%');
+      }
 
-  // Sắp theo NGÀY GIAO: mới nhất trước; cùng ngày thì đơn tạo sau trước.
-  // Danh sách luôn theo ngày như người dùng vẫn nhìn trên phiếu.
-  q = q
-    .order('ngay_giao', { ascending: false })
-    .order('created_at', { ascending: false });
-  if (loc.gioiHan) q = q.limit(loc.gioiHan);
+      if (loc.timKiem) {
+        const tu = String(loc.timKiem).trim().replace(/[%,]/g, '');
+        if (tu) {
+          q = q.or(
+            [
+              'so_don.ilike.%' + tu + '%',
+              'khach_hang_ten.ilike.%' + tu + '%',
+              'cong_trinh_ten.ilike.%' + tu + '%',
+              'ma_mac.ilike.%' + tu + '%',
+            ].join(',')
+          );
+        }
+      }
 
-  return chay(q, 'tải danh sách đơn hàng');
+      // Sắp theo NGÀY GIAO: mới nhất trước; cùng ngày thì đơn tạo sau trước.
+      // Danh sách luôn theo ngày như người dùng vẫn nhìn trên phiếu.
+      q = q
+        .order('ngay_giao', { ascending: false })
+        .order('created_at', { ascending: false });
+      if (loc.gioiHan) q = q.limit(loc.gioiHan);
+
+      return chay(q, 'tải danh sách đơn hàng');
+    },
+    { chiKhiMatMang: true }
+  );
 }
 
 /** Sửa một đơn hàng. Không gửi số đơn: trigger giữ nguyên số cũ. */
@@ -1278,9 +1398,9 @@ export async function suaDonHang(id, duLieu) {
   if (loiKiemTra) return { ok: false, data: null, loi: loiKiemTra, ma: '' };
   sach.khoi_luong = Number(sach.khoi_luong);
 
-  return kemAmThanh(
-    await chay(supabase.from('don_hang').update(sach).eq('id', id).select().single(), 'cập nhật đơn hàng')
-  );
+  const kq = await chay(supabase.from('don_hang').update(sach).eq('id', id).select().single(), 'cập nhật đơn hàng');
+  if (kq.ok) xoaCacheTheoDau('dsdon:', 'dmdon:');
+  return kemAmThanh(kq);
 }
 
 /**
@@ -1291,13 +1411,12 @@ export async function huyDonHang(id, lyDo) {
   const ly = String(lyDo || '').trim();
   if (!ly) return { ok: false, data: null, loi: 'Phải nhập lý do hủy để còn truy vết.', ma: '' };
 
-  return kemAmThanh(
-    await chay(
-      supabase.from('don_hang').update({ trang_thai: 'huy', ly_do_huy: ly }).eq('id', id).select().single(),
-      'hủy đơn hàng'
-    ),
-    { xoa: true }
+  const kq = await chay(
+    supabase.from('don_hang').update({ trang_thai: 'huy', ly_do_huy: ly }).eq('id', id).select().single(),
+    'hủy đơn hàng'
   );
+  if (kq.ok) xoaCacheTheoDau('dsdon:', 'dmdon:');
+  return kemAmThanh(kq, { xoa: true });
 }
 
 /**
@@ -1313,18 +1432,18 @@ export async function huyDonHang(id, lyDo) {
 export async function khoiPhucDonHang(id) {
   if (!id) return { ok: false, data: null, loi: 'Thiếu đơn cần khôi phục.', ma: '' };
 
-  return kemAmThanh(
-    await chay(
-      supabase
-        .from('don_hang')
-        .update({ trang_thai: 'moi', ly_do_huy: null })
-        .in('trang_thai', ['huy', 'xoa'])
-        .eq('id', id)
-        .select()
-        .single(),
-      'khôi phục đơn hàng'
-    )
+  const kq = await chay(
+    supabase
+      .from('don_hang')
+      .update({ trang_thai: 'moi', ly_do_huy: null })
+      .in('trang_thai', ['huy', 'xoa'])
+      .eq('id', id)
+      .select()
+      .single(),
+    'khôi phục đơn hàng'
   );
+  if (kq.ok) xoaCacheTheoDau('dsdon:', 'dmdon:');
+  return kemAmThanh(kq);
 }
 
 /**
@@ -1359,6 +1478,7 @@ export async function xoaDonHang(id, { han = false } = {}) {
         tho: '',
       };
     }
+    if (kq.ok) xoaCacheTheoDau('dsdon:', 'dmdon:');
     return kemAmThanh(kq, { xoa: true });
   }
 
@@ -1375,6 +1495,7 @@ export async function xoaDonHang(id, { han = false } = {}) {
     tit('tho');
     return { ok: false, data: null, loi: 'Không xóa được đơn hàng. Có thể bạn không có quyền, hoặc database chưa chạy sql/21-khoi-phuc-don.sql.', ma: '', tho: '' };
   }
+  if (kq.ok) xoaCacheTheoDau('dsdon:', 'dmdon:');
   return kemAmThanh(kq, { xoa: true });
 }
 
@@ -1390,7 +1511,10 @@ export async function taoBanSaoDonHang(idDonGoc) {
     supabase.rpc('sao_chep_don_hang', { p_id: idDonGoc }),
     'tạo đơn phát sinh'
   );
-  if (kq.ok) tit('ok');
+  if (kq.ok) {
+    tit('ok');
+    xoaCacheTheoDau('dsdon:', 'dmdon:');
+  }
   return kq;
 }
 
@@ -1508,13 +1632,19 @@ export function demChamCong(days) {
  * chấm trên lưới.
  */
 export async function docChamCongTheoThang(thang) {
-  const kq = await chay(
-    supabase
-      .from('cham_cong_tai_xe')
-      .select('*')
-      .eq('thang', thang || thangNay())
-      .order('id', { ascending: true }),
-    'tải chấm công' + (thang ? ' tháng ' + thang : '')
+  const th = thang || thangNay();
+  const kq = await docCoNho(
+    'cc:thang:' + th,
+    () =>
+      chay(
+        supabase
+          .from('cham_cong_tai_xe')
+          .select('*')
+          .eq('thang', th)
+          .order('id', { ascending: true }),
+        'tải chấm công' + (thang ? ' tháng ' + thang : '')
+      ),
+    { chiKhiMatMang: true }
   );
   return { ok: kq.ok, data: kq.data || [], loi: kq.loi };
 }
@@ -1525,13 +1655,18 @@ export async function docChamCongTheoThang(thang) {
  */
 export async function docChamCongCaNam(nam) {
   const n = String(nam || thangNay().slice(0, 4));
-  const kq = await chay(
-    supabase
-      .from('cham_cong_tai_xe')
-      .select('*')
-      .like('thang', n + '-%')
-      .order('thang', { ascending: true }),
-    'tải chấm công năm ' + n
+  const kq = await docCoNho(
+    'cc:nam:' + n,
+    () =>
+      chay(
+        supabase
+          .from('cham_cong_tai_xe')
+          .select('*')
+          .like('thang', n + '-%')
+          .order('thang', { ascending: true }),
+        'tải chấm công năm ' + n
+      ),
+    { chiKhiMatMang: true }
   );
   return { ok: kq.ok, data: kq.data || [], loi: kq.loi };
 }
@@ -1601,6 +1736,7 @@ export async function luuChamCong({ taiXeId, thang, days, ghiChu = '', soBoi = n
       .single(),
     'lưu chấm công'
   );
+  if (kq.ok) xoaCacheTheoDau('cc:');
   return kemAmThanh(kq);
 }
 
@@ -1610,6 +1746,7 @@ export async function xoaChamCong(idDong) {
     supabase.from('cham_cong_tai_xe').delete().eq('id', idDong).select('id'),
     'xóa chấm công'
   );
+  if (kq.ok) xoaCacheTheoDau('cc:');
   return kemAmThanh(kq, { xoa: true });
 }
 

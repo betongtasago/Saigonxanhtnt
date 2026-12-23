@@ -20,6 +20,8 @@
 //  2. imLang = true thì im lặng hoàn toàn (dùng trong kiểm tra tự động).
 // =====================================================================
 
+import { nenTang } from './nen-tang.js';
+
 let imLang = false;
 let context = null; // AudioContext tạo LAZY — tạo sớm sẽ bị trình duyệt suspend
 
@@ -34,6 +36,10 @@ export function batImLang(dung = true) {
  */
 export function tit(loai = 'ok') {
   if (imLang) return;
+
+  // Trong app có plugin rung: rung nhẹ kèm tiếng; trên web không làm gì.
+  nenTang.rung(loai === 'tho' ? 'nang' : 'nhe');
+
   try {
     const ctx = lamContext();
     if (!ctx) return;

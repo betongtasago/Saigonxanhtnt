@@ -1,0 +1,321 @@
+/* =====================================================================
+   css/pro.css — BẢN PRO VIP
+   Tối ưu giao diện giữa điện thoại và máy tính. Nạp SAU các file CSS
+   khác (ở cuối <head>) để ghi đè khi cần.
+
+   Nội dung:
+   1. Máy tính (≥1024px): thoáng hơn, chuột/bàn phím dễ chịu hơn.
+   2. Màn hình cảm ứng: vùng chạm ≥42px, ô nhập 16px (iOS không phóng to).
+   3. Thanh báo mất mạng / chập chờn (js/mang.js) + chấm đếm phiếu chờ.
+   4. An toàn vùng tai thỏ / thanh cử chỉ (safe-area) khi cài như app.
+   5. Tôn trọng giảm chuyển động + khi in.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. MÁY TÍNH — chuột và bàn phím
+   --------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  :root {
+    --cao-nut: 36px;
+    --cao-o-nhap: 38px;
+  }
+
+  /* Thanh cuộn luôn giữ chỗ: mở trang dài/ngắn không làm nội dung nhảy. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  .thanh-tren {
+    gap: 12px;
+    padding: 6px 24px;
+  }
+
+  .thanh-tren__logo {
+    height: 38px;
+    max-width: 120px;
+  }
+
+  .menu a {
+    padding: 0 14px;
+    font-size: 0.84rem;
+  }
+
+  .noi-dung {
+    padding: 16px 24px 28px;
+  }
+
+  .chan-trang {
+    padding: 12px 24px 18px;
+  }
+
+  .khung-thong-bao {
+    top: 58px;
+  }
+
+  /* Rê chuột trên biểu tượng nút: hiện chữ ngay cạnh (title của trình
+     duyệt vẫn còn, đây chỉ là gợi ý nhanh bằng chính title). */
+  .thanh-tren > .nut--icon {
+    transition: background-color 0.15s ease, border-color 0.15s ease,
+                box-shadow 0.15s ease, transform 0.08s ease;
+  }
+  .thanh-tren > .nut--icon:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+}
+
+/* ---------------------------------------------------------------------
+   2. MÀN HÌNH CẢM ỨNG — ngón tay thay con trỏ
+   --------------------------------------------------------------------- */
+@media (pointer: coarse) {
+  /* Nút lớn hơn để bấm một tay, kể cả khi đeo găng. */
+  .nut {
+    min-height: 42px;
+  }
+
+  .nut--icon {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+  }
+
+  .nut--nho {
+    min-height: 34px;
+  }
+
+  .nut--icon.nut--nho {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  /* Ô nhập 16px để iOS không tự phóng to trang khi chạm vào. */
+  .o-nhap,
+  .o-chon,
+  .o-textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .o-textarea {
+    min-height: 76px;
+  }
+
+  .menu a {
+    min-height: 38px;
+    padding: 0 13px;
+  }
+
+  .the__dau .nut {
+    min-height: 38px;
+  }
+
+  .tich-dong {
+    width: 20px;
+    height: 20px;
+  }
+
+  .o-chon__cot,
+  th.o-chon__cot {
+    min-width: 36px;
+  }
+
+  .thanh-tren > .nut {
+    min-height: 40px;
+  }
+
+  /* Phản hồi khi chạm: không phụ thuộc hover (hover dính trên cảm ứng). */
+  .nut:active:not(:disabled) {
+    filter: brightness(0.96);
+  }
+
+  a,
+  button,
+  select,
+  input[type='checkbox'] {
+    touch-action: manipulation;
+  }
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+  /* Nút chạm to hơn nên thanh trên cao hơn: đẩy thông báo nổi xuống dưới. */
+  .khung-thong-bao {
+    top: 96px;
+  }
+}
+
+/* Điện thoại xoay ngang: thanh trên gọn lại để không chiếm màn hình. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .thanh-tren {
+    min-height: 40px;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 767px) {
+  .menu a {
+    min-height: 30px;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   3. THANH BÁO MẠNG + CHẤM ĐẾM PHIẾU CHỜ GỬI
+   Thanh do js/mang.js tạo (id bang-ket-noi-pro), nằm cố định đáy màn hình.
+   --------------------------------------------------------------------- */
+.bang-ket-noi-pro {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px calc(9px + env(safe-area-inset-bottom));
+  background: var(--mau-canh-bao);
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 -8px 24px rgba(16, 24, 40, 0.2);
+  animation: ket-noi-hien 0.2s ease-out;
+}
+
+.bang-ket-noi-pro[hidden] {
+  display: none;
+}
+
+.bang-ket-noi-pro--mat {
+  background: var(--mau-loi);
+}
+
+.bang-ket-noi-pro--chap_chon {
+  background: var(--mau-canh-bao);
+}
+
+.bang-ket-noi-pro--lai {
+  background: var(--mau-thanh-cong);
+}
+
+@keyframes ket-noi-hien {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (min-width: 720px) {
+  .bang-ket-noi-pro {
+    left: 50%;
+    right: auto;
+    bottom: 18px;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(560px, calc(100vw - 32px));
+    padding: 9px 20px;
+    border-radius: 999px;
+    box-shadow: var(--bong-lon);
+  }
+}
+
+/* Chấm đếm số phiếu đang chờ gửi trên nút "Phiếu chờ gửi" ở thanh trên */
+.thanh-tren__cho-gui {
+  position: relative;
+}
+
+.cham-cho-gui {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--mau-canh-bao);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+}
+
+.cham-cho-gui[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------
+   4. AN TOÀN VÙNG TAI THỎ / THANH CỬ CHỈ (khi cài như app)
+   --------------------------------------------------------------------- */
+@supports (padding: env(safe-area-inset-top)) {
+  .thanh-tren {
+    padding-top: calc(5px + env(safe-area-inset-top));
+  }
+}
+
+@media (display-mode: standalone) {
+  .chan-trang {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Khi cài như app không còn thanh địa chỉ trình duyệt: thanh trên là
+   mép trên thật, thông báo nổi phải nằm dưới thanh trên + tai thỏ. */
+@media (display-mode: standalone) and (max-width: 767px) {
+  .khung-thong-bao {
+    top: calc(80px + env(safe-area-inset-top));
+  }
+}
+
+/* ---------------------------------------------------------------------
+   5. TÔN TRỌNG GIẢM CHUYỂN ĐỘNG + KHI IN
+   --------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .bang-ket-noi-pro {
+    animation: none;
+  }
+
+  .thanh-tren > .nut--icon:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media print {
+  .bang-ket-noi-pro,
+  .thanh-tren__cho-gui,
+  .thanh-tren__cai-dat {
+    display: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   6. TRONG ỨNG DỤNG (vỏ app PC / iOS / Android)
+   Lớp do js/nen-tang.js gắn vào <html>:
+     nen-tang--trong-app | nen-tang--tren-web
+     nen-tang--electron | nen-tang--tauri | nen-tang--capacitor
+     nen-tang--ios | nen-tang--android | nen-tang--windows | ...
+     nen-tang--di-dong | nen-tang--may-tinh
+   Web KHÔNG có các lớp này nên không đổi gì.
+   --------------------------------------------------------------------- */
+
+/* Trong app: chạm kéo trang không đẩy cả khung WebView (như app thật). */
+html.nen-tang--trong-app body {
+  overscroll-behavior-y: none;
+}
+
+/* Trong app: ô nhập luôn 16px để iOS không tự phóng to khi chạm, kể cả
+   màn hình có bàn phím ngoài (pointer: fine). */
+html.nen-tang--trong-app .o-nhap,
+html.nen-tang--trong-app .o-chon,
+html.nen-tang--trong-app .o-textarea {
+  font-size: 16px;
+}
+
+/* Trong app: chừa vùng tai thỏ / thanh trạng thái cho thanh trên. */
+html.nen-tang--trong-app .thanh-tren {
+  padding-top: calc(5px + env(safe-area-inset-top));
+}
+
+/* Trong app iOS: thanh công cụ trang in không bị thanh cử chỉ che. */
+html.nen-tang--ios .thanh-cong-cu {
+  padding-top: calc(8px + env(safe-area-inset-top));
+}

@@ -24,6 +24,11 @@ import {
 } from './ui.js';
 import { docTatCaDanhMuc, docDanhSachChuyen, xoaPhieu } from './db.js';
 import { coDonVuaXoaChuaBiet } from './don-da-xoa.js';
+import {
+  gomTheoTaiXe, tinhChiSoChuyen, xeCuaPhieu as xeCuaPhieuChung,
+  mocMotChuyen, taoRowsXuatTaiXe, taoRowsXuatChiTiet,
+} from './chuyen-xuat.js';
+import { xlsx, taiXuong } from './xlsx.js';
 
 // Cùng giới hạn với trang báo cáo: chạm giới hạn thì nhắc thu hẹp bộ lọc,
 // không im lặng cắt bớt chuyến.
@@ -39,6 +44,7 @@ const tt = {
   dangTai: false,
   kenhRealtime: null,
   henTaiLai: null,
+  daTungSubscribe: false,
 };
 
 const COT = {
@@ -100,6 +106,9 @@ async function khoiDong() {
   await taiDuLieu();
   batDauRealtime();
 
+  // Bản Pro: có mạng trở lại thì tải lại số liệu ngay.
+  window.addEventListener('online', () => taiDuLieu());
+
   // Quay lại tab (từ trang in, từ tab khác): số liệu có thể đã thay đổi
   // trong lúc đi vắng — tự tải lại thay vì giữ số cũ.
   // coDonVuaXoaChuaBiet() được gọi để dọn danh sách nhắc của những đơn đã
@@ -153,6 +162,11 @@ function batDauRealtime() {
           const nhan = document.getElementById('trang-thai-cap-nhat');
           if (nhan) nhan.textContent = 'Không nhận được cập nhật tức thì.';
         }
+        if (trangThai === 'SUBSCRIBED') {
+          // Kết nối lại sau khi mất mạng: đọc lại để không lỡ thay đổi.
+          if (tt.daTungSubscribe) taiDuLieu();
+          tt.daTungSubscribe = true;
+        }
       });
   } catch {
     // Realtime lỗi không chặn trang: số liệu vẫn tải bằng nút Tải lại.
@@ -181,6 +195,10 @@ function ganSuKien() {
   }
 
   document.getElementById('nut-tai-lai').addEventListener('click', () => taiDuLieu());
+
+  // Xuất Excel theo đúng bảng đang xem (tab đang mở, bộ lọc xe nếu có).
+  const nutXuat = document.getElementById('nut-xuat-excel');
+  if (nutXuat) nutXuat.addEventListener('click', xuatExcel);
 
   // Bộ lọc theo xe: chỉ hiện ở tab Chi tiết chuyến.
   ganSuKienLocXe();
@@ -215,19 +233,9 @@ function ganSuKien() {
 // một xe. Chuyến không ghi biển số nào thì không nằm trong bộ lọc.
 // =====================================================================
 
-/** Xe của một phiếu: tra danh mục qua id, không tra được thì lấy số xe
- *  ghi tay trên phiếu. Cùng cách tra với lúc vẽ dòng, nên lọc không bao
- *  giờ lệch với cột đang hiển thị. */
+/** Xe của một phiếu — dùng chung xeCuaPhieu(p, tt.danhMucXe) với Excel. */
 function xeCuaPhieu(p) {
-  const trongDanhMuc = p.xe_id ? tt.danhMucXe.find((x) => x.id === p.xe_id) : null;
-  const ma = ((trongDanhMuc && trongDanhMuc.ma) || '').trim();
-  const bienSo = ((trongDanhMuc && trongDanhMuc.bien_so) || p.so_xe || '').trim();
-  return {
-    ma: ma,
-    bienSo: bienSo,
-    // Khóa lọc: biển số viết thường, không phân biệt hoa/thường và dấu cách.
-    khoa: bienSo.replace(/\s+/g, ' ').toLowerCase(),
-  };
+  return xeCuaPhieuChung(p, tt.danhMucXe);
 }
 
 /** Danh sách xe cho ô lọc: cộng danh mục xe với xe có mặt trong chuyến,
@@ -392,25 +400,21 @@ async function taiDuLieu() {
 // BẢNG ĐIỀU KHIỂN — tổng trên TẤT CẢ chuyến của mọi đơn hàng
 // =====================================================================
 function veChiSo() {
-  const hopLe = tt.dong.filter((p) => p.trang_thai !== 'huy');
-  const tong = hopLe.reduce((s, p) => s + Number(p.luong_xuat || 0), 0);
-  const tongKm = hopLe.reduce((s, p) => s + Number(p.so_km || 0), 0);
-  const soKhongKm = hopLe.filter((p) => p.so_km === null || p.so_km === undefined).length;
-  const tongBttd = hopLe.reduce((s, p) => s + Number(p.bttd || 0), 0);
-  const lon = hopLe.filter((p) => p.loai_chuyen === 'lon').length;
-  const nho = hopLe.filter((p) => p.loai_chuyen === 'nho').length;
+  // Cùng hàm tính với dòng tổng quan trong file Excel.
+  const cs = tinhChiSoChuyen(tt.dong);
 
-  document.getElementById('chi-so-so-chuyen').textContent = soVN(hopLe.length);
-  document.getElementById('chi-so-khoi-luong').textContent = soVN(tong) + ' m3';
-  document.getElementById('chi-so-lon-nho').textContent = soVN(lon) + ' / ' + soVN(nho);
-  document.getElementById('chi-so-km').textContent = soVN(tongKm);
+  document.getElementById('chi-so-so-chuyen').textContent = soVN(cs.soChuyen);
+  document.getElementById('chi-so-khoi-luong').textContent = soVN(cs.khoiLuong) + ' m3';
+  document.getElementById('chi-so-lon-nho').textContent = soVN(cs.lon) + ' / ' + soVN(cs.nho);
+  document.getElementById('chi-so-km').textContent = soVN(cs.tongKm);
   const oKm = document.getElementById('chi-so-km-phu');
   if (oKm) {
-    oKm.textContent = soKhongKm
-      ? soKhongKm + ' chuyến chưa nhập km'
+    oKm.textContent = cs.soKhongKm
+      ? cs.soKhongKm + ' chuyến chưa nhập km'
       : 'tổng km các chuyến đã nhập';
   }
-  document.getElementById('chi-so-bttd').textContent = tongBttd ? soVN(tongBttd) + ' m3' : '—';
+  document.getElementById('chi-so-bttd').textContent =
+    cs.tongBttd ? soVN(cs.tongBttd) + ' m3' : '—';
 }
 
 // =====================================================================
@@ -505,79 +509,13 @@ function veBang() {
  *  Sắp xếp: nhiều chuyến trước, rồi khối lượng nhiều hơn, rồi theo tên.
  *  Số liệu tính trên TẤT CẢ chuyến đã tải (mọi đơn hàng, mọi ngày). */
 function dungDongTaiXe() {
-  const nhom = new Map();
-
-  // Gieo sẵn tất cả tài xế đang dùng để bảng tổng hợp có đủ "tất cả tài
-  // xế nhà máy", không chỉ người đã có chuyến.
-  for (const tx of tt.taiXe) {
-    if (tx.active === false) continue;
-    nhom.set(tx.id, {
-      ma: tx.ma || '',
-      ten: tx.ho_ten || '(chưa đặt tên)',
-      // Map: bienSo -> maXe ('' khi chưa tra được mã)
-      xe: new Map(),
-      donVi: '',
-      soChuyen: 0,
-      khoiLuong: 0,
-      bttd: 0,
-      lon: 0,
-      nho: 0,
-      km: 0,
-    });
-  }
-
-  // Mã tra danh mục: tài xế theo id, xe theo id và theo biển số.
-  const maTaiXeTheoId = new Map(tt.taiXe.map((x) => [x.id, x.ma || '']));
-  const maXeTheoId = new Map(tt.danhMucXe.map((x) => [x.id, x.ma || '']));
-  const maXeTheoBienSo = new Map(tt.danhMucXe.map((x) => [x.bien_so || '', x.ma || '']));
-  const bienSoTheoId = new Map(tt.danhMucXe.map((x) => [x.id, x.bien_so || '']));
-
-  for (const p of tt.dong) {
-    if (p.trang_thai === 'huy') continue;
-
-    const khoa = p.tai_xe_id || p.tai_xe_ten || '(chưa ghi)';
-    let g = nhom.get(khoa);
-    if (!g) {
-      g = {
-        ma: p.tai_xe_id ? maTaiXeTheoId.get(p.tai_xe_id) || '' : '',
-        ten: p.tai_xe_ten || '(chưa ghi)',
-        xe: new Map(),
-        donVi: p.don_vi || 'm3',
-        soChuyen: 0,
-        khoiLuong: 0,
-        bttd: 0,
-        lon: 0,
-        nho: 0,
-        km: 0,
-      };
-      nhom.set(khoa, g);
-    }
-    // Mỗi cặp xe là MỘT phần tử của Map: bienSo -> maXe. Biển số lấy từ
-    // danh mục theo xe_id; phiếu ghi sẵn so_xe thì tin dữ liệu trên phiếu.
-    if (p.xe_id || p.so_xe) {
-      const bs = (p.xe_id && bienSoTheoId.get(p.xe_id)) || p.so_xe;
-      const ma =
-        (p.xe_id && maXeTheoId.get(p.xe_id)) || maXeTheoBienSo.get(p.so_xe || bs) || '';
-      if (bs && !g.xe.has(bs)) g.xe.set(bs, ma);
-    }
-    if (!g.donVi && p.don_vi) g.donVi = p.don_vi;
-    g.soChuyen += 1;
-    g.khoiLuong += Number(p.luong_xuat || 0);
-    // Đếm chuyến lớn / nhỏ của tài xế.
-    if (p.loai_chuyen === 'lon') g.lon += 1;
-    if (p.loai_chuyen === 'nho') g.nho += 1;
-    // BTTD nhập theo tài xế khi cấp hàng -> cộng dồn ở đây.
-    g.bttd += Number(p.bttd || 0);
-    // Cộng km của chuyến vào tài xế (chuyến chưa nhập km tính 0).
-    if (p.so_km !== null && p.so_km !== undefined) g.km += Number(p.so_km) || 0;
-  }
-
-  const ds = [...nhom.values()].sort(
-    (a, b) =>
-      b.soChuyen - a.soChuyen ||
-      b.khoiLuong - a.khoiLuong ||
-      a.ten.localeCompare(b.ten, 'vi')
-  );
+  // Cùng nguồn với file Excel (js/chuyen-xuat.js): gom theo tài xế, bỏ
+  // chuyến đã hủy, gieo sẵn tài xế đang dùng, cùng thứ tự sắp xếp.
+  const ds = gomTheoTaiXe({
+    dong: tt.dong,
+    taiXe: tt.taiXe,
+    danhMucXe: tt.danhMucXe,
+  });
 
   let tongChuyen = 0;
   let tongKhoiLuong = 0;
@@ -623,27 +561,50 @@ function dungDongTaiXe() {
     soVN(tongBttd),
     soVN(tongKm),
   ];
-  return { dong, tongDong };
+
+  return {
+    dong,
+    tongDong,
+    duLieu: ds,
+    tong: {
+      chuyen: tongChuyen,
+      khoiLuong: tongKhoiLuong,
+      lon: tongLon,
+      nho: tongNho,
+      km: tongKm,
+      bttd: tongBttd,
+      donVi: donViChung,
+    },
+  };
 }
 
 /** Một dòng cho mỗi chuyến (mỗi phiếu), kèm nút In phiếu. */
 function dungDongChiTiet() {
-  let tongKhoiLuong = 0;
-  let donVi = 'm3';
-
   // Lọc theo xe: chỉ khi người dùng chọn một xe cụ thể. Thẻ số liệu phía
   // trên và bảng Tổng hợp theo tài xế vẫn tính trên tất cả chuyến.
   const chungTa = tt.locXeId
     ? tt.dong.filter((p) => xeCuaPhieu(p).khoa === tt.locXeId)
     : tt.dong;
 
-  const dong = chungTa.map((p) => {
-    if (p.trang_thai !== 'huy') {
-      tongKhoiLuong += Number(p.luong_xuat || 0);
-      if (p.don_vi) donVi = p.don_vi;
-    }
+  // Dữ liệu chuẩn hóa — cùng nguồn với file Excel (js/chuyen-xuat.js).
+  const duLieu = chungTa.map((p) =>
+    mocMotChuyen(p, { taiXe: tt.taiXe, danhMucXe: tt.danhMucXe })
+  );
 
-    const mac = (p.ma_mac ? p.ma_mac + ' — ' : '') + (p.mac_be_tong_ten || '');
+  let tongKhoiLuong = 0;
+  let tongBttd = 0;
+  let tongKm = 0;
+  let donVi = 'm3';
+
+  const dong = duLieu.map((m) => {
+    const p = m.p;
+
+    if (!m.laHuy) {
+      tongKhoiLuong += Number(m.luongXuat || 0);
+      if (p.don_vi) donVi = p.don_vi;
+      tongBttd += Number(m.bttd || 0);
+      tongKm += Number(m.km || 0);
+    }
 
     // In phiếu mở đúng phiếu này (in-phieu.html?id=...). Trang in đọc cùng
     // bảng phieu với dòng chuyến này, nên bản in luôn khớp dữ liệu chuyến.
@@ -658,43 +619,23 @@ function dungDongChiTiet() {
       nhomNut.appendChild(nutXoa);
     }
 
-    // Gom 4 mốc giờ vào một ô cho bảng gọn, vẫn đủ dữ liệu chuyến để
-    // đối chiếu với phiếu in.
-    const mocGio = [
-      ['KH', p.gio_khoi_hanh],
-      ['Đến', p.gio_den],
-      ['Xả bơm', p.gio_xa_bom],
-      ['Dứt', p.gio_cham_dut],
-    ]
-      .filter(([, giaTri]) => gioVN(giaTri))
-      .map(([nhan, giaTri]) => nhan + ' ' + gioVN(giaTri))
-      .join(' · ');
-
-    // Mã tài xế và mã xe tra theo danh mục qua id đã lưu trên phiếu.
-    const maTaiXe = p.tai_xe_id
-      ? (tt.taiXe.find((x) => x.id === p.tai_xe_id) || {}).ma || ''
-      : '';
-    const xe = xeCuaPhieu(p);
-    const maXe = xe.maGoc;
-    const bienSo = xe.bienSoGoc;
-
     // _phieu: giữ nguyên bản ghi phiếu của dòng này để bộ tích chọn
     // (xóa hàng loạt) biết dòng nào là phiếu nào. Không hiển thị.
     const mangDong = [
-      ngayVN(p.ngay_giao),
+      m.ngayGiao || '—',
       el('span', { class: 'so-don' }, p.so_phieu || '—'),
-      maTaiXe || '—',
-      p.tai_xe_ten || '—',
-      maXe || '—',
-      bienSo || '—',
-      p.khach_hang_ten || '—',
-      p.cong_trinh_ten || '—',
-      mac || '—',
+      m.maTaiXe || '—',
+      m.taiXe || '—',
+      m.maXe || '—',
+      m.bienSo || '—',
+      m.khachHang || '—',
+      m.congTrinh || '—',
+      m.mac || '—',
       soVN(p.luong_xuat) + ' ' + (p.don_vi || 'm3'),
-      p.bttd !== null && p.bttd !== undefined ? soVN(p.bttd) : '—',
-      p.loai_chuyen === 'lon' ? 'Lớn' : p.loai_chuyen === 'nho' ? 'Nhỏ' : '—',
-      p.so_km !== null && p.so_km !== undefined ? soVN(p.so_km) : '—',
-      mocGio || '—',
+      m.bttd !== null ? soVN(m.bttd) : '—',
+      m.loaiChuyen || '—',
+      m.km !== null ? soVN(m.km) : '—',
+      m.gioChuyen || '—',
       nhanTrangThai(p.trang_thai),
       nhomNut,
     ];
@@ -702,8 +643,7 @@ function dungDongChiTiet() {
     return mangDong;
   });
 
-  // Số ô phải khớp đúng số cột của COT['chi-tiet']:
-  // Tổng | | mã tx | tên tx | mã xe | biển số | KH | CT | Mác | KL | BTTD | Loại | Km | Giờ | Trạng thái | Thao tác
+  // Số ô phải khớp đúng số cột của COT['chi-tiet'] (16 cột).
   const tongDong = [
     'Tổng',
     '',
@@ -715,14 +655,118 @@ function dungDongChiTiet() {
     '',
     '',
     soVN(tongKhoiLuong) + ' ' + donVi,
-    soVN(chungTa.reduce((s, p) => s + (p.trang_thai !== 'huy' ? Number(p.bttd) || 0 : 0), 0)),
+    soVN(tongBttd),
     '',
-    soVN(chungTa.reduce((s, p) => s + (p.trang_thai !== 'huy' ? Number(p.so_km) || 0 : 0), 0)),
+    soVN(tongKm),
     '',
     '',
     '',
   ];
-  return { dong, tongDong };
+
+  return {
+    dong,
+    tongDong,
+    duLieu,
+    chungTa,
+    tong: { khoiLuong: tongKhoiLuong, bttd: tongBttd, km: tongKm, donVi },
+  };
+}
+
+// =====================================================================
+// XUẤT EXCEL — ĐÚNG BẢNG ĐANG XEM (tab, bộ lọc xe, trạng thái, tổng)
+// =====================================================================
+async function xuatExcel() {
+  const nut = document.getElementById('nut-xuat-excel');
+  if (!nut || nut.disabled) return;
+
+  if (tt.dangTai) {
+    baoCanhBao('Đang tải dữ liệu chuyến. Chờ tải xong rồi xuất.');
+    return;
+  }
+
+  const laChiTiet = tt.xem === 'chi-tiet';
+
+  let locNhan = '';
+  if (laChiTiet && tt.locXeId) {
+    const o = document.getElementById('o-loc-xe');
+    const chon = o && o.options
+      ? [...o.options].find((op) => op.value === tt.locXeId)
+      : null;
+    locNhan = chon ? String(chon.textContent || '').trim() : tt.locXeId;
+  }
+
+  // Dựng đúng mô hình mà bảng đang hiển thị (từ tt.dong + bộ lọc xe).
+  const moHinh = laChiTiet ? dungDongChiTiet() : dungDongTaiXe();
+  const soDong = moHinh.duLieu.length;
+
+  if (!soDong) {
+    baoLoi(
+      laChiTiet
+        ? (tt.locXeId
+            ? 'Xe này chưa có chuyến nào để xuất.'
+            : 'Chưa có chuyến nào để xuất.')
+        : 'Chưa có tài xế nào trong danh mục tài xế để xuất.'
+    );
+    return;
+  }
+
+  const nhanCapNhat = document.getElementById('trang-thai-cap-nhat');
+  const inLuc = nhanCapNhat ? String(nhanCapNhat.textContent || '').trim() : '';
+  const tongQuan = tinhChiSoChuyen(tt.dong);
+
+  const traLai = nut.textContent;
+  nut.disabled = true;
+  nut.textContent = 'Đang xuất...';
+
+  try {
+    const bayGio = new Date();
+    const hai = (n) => String(n).padStart(2, '0');
+    const tenFile =
+      'du-lieu-chuyen-' + (laChiTiet ? 'chi-tiet' : 'tong-hop-tai-xe') + '-' +
+      bayGio.getFullYear() + hai(bayGio.getMonth() + 1) + hai(bayGio.getDate()) +
+      '-' + hai(bayGio.getHours()) + hai(bayGio.getMinutes()) + '.xlsx';
+
+    let file = null;
+
+    if (laChiTiet) {
+      const kq = taoRowsXuatChiTiet({
+        duLieu: moHinh.duLieu,
+        locNhan,
+        tongQuan,
+        inLuc,
+      });
+      file = await xlsx({
+        rows: kq.rows,
+        cotRong: [6, 11, 12, 11, 22, 10, 14, 22, 22, 24, 11, 10, 10, 9, 26, 11],
+        tenSheet: 'chi-tiet-chuyen',
+        inAp: { tieuDeDen: 5, huong: 'landscape', vuaNgang: 1 },
+      });
+    } else {
+      const kq = taoRowsXuatTaiXe({
+        ds: moHinh.duLieu,
+        tong: { ...moHinh.tong, soKhongKm: tongQuan.soKhongKm },
+        inLuc,
+      });
+      file = await xlsx({
+        rows: kq.rows,
+        cotRong: [6, 12, 24, 12, 16, 9, 7, 7, 13, 11, 11],
+        tenSheet: 'tong-hop-tai-xe',
+        inAp: { tieuDeDen: 5, huong: 'landscape', vuaNgang: 1 },
+      });
+    }
+
+    taiXuong(file, tenFile);
+    baoThanhCong(
+      'Đã xuất ' + (laChiTiet ? 'chi tiết chuyến' : 'tổng hợp theo tài xế') +
+      (locNhan ? ' (xe: ' + locNhan + ')' : '') +
+      ' — đúng ' + soVN(soDong) + ' dòng đang xem. Mở bằng Excel.'
+    );
+  } catch (err) {
+    baoLoi('Không xuất được file: ' + (err && err.message ? err.message : err));
+  } finally {
+    nut.disabled = false;
+    nut.textContent = traLai;
+  }
 }
 
 function nhanTrangThai(trangThai) {

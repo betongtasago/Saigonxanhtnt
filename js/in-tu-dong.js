@@ -20,6 +20,8 @@
 //   - Không chạy ở nơi không in được (window.print không là hàm).
 // =====================================================================
 
+import { nenTang } from './nen-tang.js';
+
 /** Số giây chờ không thao tác rồi tự in (theo yêu cầu 21/12/2026). */
 const SO_GIOY_CHO = 40;
 
@@ -38,7 +40,7 @@ const SU_KIEN_THAO_TAC = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
  */
 export function batTuDongIn(moHopThoaiIn, tuyChon = {}) {
   if (typeof moHopThoaiIn !== 'function') return;
-  if (typeof window.print !== 'function') return; // không in được thì thôi
+  if (!nenTang.coTheIn()) return; // không in được thì thôi
 
   const nutId = tuyChon.nut || 'nut-in';
   const giay = Number(tuyChon.giay) > 0 ? Number(tuyChon.giay) : SO_GIOY_CHO;

@@ -1,0 +1,11 @@
+{
+  "appId": "vn.tsgtnt.caphang",
+  "appName": "TSGTNT",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

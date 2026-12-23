@@ -172,6 +172,44 @@ function kiemTraCss(duongDan) {
 }
 
 // ---------------------------------------------------------------------
+// 4b. KIỂM TRA NỀN TẢNG
+// Nhắc khi một file trong js/ gọi thẳng API của trình duyệt
+// (localStorage, window.open, window.print, window.close, window.opener,
+// navigator.onLine) — nên gọi qua js/nen-tang.js (hoặc js/mang.js cho
+// mạng) để sau này đóng gói thành app PC / iOS / Android không phải sửa.
+// ---------------------------------------------------------------------
+function kiemTraNenTang(duongDan) {
+  const ten = docDuongDanTuongDoi(duongDan);
+  const file = path.basename(duongDan);
+  if (file === 'nen-tang.js' || file === 'mang.js' || file === 'kiem-tra.js') return;
+
+  const ma = fs.readFileSync(duongDan, 'utf8');
+  const dong = ma.split(/\r?\n/);
+
+  const mau = [
+    { ten: 'localStorage', re: /\blocalStorage\s*(\.|\[)/ },
+    { ten: 'window.open', re: /\bwindow\.open\s*\(/ },
+    { ten: 'window.print', re: /\bwindow\.print\s*\(/ },
+    { ten: 'window.close', re: /\bwindow\.close\s*\(/ },
+    { ten: 'window.opener', re: /\bwindow\.opener\b/ },
+    { ten: 'navigator.onLine', re: /\bnavigator\.onLine\b/ },
+  ];
+
+  const thay = [];
+  dong.forEach((noiDung, i) => {
+    const t = noiDung.trim();
+    if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+    for (const m of mau) {
+      if (m.re.test(noiDung)) thay.push(m.ten + ' (dòng ' + (i + 1) + ')');
+    }
+  });
+
+  if (thay.length) {
+    canhBao(ten + ' → gọi thẳng API web: ' + thay.join(', ') + ' — nên qua js/nen-tang.js');
+  }
+}
+
+// ---------------------------------------------------------------------
 // 4. KIỂM TRA SQL
 // ---------------------------------------------------------------------
 function kiemTraSql(duongDan) {
@@ -211,6 +249,7 @@ if (fs.existsSync(thuMucJs)) {
   for (const f of fs.readdirSync(thuMucJs).sort()) {
     if (f.endsWith('.js') && f !== 'kiem-tra.js') {
       kiemTraJs(path.join(thuMucJs, f));
+      kiemTraNenTang(path.join(thuMucJs, f));
     }
   }
 }

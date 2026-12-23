@@ -9,14 +9,16 @@
 //   tên công ty + công trình + địa chỉ nhận bê tông, mã mác, độ sụt,
 //   khối lượng, loại bơm, thời gian cấp, tên NV giao nhận.
 //
-// Nút "Xuất Excel" tạo file .xlsx GỌN theo đúng các cột trên bảng (10 cột):
-// STT, tên công ty, công trình/địa chỉ nhận bê tông, mã mác, độ sụt,
-// hạng mục, khối lượng, loại bơm, thời gian cấp, NV giao nhận; kèm TỔNG CỘNG NGÀY
-// và hai cột chữ ký. Không cài thư viện: file .xlsx là một file zip chứa
-// XML, phần cuối file này tự đóng gói bằng deflate của trình duyệt.
+// Nút "Xuất Excel" tạo file .xlsx ĐÚNG dữ liệu bảng đang xem: cùng nhóm
+// công ty / công trình, cùng thứ tự, cùng tổng, cùng bộ lọc Tìm nhanh,
+// cùng bỏ phiếu hủy. 10 cột: STT, tên công ty, công trình/địa chỉ nhận,
+// mã mác, độ sụt, hạng mục, khối lượng, loại bơm, thời gian cấp, NV giao
+// nhận; kèm TỔNG CỘNG NGÀY, LŨY KẾ THÁNG, LŨY KẾ NĂM và hai cột chữ ký.
+// Dùng chung js/bao-cao-xuat.js với bảng và js/xlsx.js để đóng gói.
 // =====================================================================
 
 import { batBuocDangNhap, coQuyen, layPhien } from './auth.js';
+import { nenTang } from './nen-tang.js';
 import { dungThanhTren } from './thanh-tren.js';
 import { batNutLenDauTrang } from './nut-len-dau.js';
 import { supabase } from './supabase-client.js';
@@ -26,6 +28,10 @@ import {
 } from './ui.js';
 import { tongKhoiLuong, docDanhSachPhieu } from './db.js';
 import { coDonVuaXoaChuaBiet } from './don-da-xoa.js';
+import {
+  gomTheoCongTrinh, taoRowsBaoCaoNgay, tinhLuyKeTuBang,
+} from './bao-cao-xuat.js';
+import { xlsx as taoXlsx } from './xlsx.js';
 
 // Chạm giới hạn thì nhắc thu hẹp ngày (một ngày thì rất hiếm khi chạm).
 const GIOI_HAN_DONG = 2000;
@@ -38,6 +44,7 @@ const tt = {
   daTaiLanDau: false,
   henTaiLai: null,
   kenhRealtime: null,
+  daTungSubscribe: false,
 };
 
 // =====================================================================
@@ -64,6 +71,9 @@ async function khoiDong() {
   await taiDuLieu();
 
   batDauRealtime();
+
+  // Bản Pro: có mạng trở lại thì tải lại số liệu ngay (đỡ phải bấm Tải lại).
+  window.addEventListener('online', () => taiDuLieu({ imLang: true }));
 
   // Quay lại tab: số liệu có thể đã đổi trong lúc đi vắng.
   // coDonVuaXoaChuaBiet() dọn danh sách nhắc của những đơn đã xóa lúc trang
@@ -186,17 +196,8 @@ function veChiSo() {
   // Lũy kế năm: từ 01/01 đến ngày đang xem.
   const dauThang = dauThangCua(ngay);
   const namCuaNgay = ngay.slice(0, 4);
-  const tinhLuyKe = (hangMuc) => {
-    if (!Array.isArray(hangMuc)) return tong; // chưa tải được: tạm bằng ngày
-    let s = tong;
-    for (const d of hangMuc) {
-      if (String(d.ngay_giao) === ngay) continue;
-      s += Number(d.tong_khoi_luong || 0);
-    }
-    return s;
-  };
-  const luyKeThang = tinhLuyKe(tt.luyKeThang);
-  const luyKeNam = tinhLuyKe(tt.luyKeNam);
+  const luyKeThang = tinhLuyKeTuBang(ngay, tong, tt.luyKeThang);
+  const luyKeNam = tinhLuyKeTuBang(ngay, tong, tt.luyKeNam);
 
   document.getElementById('chi-so-luy-ke-thang').textContent = soVN(luyKeThang) + ' m3';
   document.getElementById('chi-so-thang-phu').textContent =
@@ -266,63 +267,19 @@ function nhanLoaiBom(v) {
 }
 
 /**
- * Gom phiếu thành từng dòng: MỖI DÒNG MỘT CÔNG TY / CÔNG TRÌNH.
- * Khối lượng là lũy kế cộng dồn (tổng) của tất cả chuyến trong ngày,
- * không tính phiếu đã hủy. Mã mác / loại bơm / NV giao nhận nhiều
- * khác nhau thì liệt kê tối đa 3, hơn nữa ghi "…".
+ * Bảng màn hình: MỖI DÒNG MỘT CÔNG TY / CÔNG TRÌNH (gom từ
+ * gomTheoCongTrinh — cùng nguồn với file Excel), nên bảng và Excel
+ * không thể lệch nhau: cùng bộ lọc tìm nhanh, cùng thứ tự sắp xếp,
+ * cùng bỏ phiếu đã hủy, cùng tổng.
  */
 function dungDong(duLieu, timKiem) {
-  const chu = timKiem.toLowerCase();
-  const loc = chu
-    ? duLieu.filter((p) =>
-        [p.khach_hang_ten, p.cong_trinh_ten, p.dia_diem, p.ma_mac, p.mac_be_tong_ten,
-         p.do_sut, p.nv_giao_nhan, p.tai_xe_ten, p.so_xe, p.so_phieu]
-          .some((x) => x && String(x).toLowerCase().includes(chu)))
-    : duLieu;
+  const { cacNhom, tong } = gomTheoCongTrinh(duLieu, timKiem);
 
-  // Khóa nhóm: công ty + công trình (không phân biệt hoa thường, khoảng trắng).
-  const binhThuong = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const nhom = new Map();
-  const thuTu = [];
-
-  for (const p of loc) {
-    if (p.trang_thai === 'huy') continue; // hủy: không tính, không hiện
-    const k = binhThuong(p.khach_hang_id || p.khach_hang_ten) + '|' +
-              binhThuong(p.cong_trinh_id || p.cong_trinh_ten);
-    if (!nhom.has(k)) {
-      nhom.set(k, { p: [], tong: 0, donVi: p.don_vi || 'm3' });
-      thuTu.push(k);
-    }
-    const n = nhom.get(k);
-    n.p.push(p);
-    n.tong += Number(p.luong_xuat || 0);
-  }
-
-  // Nhóm theo thứ tự xuất hiện, nhưng công trình có khối lượng lớn hơn
-  // thì lên trước — báo cáo nhìn từ nhiều sang ít.
-  thuTu.sort((a, b) => nhom.get(b).tong - nhom.get(a).tong);
-
-  const lietKe = (ds, lay) => {
-    const set = [];
-    for (const p of ds) {
-      const v = lay(p);
-      if (v && !set.includes(v)) set.push(v);
-    }
-    if (!set.length) return '—';
-    if (set.length <= 3) return set.join(', ');
-    return set.slice(0, 3).join(', ') + '… (' + set.length + ')';
-  };
-
-  let tongKhoiLuong = 0;
-  const dong = [];
-
-  for (const k of thuTu) {
-    const n = nhom.get(k);
-    const p = n.p[0]; // phiếu đại diện để lấy tên, địa chỉ
-    tongKhoiLuong += n.tong;
+  const dong = cacNhom.map((g) => {
+    const p = g.p; // phiếu đại diện để lấy tên, địa chỉ
 
     const oKL = el('div');
-    oKL.textContent = soVN(n.tong) + ' ' + n.donVi;
+    oKL.textContent = soVN(g.tong) + ' ' + g.donVi;
 
     // Tên công ty bấm được: hiện danh sách chuyến đã cấp cho công ty đó.
     const tenCty = el(
@@ -336,28 +293,21 @@ function dungDong(duLieu, timKiem) {
     );
     tenCty.addEventListener('click', () => hienChuyenCuaKy(p.khach_hang_ten));
 
-    // Thời gian cấp: CHỈ của chuyến đầu tiên trong nhóm (theo thứ tự
-    // tạo phiếu — phiếu đầu tiên cấp cho công trình này).
-    const dauTien = [...n.p].sort((a, b) =>
-      String(a.created_at || '').localeCompare(String(b.created_at || ''))
-    )[0];
-    const thoiGianHien = thoiGianCap(dauTien) || '—';
-
-    dong.push([
+    return [
       oMotaKy(p, tenCty),
-      lietKe(n.p, (x) => x.ma_mac),
-      lietKe(n.p, (x) => x.do_sut),
-      lietKe(n.p, (x) => x.hang_muc),
+      g.maMac,
+      g.doSut,
+      g.hangMuc,
       oKL,
-      nhanLoaiBom(p.loai_bom) !== '—' ? lietKe(n.p, (x) => nhanLoaiBom(x)) : '—',
-      thoiGianHien,
-      lietKe(n.p, (x) => x.nv_giao_nhan),
-    ]);
-  }
+      g.loaiBom,
+      g.thoiGian,
+      g.nvGiaoNhan,
+    ];
+  });
 
   return {
     dong,
-    tongDong: ['Tổng', '', '', '', soVN(tongKhoiLuong), '', '', ''],
+    tongDong: ['Tổng', '', '', '', soVN(tong), '', '', ''],
   };
 }
 
@@ -604,6 +554,11 @@ function batDauRealtime() {
           document.getElementById('trang-thai-cap-nhat').textContent =
             'Không nhận được cập nhật tức thì.';
         }
+        if (trangThai === 'SUBSCRIBED') {
+          // Kết nối lại sau khi mất mạng: đọc lại để không lỡ thay đổi.
+          if (tt.daTungSubscribe) taiDuLieu({ imLang: true });
+          tt.daTungSubscribe = true;
+        }
       });
   } catch {
     document.getElementById('trang-thai-cap-nhat').textContent =
@@ -612,54 +567,26 @@ function batDauRealtime() {
 }
 
 // =====================================================================
-// XUẤT EXCEL (.xlsx) THEO MẪU "BÁO CÁO SẢN XUẤT NHÀ MÁY"
+// XUẤT EXCEL (.xlsx) — ĐÚNG SỐ LIỆU ĐANG XEM TRÊN BẢNG
 //
-// Không cài thư viện. File .xlsx là một file ZIP chứa vài file XML;
-// phần này tự đóng gói zip bằng deflate nguyên bản của trình duyệt
-// (CompressionStream('deflate-raw')) và ghi lại CRC32 bằng tay.
+// Trước đây file xuất từng phiếu một, bỏ qua ô tìm nhanh, không theo thứ
+// tự bảng, thiếu lũy kế tháng/năm và thiếu mergeCells. Bây giờ file lấy
+// từ taoRowsBaoCaoNgay() — cùng gomTheoCongTrinh() với bảng màn hình —
+// nên từng dòng, thứ tự, tổng, lũy kế và bộ lọc đều khớp bảng đang xem.
 //
-// Bố cục theo mẫu anh gửi:
-//   dòng 1-4  : nhãn + tiêu đề báo cáo (kèm mã "BCSX TNT")
-//   dòng 5-6  : "NGÀY … THÁNG … NĂM 20…"
-//   dòng 7-8  : 15 cột + dòng số thứ tự cột
-//   dòng 9..  : dữ liệu, mỗi chuyến một dòng
-//   TỔNG CỘNG NGÀY + LŨY KẾ THÁNG (cộng dồn khối lượng từ đầu tháng)
-//   3 dòng chữ ký: Giám đốc / Người kiểm tra / Người lập
+// Bố cục theo mẫu "BÁO CÁO SẢN XUẤT NHÀ MÁY":
+//   dòng 1-3 : tên công ty, tên báo cáo, NGÀY … (kèm LỌC nếu đang tìm)
+//   dòng 4   : 10 cột tiêu đề
+//   dòng 5.. : mỗi nhóm công ty / công trình một dòng (lũy kế khối lượng)
+//   TỔNG CỘNG NGÀY, LŨY KẾ THÁNG, LŨY KẾ NĂM (khớp ba thẻ số liệu trên app)
+//   chữ ký: Người lập báo cáo / Giám đốc
 // =====================================================================
 
-/**
- * tenCoT: đúng các cột anh yêu cầu, theo thứ tự từ trái sang phải.
- * Cột đầu là STT (đánh số thứ tự chuyến trong ngày) nên tổng cộng 10 cột.
- */
-const TIEU_DE_MAU = [
-  'STT',
-  'TÊN CÔNG TY',
-  'CÔNG TRÌNH / ĐỊA CHỈ NHẬN BÊ TÔNG',
-  'MÃ MÁC',
-  'ĐỘ SỤT',
-  'HẠNG MỤC',
-  'KHỐI LƯỢNG (m3)',
-  'LOẠI BƠM',
-  'THỜI GIAN CẤP',
-  'NV GIAO NHẬN',
-];
-
-/** Số cột của file xuất. */
-const SO_COT = TIEU_DE_MAU.length;
+/** Ten cong ty in o dau bao cao — lay tu js/config.js cho khop moi noi. */
 
 /**
- * Cột chứa SỐ: STT, mã mác, độ sụt, khối lượng, loại bơm — đặt canh giữa.
- * Các cột chữ (công ty, công trình, thời gian, NV giao nhận) canh trái.
- */
-const COT_SO = [1, 4, 5, 7, 8];
-
-/** Ten cong ty in o dau bao cao. */
-const TEN_CONG_TY_HANG = 'CÔNG TY CỔ PHẦN ĐẦU TƯ TSG TNT';
-
-/**
- * Xuat file XLSX cho ngay dang chon.
- * Chi xuat phiieu KHONG huy. Tong cong ngay = tong khoi luong cac phieu
- * trong ngay. File gom 10 cot dung theo cac cot anh yeu cau.
+ * Xuat file XLSX cho ngay dang chon — dung du lieu dang xem tren bang
+ * (kem o tim nhanh neu co).
  */
 async function xuatExcel() {
   if (!tt.daTaiLanDau) {
@@ -668,9 +595,16 @@ async function xuatExcel() {
   }
 
   const ngay = document.getElementById('ngay-bao-cao').value || homNayISO();
-  const cacPhieu = tt.dong.filter((p) => p.trang_thai !== 'huy');
-  if (!cacPhieu.length) {
-    baoLoi('Ngày ' + ngayVN(ngay) + ' không có chuyến nào để xuất.');
+  const timKiem = (document.getElementById('loc-tim-kiem').value || '').trim();
+
+  // Cùng nguồn với bảng màn hình: nếu bảng đang trống thì không xuất file trống.
+  const { cacNhom } = gomTheoCongTrinh(tt.dong, timKiem);
+  if (!cacNhom.length) {
+    baoLoi(
+      timKiem
+        ? 'Không có chuyến nào khớp "' + timKiem + '" trong ngày ' + ngayVN(ngay) + ' để xuất.'
+        : 'Ngày ' + ngayVN(ngay) + ' không có chuyến nào để xuất.'
+    );
     return;
   }
 
@@ -680,9 +614,17 @@ async function xuatExcel() {
   nut.textContent = 'Đang xuất...';
 
   try {
-    const file = await dungFileXlsx(ngay, cacPhieu);
+    const file = await dungFileXlsx(ngay, tt.dong, timKiem);
+    if (!file) {
+      baoLoi('Không có chuyến nào để xuất.');
+      return;
+    }
     taiXuong(file, 'bao-cao-san-xuat-' + ngay + '.xlsx');
-    baoThanhCong('Đã xuất báo cáo ngày ' + ngayVN(ngay) + '. Mở bằng Excel.');
+    baoThanhCong(
+      'Đã xuất báo cáo ngày ' + ngayVN(ngay) +
+      (timKiem ? ' (lọc "' + timKiem + '")' : '') +
+      ' — đúng số liệu đang xem. Mở bằng Excel.'
+    );
   } catch (err) {
     baoLoi('Không xuất được file: ' + (err?.message || err));
   } finally {
@@ -691,91 +633,28 @@ async function xuatExcel() {
   }
 }
 
-/** Dựng toàn bộ nội dung file xlsx (mảng phần tử zip). */
-async function dungFileXlsx(ngay, cacPhieu) {
+/** Dựng file xlsx từ đúng dữ liệu bảng đang xem. Trả null nếu không có dòng. */
+async function dungFileXlsx(ngay, cacPhieu, timKiem = '') {
   const phien = layPhien();
   const tenNguoiLap = phien?.profile?.ho_ten || '';
-  const cacDong = cacDongDuLieu(cacPhieu);
 
-  const rows = [];
+  const kq = taoRowsBaoCaoNgay({
+    ngay,
+    cacPhieu,
+    timKiem,
+    tenNguoiLap,
+    luyKeThang: tt.luyKeThang,
+    luyKeNam: tt.luyKeNam,
+  });
+  if (!kq.rows.length) return null;
 
-  // --- Hàng 1: tên công ty ---
-  rows.push(r([{ value: TEN_CONG_TY_HANG, kien: 6, colspan: SO_COT, can: 'giua' }]));
-
-  // --- Hàng 2: tên báo cáo ---
-  rows.push(r([{ value: 'BÁO CÁO SẢN XUẤT VÀ CẤP BÊ TÔNG', kien: 6, colspan: SO_COT, can: 'giua' }]));
-
-  // --- Hàng 3: ngày báo cáo ---
-  rows.push(r([{ value: ngayDong(ngay), kien: 2, colspan: SO_COT, can: 'giua' }]));
-
-  // --- Hàng 4: tiêu đề cột ---
-  rows.push(r(TIEU_DE_MAU.map((t, i) => ({ col: i + 1, value: t, kien: 3 }))));
-
-  // --- Các dòng dữ liệu ---
-  // Số (STT, mã mác, độ sụt, khối lượng, loại bơm) canh giữa; chữ canh trái.
-  for (const d of cacDong) {
-    rows.push(r(d.map((v, j) => ({
-      col: j + 1,
-      value: v,
-      can: COT_SO.includes(j + 1) ? 'giua' : 'trai',
-      kien: COT_SO.includes(j + 1) ? 7 : 1,
-    }))));
-  }
-
-  // --- TỔNG CỘNG NGÀY ---
-  const tongNgay = cacPhieu.reduce((s, p) => s + Number(p.luong_xuat || 0), 0);
-  rows.push(r([
-    { col: 1, colspan: 6, value: 'TỔNG CỘNG NGÀY', kien: 4, can: 'giua' },
-    { col: 7, value: soBang(tongNgay), kien: 4, can: 'phai' },
-    { col: 8, colspan: 3, value: '', kien: 4 },
-  ]));
-
-  rows.push(r([]));   // dòng trống tách chữ ký
-
-  // --- Chữ ký: hai cột, đặt giữa bảng ---
-  const cotTrai = Math.max(1, Math.floor(SO_COT / 2) - 1);
-  const cotPhai = cotTrai + 4;
-
-  rows.push(r([
-    { col: cotTrai, colspan: 2, value: 'Người lập báo cáo', kien: 2, can: 'giua' },
-    { col: cotPhai, colspan: 2, value: 'Giám đốc', kien: 2, can: 'giua' },
-  ]));
-  rows.push(r([]));
-  rows.push(r([
-    { col: cotTrai, colspan: 2, value: '(Ký, ghi rõ họ tên)', kien: 9 },
-    { col: cotPhai, colspan: 2, value: '(Ký, ghi rõ họ tên)', kien: 9 },
-  ]));
-  rows.push(r([]));
-  rows.push(r([
-    { col: cotTrai, colspan: 2, value: tenNguoiLap || '', kien: 2, can: 'giua' },
-    { col: cotPhai, colspan: 2, value: '', kien: 2, can: 'giua' },
-  ]));
-
-  return dongGoiZipXlsx(rows);
-}
-
-/**
- * Cac dong du lieu cho ngay: moi chuyen mot dong, dung 10 cot.
- * Cot "Công trình / địa chỉ nhận bê tông" gộp công trình và địa chỉ
- * trong cùng một ô xuống dòng cho gọn, giống bảng trên màn hình.
- */
-function cacDongDuLieu(cacPhieu) {
-  const phanLoai = (v) => (v === 'can' ? 'Cần' : v === 'ngang' ? 'Ngang' : '');
-
-  return cacPhieu.map((p, i) => {
-    const congTrinh = [p.cong_trinh_ten, p.dia_diem].filter(Boolean).join('\n');
-    return [
-      String(i + 1),                                  // STT
-      p.khach_hang_ten || '',                         // TÊN CÔNG TY
-      congTrinh,                                      // CÔNG TRÌNH / ĐỊA CHỈ
-      p.ma_mac || '',                                 // MÃ MÁC
-      p.do_sut || '',                                 // ĐỘ SỤT
-      p.hang_muc || '',                               // HẠNG MỤC
-      soBang(p.luong_xuat),                           // KHỐI LƯỢNG
-      phanLoai(p.loai_bom),                           // LOẠI BƠM
-      thoiGianCapNgay(p),                            // THỜI GIAN CẤP (Excel cần ngày)
-      p.nv_giao_nhan || '',                           // NV GIAO NHẬN
-    ];
+  return taoXlsx({
+    rows: kq.rows,
+    cotRong: [6, 30, 36, 10, 9, 18, 13, 11, 26, 20],
+    tenSheet: 'bao-cao-ngay',
+    // Giữ 4 dòng đầu (công ty, tên báo cáo, ngày, tiêu đề cột) khi in nhiều
+    // trang; khổ ngang để 10 cột không bị cắt.
+    inAp: { tieuDeDen: 4, huong: 'landscape', vuaNgang: 1 },
   });
 }
 
@@ -1105,12 +984,8 @@ async function dongGoiZipXlsx(rows) {
   return zipXlsx(phanTu);
 }
 function taiXuong(blob, tenFile) {
-  const url = URL.createObjectURL(blob);
-  const a = el('a', { href: url, download: tenFile });
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  // Web: thẻ <a download> như trước. Trong app: bảng chia sẻ của hệ điều hành.
+  void nenTang.taiFile(blob, tenFile);
 }
 
 // =====================================================================

@@ -340,6 +340,16 @@ code {
   font-size: 0.8rem;
 }
 
+/* Cụm trạng thái + nút Xuất Excel + Tải lại ở đầu trang: xuống dòng gọn
+   trên điện thoại thay vì tràn ngang. */
+.dau-trang__cap-nhat {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 /* ---------------------------------------------------------------------
    4. THẺ
    --------------------------------------------------------------------- */

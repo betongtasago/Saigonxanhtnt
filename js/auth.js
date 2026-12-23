@@ -10,6 +10,7 @@
 
 import { supabase } from './supabase-client.js';
 import { datNhanDienLichSu } from './ui.js';
+import { datNhanDienCache, xoaTatCaCache, docCoNho } from './bo-nho.js';
 
 // ---------------------------------------------------------------------
 // Bảng phân quyền — nguồn duy nhất cho cả giao diện.
@@ -123,19 +124,49 @@ export function laQuanTri() {
 // ---------------------------------------------------------------------
 // Đọc hồ sơ của người đang đăng nhập.
 // Trả về null nếu tài khoản bị khóa hoặc chưa có dòng profiles.
+//
+// Bản Pro: hồ sơ được lưu trên máy (khóa theo tài khoản). Mở app lúc
+// mất mạng vẫn vào được bằng hồ sơ đã lưu lần trước; có mạng thì luôn
+// đọc bản mới từ máy chủ.
 // ---------------------------------------------------------------------
 async function docHoSo(userId) {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, email, ho_ten, vai_tro, active')
-    .eq('id', userId)
-    .maybeSingle();
+  const kq = await docCoNho(
+    'hoso:' + userId,
+    async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, email, ho_ten, vai_tro, active')
+        .eq('id', userId)
+        .maybeSingle();
 
-  if (error) {
-    console.error('Không đọc được hồ sơ:', error.message);
+      if (error) {
+        return { ok: false, data: null, loi: error.message, ma: error.code || '', tho: error.message || '' };
+      }
+      return { ok: true, data, loi: '', ma: '', tho: '' };
+    },
+    { chiKhiMatMang: true }
+  );
+
+  if (!kq.ok) {
+    console.error('Không đọc được hồ sơ:', kq.loi);
     return null;
   }
-  return data;
+  return kq.data;
+}
+
+/**
+ * Xóa phiên đăng nhập trên máy, kể cả khi mất mạng.
+ * signOut() thường gọi API; mất mạng thì nó có thể ném lỗi trước khi xóa
+ * phiên. Khi đó thử lại với scope 'local' — chỉ xóa trên máy này.
+ */
+async function xoaPhienCucBo() {
+  try {
+    await supabase.auth.signOut();
+  } catch {
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch { /* vẫn không xóa được: bỏ qua, không chặn trang */ }
+  }
 }
 
 /**
@@ -155,19 +186,25 @@ export async function napPhien() {
     return null;
   }
 
+  // Đặt khóa cache theo ĐÚNG tài khoản trước khi đọc hồ sơ: hồ sơ được
+  // lưu dưới khóa người dùng này, không lưu chung dưới khóa 'khach'.
+  datNhanDienCache(session.user.id);
+
   const profile = await docHoSo(session.user.id);
 
   if (!profile) {
     // Có tài khoản nhưng không có hồ sơ: dữ liệu hỏng, đăng xuất cho sạch.
-    await supabase.auth.signOut();
+    await xoaPhienCucBo();
     phienHienTai = null;
+    xoaTatCaCache();
     return null;
   }
 
   if (!profile.active) {
     // Tài khoản bị quản trị viên khóa.
-    await supabase.auth.signOut();
+    await xoaPhienCucBo();
     phienHienTai = null;
+    xoaTatCaCache();
     return { biKhoa: true };
   }
 
@@ -178,6 +215,9 @@ export async function napPhien() {
   };
   // Cho phép ghi lịch sử thao tác tách theo tài khoản đang đăng nhập.
   datNhanDienLichSu(() => profile.id || session.user.id || 'khach');
+  // Bộ nhớ đệm dữ liệu đọc tách theo tài khoản — máy dùng chung không
+  // lẫn dữ liệu giữa những người đăng nhập.
+  datNhanDienCache(profile.id || session.user.id || 'khach');
   return phienHienTai;
 }
 
@@ -240,8 +280,11 @@ export async function dangXuat() {
   // Thiếu cờ này, theoDoiPhien sẽ hiện thông báo "phiên đã kết thúc"
   // ngay khi người dùng bấm Đăng xuất — sai và gây hoang mang.
   dangChuDongThoat = true;
-  await supabase.auth.signOut();
+  await xoaPhienCucBo();
   phienHienTai = null;
+  // Xóa bộ nhớ đệm dữ liệu trên máy: máy dùng chung không để dữ liệu
+  // người vừa đăng xuất nằm lại trong trình duyệt.
+  xoaTatCaCache();
   window.location.replace('index.html');
 }
 

@@ -4,6 +4,9 @@
 .perch/
 node_modules/
 
+# Thư mục gom để đóng gói app (sinh lại bằng: npm run dong-goi)
+www/
+
 # Ảnh/PDF chụp thử giao diện (không phải file của app)
 xem-thu-*.png
 xem-thu-*.pdf

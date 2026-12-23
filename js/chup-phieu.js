@@ -14,6 +14,8 @@
 // Phiếu CHƯA ĐỒNG BỘ (offline) báo rõ là chưa chụp được.
 // =====================================================================
 
+import { nenTang } from './nen-tang.js';
+
 /**
  * Chụp ảnh một phiếu theo id. moTrangIn là hàm của ui.js — nhận vào để
  * module này không phải import ui.js (tránh kéo theo cả hệ thống thông báo).
@@ -40,12 +42,13 @@ export async function chupVaChiaSe(mo, soPhieu) {
   const toIn = document.getElementById('to-in');
 
   // Esc = thoát tác vụ: hủy nút sao chép (nếu đang chờ bấm) và đóng tab.
-  // Tab này app mở bằng window.open nên window.close đóng được.
+  // Web: tab này app mở bằng window.open nên window.close đóng được.
+  // Trong app (cùng tab): về trang trước (xem js/nen-tang.js).
   const thoatBangEsc = (e) => {
     if (e.key !== 'Escape') return;
     const nut = document.getElementById('nut-sao-chep-anh');
     if (nut) nut.remove();
-    if (window.opener) window.close();
+    nenTang.dongTrangIn();
   };
   document.addEventListener('keydown', thoatBangEsc);
 
@@ -69,6 +72,16 @@ export async function chupVaChiaSe(mo, soPhieu) {
     const tenFile = 'phieu-' + String(soPhieu || '').replace(/[^\w.-]/g, '') + '.png';
     const file = new File([blob], tenFile, { type: 'image/png' });
 
+    // Trong app (điện thoại/PC): mở bảng chia sẻ của hệ điều hành — gửi
+    // qua Zalo, Lưu vào Tệp... như một ảnh bình thường, khỏi phải dán.
+    if (nenTang.trongApp) {
+      const daChiaSe = await nenTang.chiaSeFile(file, 'Phiếu ' + String(soPhieu || ''));
+      if (daChiaSe) {
+        mo.baoThanhCong('Đã tạo ảnh phiếu. Chọn nơi gửi trong bảng chia sẻ.');
+        return;
+      }
+    }
+
     // Sao chép nhanh ảnh phiếu vào bộ nhớ tạm — dán (Ctrl+V) vào đâu
     // cũng được: Zalo, Zalo OA, Messenger, Excel... (yêu cầu 21/12/2026,
     // bỏ luồng chia sẻ qua Zalo Web).
@@ -87,8 +100,9 @@ export async function chupVaChiaSe(mo, soPhieu) {
       return;
     }
 
-    // DỰ PHÒNG: trình duyệt không hỗ trợ clipboard ảnh — tải ảnh về máy.
-    taiVeMay(URL.createObjectURL(blob), tenFile);
+    // DỰ PHÒNG: trình duyệt không hỗ trợ clipboard ảnh — tải ảnh về máy
+    // (trong app: bảng chia sẻ của hệ điều hành).
+    taiVeMay(blob, tenFile);
     mo.baoCanhBao('Trình duyệt này chưa hỗ trợ sao chép ảnh nên đã tải ảnh phiếu về máy. Đính kèm ảnh để gửi.');
   } catch (err) {
     if (err && err.name === 'AbortError') return; // người dùng tự hủy — không báo
@@ -158,12 +172,8 @@ function choAnh(anh) {
   });
 }
 
-function taiVeMay(url, tenFile) {
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = tenFile;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
+function taiVeMay(blob, tenFile) {
+  // Web: thẻ <a download> như trước. Trong app: bảng chia sẻ của hệ điều hành
+  // (xem js/nen-tang.js). Hàm chạy nền nên không chặn việc báo cho người dùng.
+  void nenTang.taiFile(blob, tenFile);
 }

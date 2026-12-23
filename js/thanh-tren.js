@@ -10,10 +10,13 @@
 
 import { layPhien, layQuyen, dangXuat, theoDoiPhien, laDangChuDongThoat, laQuanTri } from './auth.js';
 import { el, danhDauMenu, thongBao, nutIcon, docLichSu, xoaLichSu, xacNhan, gioPhutVN } from './ui.js';
-import { TEN_CONG_TY, LOGO_PHIEU } from './config.js';
+import { MA_MAY_MAC_DINH, TEN_CONG_TY, LOGO_PHIEU } from './config.js';
+import { batDauDongBoTuDong, soPhieuChoGui, dayHangDoi } from './offline.js';
+import { coTheCaiDat, caiDatUngDung } from './pwa.js';
+import { luuTru } from './nen-tang.js';
 
 // Phiên bản hiển thị ở chân trang — giữ khớp với "version" trong package.json.
-const PHIEN_BAN = '0.2.0';
+const PHIEN_BAN = '0.3.2 Pro';
 
 // ---------------------------------------------------------------------
 // Định nghĩa menu. quyenCanCo = null nghĩa là ai đăng nhập cũng thấy.
@@ -85,6 +88,70 @@ export function dungThanhTren({ tieuDePhu = '' } = {}) {
   }
   thanh.appendChild(menu);
 
+  // --- Phiếu chờ gửi: hiện số phiếu đang chờ ở mọi trang, bấm để gửi ngay ---
+  const nutChoGui = nutIcon('ico-gui', 'Phiếu chờ gửi', {
+    loai: 'nut--vien',
+    them: 'thanh-tren__cho-gui',
+  });
+  const chamChoGui = el('span', { class: 'cham-cho-gui', hidden: true });
+  nutChoGui.appendChild(chamChoGui);
+
+  const capNhatChoGui = () => {
+    const so = soPhieuChoGui();
+    chamChoGui.hidden = so === 0;
+    chamChoGui.textContent = so > 99 ? '99+' : String(so);
+    nutChoGui.hidden = so === 0;
+    const nhan = so > 0
+      ? 'Phiếu chờ gửi: ' + so + '. Bấm để gửi ngay.'
+      : 'Phiếu chờ gửi';
+    nutChoGui.title = nhan;
+    nutChoGui.setAttribute('aria-label', nhan);
+  };
+  nutChoGui.addEventListener('click', async () => {
+    if (nutChoGui.disabled) return;
+    nutChoGui.disabled = true;
+    try {
+      const kq = await dayHangDoi({ maMacDinh: MA_MAY_MAC_DINH });
+      if (kq.daGui > 0) {
+        thongBao('Đã gửi ' + kq.daGui + ' phiếu đang chờ.', 'thanh-cong');
+      } else if (kq.conLai > 0) {
+        thongBao(
+          'Còn ' + kq.conLai + ' phiếu chưa gửi được: ' + (kq.loi || 'chưa có mạng') + '.',
+          'canh-bao', 6000
+        );
+      } else {
+        thongBao('Không còn phiếu chờ gửi.', 'thanh-cong');
+      }
+    } finally {
+      nutChoGui.disabled = false;
+      capNhatChoGui();
+    }
+  });
+  window.addEventListener('tsgtnt:hang-doi-moi', capNhatChoGui);
+  window.addEventListener('tsgtnt:da-gui-hang-doi', capNhatChoGui);
+  window.addEventListener('storage', (suKien) => {
+    if (!suKien || suKien.key === 'tsgtnt.hang_doi') capNhatChoGui();
+  });
+  capNhatChoGui();
+  thanh.appendChild(nutChoGui);
+
+  // --- Cài ứng dụng (PWA): chỉ hiện khi trình duyệt cho cài ---
+  const nutCaiDat = nutIcon('ico-xuat', 'Cài đặt ứng dụng', {
+    loai: 'nut--vien',
+    them: 'thanh-tren__cai-dat',
+  });
+  nutCaiDat.hidden = true;
+  const capNhatNutCai = () => { nutCaiDat.hidden = !coTheCaiDat(); };
+  nutCaiDat.addEventListener('click', async () => {
+    const kq = await caiDatUngDung();
+    if (!kq.ok) thongBao(kq.loi || 'Chưa cài được ứng dụng.', 'canh-bao');
+    capNhatNutCai();
+  });
+  window.addEventListener('tsgtnt:co-the-cai-dat', capNhatNutCai);
+  window.addEventListener('tsgtnt:da-cai-dat', capNhatNutCai);
+  capNhatNutCai();
+  thanh.appendChild(nutCaiDat);
+
   // --- Nút thông báo: nhấp nháy khi có thao tác mới, bấm vào xem lịch sử ---
   // (js/ui.js ghi lịch sử vào localStorage; js/trang-*.js gọi themLichSu
   //  sau mỗi hành động.) Số dòng chưa đọc lưu ở 'tsgtnt.lich_su_da_doc'.
@@ -114,6 +181,10 @@ export function dungThanhTren({ tieuDePhu = '' } = {}) {
   document.body.appendChild(dungChanTrang());
   danhDauMenu();
 
+  // Tự đồng bộ phiếu chờ gửi trên MỌI trang (kể cả khi không mở trang cấp
+  // hàng), có khóa liên tab để hai tab không gửi trùng.
+  batDauDongBoTuDong();
+
   // Hết phiên giữa chừng (token hết hạn, bị đăng xuất từ tab khác)
   theoDoiPhien({
     khiMatPhien: () => {
@@ -135,7 +206,7 @@ const NHIN = { don: 'Đơn hàng', phieu: 'Phiếu', 'danh-muc': 'Danh mục', '
 
 /** Đếm số dòng chưa đọc (so với mốc thời gian đã xem lần cuối). */
 function soChuaDoc() {
-  const daDoc = Number(localStorage.getItem(KHOA_DA_DOC) || 0);
+  const daDoc = Number(luuTru.doc(KHOA_DA_DOC) || 0);
   return docLichSu().filter((d) => new Date(d.thoiGian).getTime() > daDoc).length;
 }
 
@@ -206,7 +277,7 @@ function moLichSuThaoTac(nut) {
     lopPhu.remove();
     document.removeEventListener('keydown', khiBamPhim);
     // Mở lịch sử = đã đọc hết: tắt nhấp nháy.
-    localStorage.setItem(KHOA_DA_DOC, String(Date.now()));
+    luuTru.ghi(KHOA_DA_DOC, String(Date.now()));
     capNhatChamNhatKy(nut);
   };
   const khiBamPhim = (e) => { if (e.key === 'Escape') dong(); };

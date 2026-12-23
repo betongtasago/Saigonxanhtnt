@@ -18,6 +18,8 @@
 //   value, kien, colspan, rowspan, can } — xem chú giải ở dưới.
 // =====================================================================
 
+import { nenTang } from './nen-tang.js';
+
 // =====================================================================
 // TÊN O VÀ KIỂU Ô
 // =====================================================================
@@ -62,6 +64,10 @@ const TEN_KIEN = {
   11: 'dam_khung_nho', // chu 9, dam, co khung, canh giua (tieu de cot ngay)
   12: 'o_trong',    // co khung, rong (o chua du lieu de van ke vo)
   13: 'tong_cong',  // (ten goi; style that trong cellXfs là xf thứ 12)
+  // Ban Pro VIP: de xuat Excel bao cao ngay / du lieu chuyen dung chung
+  14: 'dam_giua',       // in dam + canh giua (chu ky, ten nguoi lap)
+  15: 'dam_tren_giua',  // in dam + duong ke tren + canh giua (nhan dong tong)
+  16: 'dam_tren_phai',  // in dam + duong ke tren + canh phai (so dong tong)
 };
 
 /** ten style -> vi tri trong cellXfs (styles.xml, xem stylesXlsx). */
@@ -69,12 +75,13 @@ const STYLE_KIEN = {
   thuong: 0, dam: 1, dam_khung: 2, dam_tren: 3, dam_nen: 4,
   tieu_de: 5, khung_giua: 6, khung_phai: 7, ngheng: 8,
   nho_giua: 9, dam_khung_nho: 10, o_trong: 11, tong_cong: 12,
+  dam_giua: 13, dam_tren_giua: 14, dam_tren_phai: 15,
 };
 
 /** ten o kieu so -> style id. */
 const STYLE_ID = {
   1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8,
-  10: 9, 11: 10, 12: 11, 13: 12,
+  10: 9, 11: 10, 12: 11, 13: 12, 14: 13, 15: 14, 16: 15,
 };
 
 /** XML an toàn. */
@@ -110,6 +117,10 @@ function sheetXml(rows) {
     let cot = dong.col || 1;
 
     for (const c of dong.cells) {
+      // Có thể đặt c.col để nhảy tới cột đó (ô chữ ký nằm giữa bảng, ô
+      // tổng nằm cột 7 giữa các ô trống). Không có c.col thì đi tiếp.
+      if (Number.isInteger(c.col) && c.col > 0) cot = c.col;
+
       const spanC = c.colspan || 1;
       const spanR = c.rowspan || 1;
       const colspan = c.colspan ? ' colspan="' + c.colspan + '"' : '';
@@ -300,7 +311,7 @@ function stylesXlsx() {
     '</fills>' +
     '<borders count="3">' + khongKhung + khung + chiTren + '</borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="13">' +
+    '<cellXfs count="16">' +
     // 0 thuong
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     // 1 dam
@@ -336,6 +347,15 @@ function stylesXlsx() {
     // (o kieu 13 trong STYLE_ID tro vao day)
     '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' +
     '<alignment horizontal="center" vertical="center"/></xf>' +
+    // 13 dam + canh giua (o kieu 14: chu ky, ten nguoi lap)
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">' +
+    '<alignment horizontal="center" vertical="center"/></xf>' +
+    // 14 dam + duong ke tren + canh giua (o kieu 15: nhan dong tong)
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1">' +
+    '<alignment horizontal="center" vertical="center"/></xf>' +
+    // 15 dam + duong ke tren + canh phai (o kieu 16: so dong tong)
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1">' +
+    '<alignment horizontal="right" vertical="center"/></xf>' +
     '</cellXfs>' +
     '</styleSheet>';
 }
@@ -441,16 +461,13 @@ export async function xlsx({ rows, cotRong, tenSheet = 'Sheet1', inAp = null }) 
   return zipXlsx(phanTu);
 }
 
-/** Tai xuong file blob, dung nhu mot link tai xuong binh thuong. */
+/**
+ * Tải file blob xuống máy (xem js/nen-tang.js).
+ * Web: thẻ <a download> như trước. Trong app: bảng chia sẻ của hệ điều hành
+ * — người dùng chọn Zalo, Lưu vào Tệp, OneDrive... (nếu vỏ app hỗ trợ).
+ */
 export function taiXuong(blob, tenFile) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = tenFile;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  void nenTang.taiFile(blob, tenFile);
 }
 
 // =====================================================================

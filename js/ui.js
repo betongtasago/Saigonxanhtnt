@@ -9,6 +9,7 @@
 // =====================================================================
 
 import { tamImLang, hoangSo } from './am-thanh.js';
+import { luuTru, nenTang } from './nen-tang.js';
 
 // ---------------------------------------------------------------------
 // 1. CHỐNG XSS
@@ -180,21 +181,21 @@ function khoaLichSu() {
 /** Ghi một dòng lịch sử. goiTu = 'phieu' | 'don' | 'danh-muc' | ... */
 export function themLichSu(noiDung, loai = 'thao-tac') {
   try {
-    const ds = JSON.parse(localStorage.getItem(khoaLichSu()) || '[]');
+    const ds = JSON.parse(luuTru.doc(khoaLichSu()) || '[]');
     ds.push({
       thoiGian: new Date().toISOString(),
       loai,
       noiDung: String(noiDung || '').slice(0, 300),
     });
     while (ds.length > SO_DONG_LUU) ds.shift();
-    localStorage.setItem(khoaLichSu(), JSON.stringify(ds));
+    luuTru.ghi(khoaLichSu(), JSON.stringify(ds));
   } catch { /* bộ nhớ đầy hay lỗi ghi: bỏ qua, không làm hỏng thao tác chính */ }
 }
 
 /** Đọc toàn bộ lịch sử (mới nhất trước). */
 export function docLichSu() {
   try {
-    const ds = JSON.parse(localStorage.getItem(khoaLichSu()) || '[]');
+    const ds = JSON.parse(luuTru.doc(khoaLichSu()) || '[]');
     return Array.isArray(ds) ? ds.slice().reverse() : [];
   } catch {
     return [];
@@ -203,7 +204,7 @@ export function docLichSu() {
 
 /** Xóa sạch lịch sử của tài khoản hiện tại. */
 export function xoaLichSu() {
-  localStorage.removeItem(khoaLichSu());
+  luuTru.xoa(khoaLichSu());
 }
 
 /**
@@ -214,11 +215,9 @@ export function xoaLichSu() {
  * là nút In hỏng.
  */
 export function moTrangIn(idPhieu) {
-  const cuaSo = window.open(
-    'in-phieu.html?id=' + encodeURIComponent(idPhieu),
-    '_blank'
-  );
-  if (!cuaSo) {
+  // Web: tab mới như trước. Trong app: cùng tab, giữ phiên đăng nhập.
+  const daMo = nenTang.moTrangIn('in-phieu.html?id=' + encodeURIComponent(idPhieu));
+  if (!daMo) {
     baoLoi(
       'Trình duyệt chặn tab mới nên chưa mở được phiếu in. Cho phép cửa sổ bật lên cho trang này, rồi thử lại.'
     );
@@ -231,8 +230,9 @@ export function moTrangIn(idPhieu) {
  * bật hộp thoại in, không hợp cho chụp ảnh nên tách riêng.
  */
 export function moTrangInUrl(urlDayDu) {
-  const cuaSo = window.open(urlDayDu, '_blank');
-  if (!cuaSo) {
+  // Web: tab mới như trước. Trong app: cùng tab, giữ phiên đăng nhập.
+  const daMo = nenTang.moTrangIn(urlDayDu);
+  if (!daMo) {
     baoLoi(
       'Trình duyệt chặn tab mới nên chưa mở được trang phiếu. Cho phép cửa sổ bật lên cho trang này, rồi thử lại.'
     );

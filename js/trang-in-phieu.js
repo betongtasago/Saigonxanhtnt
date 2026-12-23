@@ -20,6 +20,7 @@ import { ngayVN, gioVN, soVN, thamSoUrl, baoLoi, baoThanhCong, baoCanhBao } from
 import { chupVaChiaSe } from './chup-phieu.js';
 import { maMacHienThi } from './ma-mac.js';
 import { batTuDongIn } from './in-tu-dong.js';
+import { nenTang } from './nen-tang.js';
 
 // ---------------------------------------------------------------------
 // Điền chữ vào một ô theo id. Ô không có trên trang thì bỏ qua,
@@ -91,9 +92,10 @@ async function khoiDong() {
 // Esc = thoát tác vụ: tab này app mở bằng window.open nên đóng được
 // bằng window.close (yêu cầu 21/12/2026). Tab mở thẳng bằng địa chỉ
 // thì window.close bị trình duyệt từ chối — bỏ qua, không sao.
+// Trong app (cùng tab): về trang trước (xem js/nen-tang.js).
 // ---------------------------------------------------------------------
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && window.opener) window.close();
+  if (e.key === 'Escape') nenTang.dongTrangIn();
 });
 
   // ?chup=1: mở từ nút "Sao chép ảnh phiếu" — không in, tự chụp phiếu
@@ -138,7 +140,8 @@ async function moHopThoaiIn() {
   ]);
   // Chờ trình duyệt vẽ xong một khung hình trước khi in.
   await new Promise((xong) => requestAnimationFrame(() => requestAnimationFrame(xong)));
-  window.print();
+  // Web: window.print như trước. Trong app: cầu nối/plugin máy in của vỏ app.
+  nenTang.in();
 }
 
 // =====================================================================

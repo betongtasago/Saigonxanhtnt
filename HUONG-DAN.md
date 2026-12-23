@@ -1,5 +1,10 @@
 # HƯỚNG DẪN CÀI ĐẶT — GIAI ĐOẠN A + B
 
+> **Bản 0.3.2 Pro VIP:** sửa Báo cáo ngày xuất Excel đúng bảng đang xem (nhóm, thứ tự, tổng,
+> lọc Tìm nhanh, lũy kế tháng/năm, mergeCells) và thêm Xuất Excel cho Dữ liệu chuyến (sửa cột
+> Mã xe / Biển số ở Chi tiết chuyến). Xem `PRO-VIP.md`.
+> Không cần chạy thêm file SQL nào cho bản này.
+
 Webapp cấp hàng bê tông · CÔNG TY CỔ PHẦN SX KD DV BÊ TÔNG TSG TNT
 
 **Giai đoạn A** dựng cơ sở dữ liệu trên Supabase (Bước 1–7).
@@ -53,12 +58,19 @@ Mở từng file bằng Notepad hoặc VS Code, **Ctrl+A** chọn hết, **Ctrl+
 | 15 | `sql/15-khach-hang-mau.sql` | Thêm 27 công ty khách hàng vào danh mục (không tạo trùng) |
 | 16 | `sql/16-loai-bom-nv-giao-nhan.sql` | Thêm Loại bơm (Cần/Ngang) + NV giao nhận cho đơn hàng và phiếu; tạo lại view v_phieu |
 
-Trang **Báo cáo** giờ chỉ chọn MỘT NGÀY: bảng hiện tên công ty + công trình + địa chỉ nhận, mã mác, độ sụt, khối lượng, loại bơm, thời gian cấp và NV giao nhận.
+Trang **Báo cáo** chỉ chọn MỘT NGÀY. Bảng gom theo công ty + công trình (lũy kế khối lượng
+của cả ngày): tên công ty + công trình + địa chỉ nhận, mã mác, độ sụt, hạng mục, lũy kế khối
+lượng, loại bơm, thời gian cấp (chuyến đầu tiên trong nhóm), NV giao nhận. Bấm tên công ty để
+xem các chuyến đã cấp cho công ty đó trong ngày. Phiếu đã hủy không hiện và không tính vào tổng.
 
-Nút **Xuất Excel** tạo file `.xlsx` gọn theo đúng các cột đó, 9 cột:
-STT · TÊN CÔNG TY · CÔNG TRÌNH / ĐỊA CHỈ NHẬN BÊ TÔNG · MÃ MÁC · ĐỘ SỤT · KHỐI LƯỢNG (m3) · LOẠI BƠM · THỜI GIAN CẤP · NV GIAO NHẬN.
-
-Định dạng trong file: đầu báo cáo là tên công ty và tên báo cáo in đậm cỡ chữ lớn, dòng "NGÀY ... THÁNG ... NĂM ...", tiêu đề cột in đậm có khung, các ô số (STT, mã mác, độ sụt, khối lượng, loại bơm) canh giữa có khung, ô chữ canh trái, dòng TỔNG CỘNG NGÀY đậm có kẻ trên, cuối là hai cột chữ ký "Người lập báo cáo" và "Giám đốc". Ô công trình gộp cả tên công trình và địa chỉ xuống hai dòng trong cùng một ô. Phiếu hủy không tính vào tổng, không xuất.
+Nút **Xuất Excel** tạo file `.xlsx` 10 cột **đúng dữ liệu bảng đang xem** — cùng nhóm, cùng thứ
+tự, cùng tổng, cùng bộ lọc Tìm nhanh, cùng bỏ phiếu hủy:
+STT · TÊN CÔNG TY · CÔNG TRÌNH / ĐỊA CHỈ NHẬN BÊ TÔNG · MÃ MÁC · ĐỘ SỤT · HẠNG MỤC ·
+KHỐI LƯỢNG (m3) · LOẠI BƠM · THỜI GIAN CẤP · NV GIAO NHẬN.
+File có thêm TỔNG CỘNG NGÀY, LŨY KẾ THÁNG, LŨY KẾ NĂM (đúng ba thẻ số liệu trên màn hình) và
+hai khối chữ ký Người lập báo cáo / Giám đốc. Đang gõ ô **Tìm nhanh** thì file chỉ có các dòng
+khớp và đầu file ghi rõ `LỌC: "…"`. Nhiều mã mác / độ sụt / hạng mục / loại bơm / NV khác nhau
+trong một nhóm thì liệt kê tối đa 3, hơn nữa ghi `… (N)` — y như ô trên bảng.
 
 > Ghi chú trang Đơn hàng: danh sách luôn sắp theo **ngày giao** (mới nhất trước).
 > Mở trang thì mặc định lọc theo **hôm nay**; dùng mục **Tìm đơn hàng** để chọn ngày
@@ -357,27 +369,38 @@ Sau đó **đăng xuất**, đăng nhập bằng tài khoản tài xế vừa t�
 **Giai đoạn C — trang cấp hàng thật:** form nhập phiếu, chữ ký vẽ tay, cấp số phiếu
 ngay trên máy, hàng đợi offline, tự gửi khi có mạng.
 
-**Giai đoạn D — trang báo cáo:** bộ lọc, ô số liệu tổng hợp, bốn kiểu bảng, cập nhật
-tức thì, xuất Excel.
+**Giai đoạn D — trang báo cáo ngày:** chọn một ngày, thẻ số liệu ngày + lũy kế tháng + lũy kế
+năm, bảng gom theo công ty / công trình, bấm xem chuyến của công ty, cập nhật tức thì, xuất Excel.
 
 ### Dùng trang Báo cáo
 
-1. Mở **Báo cáo** trên thanh menu. Khoảng ngày mặc định là từ ngày 1 của tháng này.
-2. Lọc theo khoảng ngày, khách hàng, công trình, mác, tài xế, trạng thái, hoặc gõ
-   vào ô **Tìm nhanh** (số phiếu, tên khách hàng, công trình, biển số, tài xế).
-   Đổi ô chọn là báo cáo tự cập nhật. Ba nút **Hôm nay**, **7 ngày**, **Tháng này**
-   chọn khoảng ngày nhanh.
-3. Bốn ô phía trên cho biết số phiếu, tổng khối lượng, số công trình và số phiếu hủy.
-   Phiếu hủy **không** được cộng vào khối lượng.
-4. Chọn kiểu bảng: **Chi tiết phiếu** (mỗi dòng một phiếu, có cột cộng dồn),
-   **Theo công trình & mác**, **Theo tài xế**, **Theo ngày**.
-5. Bấm số phiếu ở bảng chi tiết để xem đầy đủ một phiếu, kèm chữ ký.
-6. Bấm **Xuất Excel** để tải file `.csv`. File đã có dấu tiếng Việt và cột ngăn bằng
-   `;` đúng cách Excel bản Việt Nam đọc. Mở file bằng Excel là xong, không phải cài gì.
+1. Mở **Báo cáo** trên thanh menu. Mặc định là **hôm nay**.
+2. Chọn ngày khác ở ô ngày, bấm **Hôm nay** để về hôm nay, gõ **Tìm nhanh** (công ty, công
+   trình, địa chỉ, mã mác, độ sụt, hạng mục, NV giao nhận, tài xế, biển số, số phiếu) để lọc
+   ngay trên bảng. Bấm **Tải lại** (biểu tượng) để đọc số mới.
+3. Ba thẻ phía trên: khối lượng ngày, **lũy kế tháng** (từ đầu tháng đến ngày xem) và **lũy kế
+   năm** (từ 01/01 đến ngày xem). Phiếu hủy **không** được tính vào cả ba.
+4. Bảng gom theo công ty + công trình: lũy kế khối lượng của cả ngày, liệt kê tối đa 3 mã mác /
+   độ sụt / hạng mục / loại bơm / NV giao nhận khác nhau, thời gian cấp của chuyến đầu tiên.
+   Bấm tên công ty để mở bảng chuyến đã cấp cho công ty đó trong ngày, bấm số phiếu để in.
+5. Bấm **Xuất Excel** để tải file `.xlsx` **đúng phần bảng đang xem** (kể cả đang lọc Tìm nhanh),
+   kèm TỔNG CỘNG NGÀY, LŨY KẾ THÁNG, LŨY KẾ NĂM và chữ ký. Mở bằng Excel, không cần cài gì.
 
-Khi người khác lập phiếu, báo cáo tự cập nhật sau khoảng một giây. Nếu mạng chập
-chờn, bấm **Tải lại** để đọc số mới. Trang tải tối đa 2000 phiếu một lần — chạm giới
-hạn thì thu hẹp khoảng ngày để xem số còn lại.
+Khi người khác lập phiếu, báo cáo tự cập nhật sau khoảng một giây. Nếu mạng chập chờn, bấm
+**Tải lại** để đọc số mới. Trang tải tối đa 2000 phiếu một lần — chạm giới hạn thì chọn ngày khác.
+
+### Dùng trang Dữ liệu chuyến
+
+1. Mục **Dữ liệu chuyến** trên thanh menu (quản trị, điều độ, kế toán; tài xế không vào được).
+2. Hai tab: **Tổng hợp theo tài xế** (một dòng mỗi tài xế nhà máy, kể cả tài xế chưa có chuyến
+   hiện số 0; sắp nhiều chuyến trước) và **Chi tiết chuyến** (một dòng mỗi chuyến; lọc theo xe
+   bằng biển số ở ô **Lọc theo xe**).
+3. Năm thẻ phía trên tính trên **tất cả** chuyến (không tính chuyến đã hủy): số chuyến, khối
+   lượng, lớn/nhỏ, tổng km (kèm số chuyến chưa nhập km) và BTTD.
+4. Bấm **Xuất Excel**: tab nào xuất đúng tab đó — Tổng hợp theo tài xế (kèm tài xế 0 chuyến và
+   dòng tổng) hoặc Chi tiết chuyến (đúng các dòng đang xem, kể cả đang lọc theo xe; tiêu đề ghi
+   rõ xe đang lọc; chuyến đã hủy vẫn có dòng "Đã hủy" nhưng không cộng vào TỔNG CỘNG).
+5. Chuyến đã hủy không tính vào mọi số liệu; nút **Xóa đã chọn** chỉ dành cho quản trị viên.
 
 # GIAI ĐOẠN E — IN PHIẾU
 

@@ -12,6 +12,15 @@
   <!-- Dùng lại ô số liệu tổng hợp, nút số phiếu và dòng tổng của trang báo cáo -->
   <link rel="stylesheet" href="css/bao-cao.css">
   <link rel="stylesheet" href="css/du-lieu-chuyen.css">
+  <meta name="theme-color" content="#155e8c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://ojwnyfokvdfhgfoafhgs.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="css/pro.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TSGTNT">
 </head>
 <body>
 
@@ -26,6 +35,11 @@
       </div>
       <div class="dau-trang__cap-nhat">
         <span class="chu-mo chu-nho" id="trang-thai-cap-nhat">—</span>
+        <button class="nut nut--chinh nut--vien-chu" type="button" id="nut-xuat-excel"
+                title="Xuất Excel theo đúng bảng đang xem (tab, bộ lọc xe)">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-xuat"></use></svg>
+          Xuất Excel
+        </button>
         <button class="nut nut--vien nut--icon nut--nho" type="button" id="nut-tai-lai"
                 title="Tải lại" aria-label="Tải lại">
           <svg class="bieu-tuong" aria-hidden="true"><use href="assets/icons.svg#ico-tai-lai"></use></svg>
@@ -155,5 +169,6 @@
   </main>
 
   <script type="module" src="js/trang-du-lieu-chuyen.js"></script>
+  <script type="module" src="js/pwa.js"></script>
 </body>
 </html>

@@ -2,6 +2,19 @@
 // js/config.js
 // CẤU HÌNH DUY NHẤT CỦA ỨNG DỤNG — chỉ cần sửa file này.
 //
+// BẢN PRO VIP: vỏ app (Electron/Tauri/Capacitor) có thể đặt trước khi nạp
+// module một đối tượng window.TSGTNT_CAU_HINH để đổi cấu hình theo từng
+// môi trường (dev / thử / thật) mà không phải sửa file này:
+//
+//   window.TSGTNT_CAU_HINH = {
+//     SUPABASE_URL: 'https://...',
+//     SUPABASE_ANON_KEY: 'sb_publishable_...',
+//   };
+//
+// Giá trị trong đó được ưu tiên hơn giá trị viết dưới đây. Cùng dạng và
+// cùng quy tắc: CHỈ dùng key công khai (publishable / anon), không bao
+// giờ dùng secret key.
+//
 // LẤY 2 GIÁ TRỊ DƯỚI ĐÂY Ở ĐÂU:
 //   Supabase Dashboard -> Project Settings (bánh răng) -> API Keys
 //   - Project URL          -> dán vào SUPABASE_URL
@@ -15,19 +28,42 @@
 //    File này có chốt chặn: dán secret key vào sẽ bị từ chối chạy.
 // =====================================================================
 
-export const SUPABASE_URL = 'https://ojwnyfokvdfhgfoafhgs.supabase.co';
-export const SUPABASE_ANON_KEY = 'sb_publishable_zssUJB6Ca-MWG9FMOlEzTQ_WkSORMFa';
+// Vỏ app có thể đặt trước window.TSGTNT_CAU_HINH (xem đầu file).
+const CAU_HINH_NEN_TANG_DAT =
+  typeof globalThis !== 'undefined' ? globalThis.TSGTNT_CAU_HINH : null;
+const CAU_HINH_NEN_TANG =
+  CAU_HINH_NEN_TANG_DAT && typeof CAU_HINH_NEN_TANG_DAT === 'object'
+    ? CAU_HINH_NEN_TANG_DAT
+    : {};
+
+function cauHinhNenTang(ten, macDinh) {
+  const v = CAU_HINH_NEN_TANG[ten];
+  if (v === null || v === undefined || String(v).trim() === '') return macDinh;
+  return String(v).trim();
+}
+
+export const SUPABASE_URL = cauHinhNenTang(
+  'SUPABASE_URL',
+  'https://ojwnyfokvdfhgfoafhgs.supabase.co'
+);
+export const SUPABASE_ANON_KEY = cauHinhNenTang(
+  'SUPABASE_ANON_KEY',
+  'sb_publishable_zssUJB6Ca-MWG9FMOlEzTQ_WkSORMFa'
+);
 
 // ---------------------------------------------------------------------
 // Thông tin in trên đầu phiếu
 // ---------------------------------------------------------------------
-export const TEN_CONG_TY = 'CÔNG TY CỔ PHẦN SX KD DV BÊ TÔNG TSG TNT';
-export const KY_HIEU_PHIEU = 'TSG';
+export const TEN_CONG_TY = cauHinhNenTang(
+  'TEN_CONG_TY',
+  'CÔNG TY CỔ PHẦN SX KD DV BÊ TÔNG TSG TNT'
+);
+export const KY_HIEU_PHIEU = cauHinhNenTang('KY_HIEU_PHIEU', 'TSG');
 
 // Đường dẫn ảnh logo in trên phiếu. Đặt file logo thật vào thư mục assets/
 // rồi đổi tên ở đây. Để trống thì phiếu in không có logo.
 // Đang dùng logo thật của công ty: assets/logo-tsg-tnt.webp
-export const LOGO_PHIEU = 'assets/logo-tsg-tnt.webp';
+export const LOGO_PHIEU = cauHinhNenTang('LOGO_PHIEU', 'assets/logo-tsg-tnt.webp');
 
 // ---------------------------------------------------------------------
 // Mã máy cấp hàng
@@ -35,7 +71,7 @@ export const LOGO_PHIEU = 'assets/logo-tsg-tnt.webp';
 // Số phiếu = chữ cái này + số thứ tự, ví dụ A0012.
 // Đổi được ở trang Quản trị, không cần sửa file này.
 // ---------------------------------------------------------------------
-export const MA_MAY_MAC_DINH = 'A';
+export const MA_MAY_MAC_DINH = cauHinhNenTang('MA_MAY_MAC_DINH', 'A');
 
 // =====================================================================
 // KIỂM TRA CẤU HÌNH

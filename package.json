@@ -1,11 +1,12 @@
 {
   "name": "tsgtnt-cap-hang",
-  "version": "0.2.0",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "description": "Webapp quản lý cấp hàng bê tông trộn sẵn - CÔNG TY CỔ PHẦN ĐẦU TƯ TSGTNT",
   "scripts": {
     "start": "node server.js",
-    "check": "node js/kiem-tra.js"
+    "check": "node js/kiem-tra.js",
+    "dong-goi": "node scripts/dong-goi-app.mjs"
   }
 }

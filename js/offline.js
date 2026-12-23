@@ -26,12 +26,21 @@
 import { taoPhieu, soThuTuTiepTheoTuServer } from './db.js';
 import { docMaMay, luuMaMay } from './db.js';
 import { batImLang, tit } from './am-thanh.js';
+import { luuTru } from './nen-tang.js';
+import { dangKetNoiMay } from './mang.js';
 
 // ---------------------------------------------------------------------
 // Khóa localStorage
 // ---------------------------------------------------------------------
 const KHOA_BO_DEM = 'tsgtnt.bo_dem';   // { "A": 12, "B": 3 }
 const KHOA_HANG_DOI = 'tsgtnt.hang_doi'; // [ { id, duLieu, ... } ]
+
+// Kênh liên tab + hẹn giờ tự đồng bộ (bản Pro VIP)
+const TEN_KENH_DONG_BO = 'tsgtnt.dong_bo';
+let kenhDongBo = null;
+let daBatDongBoTuDong = false;
+let henDongBoTuDong = null;
+let lanThuDongBo = 0;
 
 // Trạng thái đồng bộ của một phiếu
 export const TRANG_THAI_DONG_BO = {
@@ -53,7 +62,7 @@ export const NHAN_DONG_BO = {
 // ---------------------------------------------------------------------
 function docJson(khoa, macDinh) {
   try {
-    const raw = localStorage.getItem(khoa);
+    const raw = luuTru.doc(khoa);
     if (!raw) return macDinh;
     const gt = JSON.parse(raw);
     return gt ?? macDinh;
@@ -64,8 +73,7 @@ function docJson(khoa, macDinh) {
 
 function ghiJson(khoa, giaTri) {
   try {
-    localStorage.setItem(khoa, JSON.stringify(giaTri));
-    return true;
+    return luuTru.ghi(khoa, JSON.stringify(giaTri));
   } catch {
     return false;
   }
@@ -179,6 +187,10 @@ export function themVaoHangDoi(duLieu) {
   if (!ghiHangDoi(ds)) {
     return { ok: false, loi: 'Trình duyệt chặn lưu trữ nên không xếp phiếu vào hàng đợi được. Đừng đóng tab; thử lưu lại khi có mạng.' };
   }
+  // Báo cho phần tự đồng bộ (và các tab khác) biết vừa có phiếu mới.
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('tsgtnt:hang-doi-moi'));
+  }
   return { ok: true, loi: '' };
 }
 
@@ -223,13 +235,14 @@ function doiSoTrongHangDoi(id, thietBi, soThuTu, soPhieu) {
 export function laLoiMang(ketQua) {
   const m = String(ketQua?.loi || '').toLowerCase();
   const ma = String(ketQua?.ma || '');
-  if (ma === 'NETWORK' || ma === 'ECONNABORTED') return true;
+  if (ma === 'NETWORK' || ma === 'ECONNABORTED' || ma === 'TIMEOUT') return true;
   return (
     m.includes('mất kết nối') ||
     m.includes('failed to fetch') ||
     m.includes('network') ||
     m.includes('timeout') ||
-    m.includes('load failed')
+    m.includes('load failed') ||
+    m.includes('trả lời chậm')
   );
 }
 
@@ -352,6 +365,37 @@ async function guiMotPhieu(muc, maMacDinh, soLanThuLaiToiDa = 4) {
 // ---------------------------------------------------------------------
 
 let dangDay = false;
+let huaDangDay = null;
+
+/**
+ * Chạy một việc trong KHÓA LIÊN TAB.
+ * Vì sao cần: hai tab cùng đẩy hàng đợi là hai tab cùng hỏi "số kế tiếp"
+ * và cùng gửi một phiếu — số phiếu có thể nhảy hoặc trùng. Khóa của trình
+ * duyệt (navigator.locks) bảo đảm chỉ một tab đẩy tại một thời điểm.
+ * Trình duyệt cũ không có locks thì chạy như trước (vẫn có cờ dangDay
+ * chặn hai lời gọi trong cùng một tab).
+ */
+async function trongKhoaDongBo(ham) {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.locks &&
+    typeof navigator.locks.request === 'function'
+  ) {
+    return navigator.locks.request('tsgtnt.dong_bo_phieu', { mode: 'exclusive' }, ham);
+  }
+  return ham();
+}
+
+/** Báo cho trang (và các tab khác) biết vừa gửi được phiếu. */
+function phatDaGui(daGui, conLai) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent('tsgtnt:da-gui-hang-doi', { detail: { daGui, conLai } })
+  );
+  try {
+    if (kenhDongBo) kenhDongBo.postMessage({ loai: 'da_gui', daGui, conLai });
+  } catch { /* kênh liên tab lỗi: bỏ qua */ }
+}
 
 /**
  * Đẩy toàn bộ hàng đợi lên server, theo đúng thứ tự đã tạo.
@@ -362,56 +406,79 @@ let dangDay = false;
  * Trả về { daGui, conLai, loi }.
  */
 export async function dayHangDoi({ maMacDinh = 'A' } = {}) {
-  // Chặn hai lần đẩy chạy chồng nhau: cùng một phiếu bị gửi hai lần
-  // song song thì vô hại (id chặn trùng), nhưng số phiếu có thể bị
-  // cấp hai lần, làm nhảy số. Không đáng.
-  if (dangDay) return { daGui: 0, conLai: soPhieuChoGui(), loi: '' };
+  // Có lần đẩy khác đang chạy (cùng tab): chờ nó xong.
+  // Nếu nó xong mà vẫn còn phiếu (phiếu vừa thêm trong lúc đẩy, hoặc
+  // lỗi thật giữ phiếu lại) thì đẩy tiếp phần còn lại — trừ khi lần
+  // trước đã gặp lỗi đường truyền, khi đó để bộ tự đồng bộ thử lại.
+  if (dangDay) {
+    if (!huaDangDay) return { daGui: 0, conLai: soPhieuChoGui(), loi: '' };
+    const kqTruoc = await huaDangDay;
+    if (soPhieuChoGui() === 0) return kqTruoc;
+    if (kqTruoc && !kqTruoc.loi && kqTruoc.conLai > 0) return dayHangDoi({ maMacDinh });
+    return kqTruoc;
+  }
   dangDay = true;
 
-  let daGui = 0;
-  let loiDauTien = '';
+  const hua = trongKhoaDongBo(async () => {
+    let daGui = 0;
+    let loiDauTien = '';
 
-  try {
     // Đẩy hàng đợi KHÔNG phải thao tác người dùng đang chờ: đây là máy
     // tự đẩy lại phiếu cũ lúc mở trang hoặc khi có mạng lại. Nếu để
     // nguyên, mỗi lần mở trang sẽ có một tiếng "tít" vô cớ.
     batImLang(true);
 
-    // Đọc lại mỗi vòng: trong lúc đẩy có thể có phiếu mới được thêm vào
-    const ds = docHangDoi();
+    try {
+      // Mỗi vòng đọc lại hàng đợi. Mục đã thử trong vòng này mà lỗi
+      // (bị giữ lại) thì không thử lại lần nữa; phiếu MỚI thêm vào
+      // trong lúc đang đẩy thì vẫn được gửi luôn trong lượt này.
+      const daThu = new Set();
 
-    for (const muc of ds) {
-      // Bỏ qua mục đã bị xóa khỏi hàng đợi ở vòng trước
-      if (!docHangDoi().some((m) => m.id === muc.id)) continue;
+      while (true) {
+        const ds = docHangDoi();
+        const muc = ds.find((m) => !daThu.has(m.id));
+        if (!muc) break;
+        daThu.add(muc.id);
 
-      const kq = await guiMotPhieu(muc, maMacDinh);
+        const kq = await guiMotPhieu(muc, maMacDinh);
 
-      if (kq.ok) {
-        xoaKhoiHangDoi(muc.id);
-        daGui++;
-        continue;
-      }
+        if (kq.ok) {
+          xoaKhoiHangDoi(muc.id);
+          daGui++;
+          continue;
+        }
 
-      if (kq.conCho) {
-        // Mất mạng: dừng cả hàng đợi, thử lại sau. Không đánh dấu lỗi.
+        if (kq.conCho) {
+          // Mất mạng: dừng cả hàng đợi, thử lại sau. Không đánh dấu lỗi.
+          if (!loiDauTien) loiDauTien = kq.loi;
+          break;
+        }
+
+        // Lỗi thật: giữ lại kèm lý do để người dùng thấy và xử lý
+        danhDauLoi(muc.id, kq.loi);
         if (!loiDauTien) loiDauTien = kq.loi;
-        break;
       }
-
-      // Lỗi thật: giữ lại kèm lý do để người dùng thấy và xử lý
-      danhDauLoi(muc.id, kq.loi);
-      if (!loiDauTien) loiDauTien = kq.loi;
+    } finally {
+      batImLang(false);
     }
+
+    // Tự đẩy thành công (không ai bấm nút nào): một tiếng nhỏ để biết là
+    // phiếu cũ đã lên mạng. Không có gì để tít thì không phát.
+    if (daGui > 0) {
+      tit('ok');
+      phatDaGui(daGui, soPhieuChoGui());
+    }
+
+    return { daGui, conLai: soPhieuChoGui(), loi: loiDauTien };
+  });
+
+  huaDangDay = hua;
+  try {
+    return await hua;
   } finally {
+    if (huaDangDay === hua) huaDangDay = null;
     dangDay = false;
-    batImLang(false);
   }
-
-  // Tự đẩy thành công (không ai bấm nút nào): một tiếng nhỏ để biết là
-  // phiếu cũ đã lên mạng. Không có gì để tít thì không phát.
-  if (daGui > 0) tit('ok');
-
-  return { daGui, conLai: soPhieuChoGui(), loi: loiDauTien };
 }
 
 /** Đọc hàng đợi kèm thông tin để hiển thị (số phiếu, lỗi, số lần thử). */
@@ -449,7 +516,7 @@ export function theoDoiMang({ khiDoiTrangThai } = {}) {
   const bao = () => {
     if (typeof khiDoiTrangThai !== 'function') return;
     khiDoiTrangThai({
-      coMang: navigator.onLine !== false,
+      coMang: dangKetNoiMay(),
       soCho: soPhieuChoGui(),
     });
   };
@@ -475,7 +542,125 @@ export function theoDoiMang({ khiDoiTrangThai } = {}) {
   };
 }
 
-/** Máy có đang có mạng không. */
+/**
+ * Máy có đang có mạng không.
+ * Trong app (Capacitor): dùng trạng thái của plugin Network nếu có —
+ * navigator.onLine trên WebView có lúc báo sai khi vừa mất wifi.
+ * Web: như trước (navigator.onLine).
+ */
 export function dangCoMang() {
-  return navigator.onLine !== false;
+  return dangKetNoiMay();
+}
+
+// =====================================================================
+// TỰ ĐỘNG ĐỒNG BỘ — bản Pro VIP
+//
+// Vì sao cần: trước đây hàng đợi chỉ được đẩy khi mở trang, khi bấm
+// "Gửi", hoặc khi trang cấp hàng đang mở nhận sự kiện online. Máy để
+// tab Báo cáo lại mất mạng rồi có mạng lại thì phiếu vẫn nằm đó tới
+// lần mở trang sau. Ở đây một bộ hẹn giờ nền tự đẩy lại, có thử lại
+// theo cấp số nhân (15s → 30s → 60s → ... tối đa 5 phút) để không
+// quay số liên tục khi mạng chập chờn.
+//
+// Gọi một lần ở thanh trên cùng (js/thanh-tren.js) — mọi trang đều có.
+// Trả về hàm gỡ (không bắt buộc gọi).
+// =====================================================================
+export function batDauDongBoTuDong() {
+  if (daBatDongBoTuDong || typeof window === 'undefined') return () => {};
+  daBatDongBoTuDong = true;
+
+  function datHen(ms) {
+    if (henDongBoTuDong) clearTimeout(henDongBoTuDong);
+    henDongBoTuDong = setTimeout(() => {
+      henDongBoTuDong = null;
+      chayTuDong();
+    }, Math.max(800, ms));
+  }
+
+  async function chayTuDong() {
+    if (soPhieuChoGui() === 0) {
+      lanThuDongBo = 0;
+      return;
+    }
+    // Tab đang ẩn: để yên, quay lại tab sẽ thử tiếp (đỡ tốn pin).
+    if (document.visibilityState === 'hidden') return;
+
+    if (dangCoMang() && !dangDay) {
+      const kq = await dayHangDoi({ maMacDinh: maMayHienTai('A') });
+      if (kq.daGui > 0 || kq.conLai === 0) {
+        lanThuDongBo = 0;
+        if (kq.conLai > 0) datHen(15000);
+        return;
+      }
+    }
+
+    lanThuDongBo = Math.min(lanThuDongBo + 1, 6);
+    const cho = Math.min(5 * 60 * 1000, 15000 * Math.pow(2, lanThuDongBo - 1));
+    datHen(cho);
+  }
+
+  // Kênh liên tab: tab này vừa gửi xong thì tab kia cũng biết để cập
+  // nhật bảng "Phiếu chờ gửi" và cập nhật số phiếu còn lại.
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      kenhDongBo = new BroadcastChannel(TEN_KENH_DONG_BO);
+      kenhDongBo.addEventListener('message', (suKien) => {
+        const du = suKien?.data;
+        if (!du || du.loai !== 'da_gui') return;
+        window.dispatchEvent(
+          new CustomEvent('tsgtnt:da-gui-hang-doi', {
+            detail: { daGui: du.daGui || 0, conLai: soPhieuChoGui() },
+          })
+        );
+        if (soPhieuChoGui() > 0) {
+          lanThuDongBo = 0;
+          datHen(1200);
+        }
+      });
+    }
+  } catch {
+    kenhDongBo = null;
+  }
+
+  const khiCoMang = () => {
+    lanThuDongBo = 0;
+    if (soPhieuChoGui() > 0) datHen(700);
+  };
+  const khiHienLai = () => {
+    if (document.visibilityState === 'visible' && soPhieuChoGui() > 0) {
+      lanThuDongBo = 0;
+      datHen(700);
+    }
+  };
+  const khiMangDoi = (suKien) => {
+    if (suKien?.detail?.coMang) khiCoMang();
+  };
+  const khiHangDoiMoi = () => {
+    if (soPhieuChoGui() > 0) {
+      lanThuDongBo = 0;
+      datHen(900);
+    }
+  };
+
+  window.addEventListener('online', khiCoMang);
+  window.addEventListener('tsgtnt:hang-doi-moi', khiHangDoiMoi);
+  window.addEventListener('tsgtnt:mang-thay-doi', khiMangDoi);
+  document.addEventListener('visibilitychange', khiHienLai);
+
+  // Còn phiếu tồn từ lần dùng trước: thử gửi lại ngay sau khi trang mở.
+  if (soPhieuChoGui() > 0) datHen(1200);
+
+  return () => {
+    daBatDongBoTuDong = false;
+    if (henDongBoTuDong) {
+      clearTimeout(henDongBoTuDong);
+      henDongBoTuDong = null;
+    }
+    window.removeEventListener('online', khiCoMang);
+    window.removeEventListener('tsgtnt:hang-doi-moi', khiHangDoiMoi);
+    window.removeEventListener('tsgtnt:mang-thay-doi', khiMangDoi);
+    document.removeEventListener('visibilitychange', khiHienLai);
+    try { if (kenhDongBo) kenhDongBo.close(); } catch { /* bỏ qua */ }
+    kenhDongBo = null;
+  };
 }

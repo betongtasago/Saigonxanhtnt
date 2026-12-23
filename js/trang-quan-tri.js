@@ -58,6 +58,7 @@ import {
 import { taoOVeChuKy, docChuKyDaLuu, luuChuKyDaLuu } from './chu-ky.js';
 import { baoDonVuaXoa } from './don-da-xoa.js';
 import { moChamCong } from './cham-cong.js';
+import { luuTru } from './nen-tang.js';
 
 // ---------------------------------------------------------------------
 // Trạng thái trang
@@ -1020,7 +1021,7 @@ const KHOA_SO_MA_MAY = 'tsgtnt.so_ma_may';
 
 function docSoMaMay() {
   try {
-    return JSON.parse(localStorage.getItem(KHOA_SO_MA_MAY) || '[]');
+    return JSON.parse(luuTru.doc(KHOA_SO_MA_MAY) || '[]');
   } catch {
     return [];
   }
@@ -1028,7 +1029,9 @@ function docSoMaMay() {
 
 function ghiSoMaMay(ds) {
   try {
-    localStorage.setItem(KHOA_SO_MA_MAY, JSON.stringify(ds));
+    if (!luuTru.ghi(KHOA_SO_MA_MAY, JSON.stringify(ds))) {
+      baoLoi('Trình duyệt chặn lưu trữ. Không ghi được sổ mã máy.');
+    }
   } catch {
     baoLoi('Trình duyệt chặn lưu trữ. Không ghi được sổ mã máy.');
   }

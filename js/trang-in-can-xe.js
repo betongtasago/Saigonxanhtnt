@@ -27,6 +27,7 @@ import { docPhieu, docTatCaDanhMuc, docPhieuCuaDonCan } from './db.js';
 import { TEN_CONG_TY } from './config.js';
 import { ngayVN } from './ui.js';
 import { batTuDongIn } from './in-tu-dong.js';
+import { nenTang } from './nen-tang.js';
 
 // ---------------------------------------------------------------------
 // Mật độ bê tông (kg/m3) — giống hệt tinh_khoi_luong_hang trong sql/26
@@ -177,9 +178,10 @@ async function khoiDong() {
 // Esc = thoát tác vụ: tab này app mở bằng window.open nên đóng được
 // bằng window.close (yêu cầu 21/12/2026). Tab mở thẳng bằng địa chỉ
 // thì window.close bị trình duyệt từ chối — bỏ qua, không sao.
+// Trong app (cùng tab): về trang trước (xem js/nen-tang.js).
 // ---------------------------------------------------------------------
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && window.opener) window.close();
+  if (e.key === 'Escape') nenTang.dongTrangIn();
 });
 
   // Mở kèm ?in=1 thì bật luôn hộp thoại in.
@@ -197,7 +199,8 @@ window.addEventListener('keydown', (e) => {
 // =====================================================================
 async function moHopThoaiIn() {
   await new Promise((xong) => requestAnimationFrame(() => requestAnimationFrame(xong)));
-  window.print();
+  // Web: window.print như trước. Trong app: cầu nối/plugin máy in của vỏ app.
+  nenTang.in();
 }
 
 // =====================================================================

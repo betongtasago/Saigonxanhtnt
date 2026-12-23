@@ -30,12 +30,14 @@
 // cấp hàng, cài một lần ở trang Quản trị rồi dùng lại cho mọi phiếu.
 // Không lưu theo phiếu và không bắt ký lại mỗi lần lập phiếu.
 // ---------------------------------------------------------------------
+import { luuTru } from './nen-tang.js';
+
 const KHOA_CHU_KY = 'tsgtnt.chu_ky_nguoi_dieu_hanh';
 
 /** Ảnh chữ ký đã cài (data:image/png;base64,...) hoặc chuỗi rỗng. */
 export function docChuKyDaLuu() {
   try {
-    return localStorage.getItem(KHOA_CHU_KY) || '';
+    return luuTru.doc(KHOA_CHU_KY) || '';
   } catch {
     return '';
   }
@@ -47,7 +49,9 @@ export function luuChuKyDaLuu(anh) {
     return { ok: false, loi: 'Chưa có nét ký để lưu.' };
   }
   try {
-    localStorage.setItem(KHOA_CHU_KY, anh);
+    if (!luuTru.ghi(KHOA_CHU_KY, anh)) {
+      return { ok: false, loi: 'Trình duyệt chặn lưu trữ. Không lưu được chữ ký trên máy này.' };
+    }
     return { ok: true, loi: '' };
   } catch {
     return { ok: false, loi: 'Trình duyệt chặn lưu trữ. Không lưu được chữ ký trên máy này.' };
@@ -56,9 +60,9 @@ export function luuChuKyDaLuu(anh) {
 
 export function xoaChuKyDaLuu() {
   try {
-    localStorage.removeItem(KHOA_CHU_KY);
+    luuTru.xoa(KHOA_CHU_KY);
   } catch {
-    // Không đọc/ghi được localStorage thì coi như chưa cài.
+    // Không đọc/ghi được thì coi như chưa cài.
   }
 }
 

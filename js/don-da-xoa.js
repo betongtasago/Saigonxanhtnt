@@ -26,6 +26,8 @@
 // rác và phải dọn.
 // =====================================================================
 
+import { luuTru } from './nen-tang.js';
+
 const KHOA = 'tsgtnt.don_vua_xoa';
 const SO_LUU = 50; // chỉ giữ vài chục đơn gần nhất
 
@@ -39,10 +41,10 @@ const daBiet = new Set();
 export function baoDonVuaXoa(idDon) {
   if (!idDon) return;
   try {
-    const cu = JSON.parse(localStorage.getItem(KHOA) || '[]');
+    const cu = JSON.parse(luuTru.doc(KHOA) || '[]');
     const ds = Array.isArray(cu) ? cu : [];
     const moi = [idDon, ...ds.filter((x) => x !== idDon)].slice(0, SO_LUU);
-    localStorage.setItem(KHOA, JSON.stringify(moi));
+    luuTru.ghi(KHOA, JSON.stringify(moi));
   } catch {
     // localStorage bị chặn (chế độ riêng tư): bỏ qua. Realtime vẫn lo phần
     // chính, đây chỉ là lưới an toàn.
@@ -57,7 +59,7 @@ export function baoDonVuaXoa(idDon) {
 export function coDonVuaXoaChuaBiet() {
   let ds = [];
   try {
-    const goc = JSON.parse(localStorage.getItem(KHOA) || '[]');
+    const goc = JSON.parse(luuTru.doc(KHOA) || '[]');
     ds = Array.isArray(goc) ? goc : [];
   } catch {
     ds = [];
@@ -68,7 +70,7 @@ export function coDonVuaXoaChuaBiet() {
 
   for (const id of chuaBiet) daBiet.add(id);
   try {
-    localStorage.setItem(KHOA, JSON.stringify(ds.filter((id) => !chuaBiet.includes(id))));
+    luuTru.ghi(KHOA, JSON.stringify(ds.filter((id) => !chuaBiet.includes(id))));
   } catch {
     // Không dọn được cũng không sao: đã nhớ trong biến daBiet cho phiên này.
   }

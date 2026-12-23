@@ -116,6 +116,14 @@ async function khoiDong() {
   await veBangGanDay();
   veBangChoGui();
 
+  // Bản Pro: phiếu chờ gửi được đẩy tự động (kể cả từ tab khác) —
+  // cập nhật lại bảng để không hiện phiếu đã gửi xong.
+  window.addEventListener('tsgtnt:da-gui-hang-doi', () => {
+    veBangChoGui();
+    capNhatBangMang();
+    veBangGanDay();
+  });
+
   // Thông báo nếu bị chặn quyền ở trang khác
   if (thamSoUrl('loi') === 'khong-du-quyen') {
     baoCanhBao('Bạn không có quyền vào trang vừa rồi.');

@@ -1,4 +1,5 @@
 # ---------- Giai đoạn biên dịch Rust ----------
+# Vercel dùng bản sao Dockerfile.vercel (cổng 80) — khi sửa file này nhớ sửa cả bản đó.
 FROM rust:1-bookworm AS build
 WORKDIR /src
 

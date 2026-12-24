@@ -16,6 +16,7 @@ COPY --from=build /src/target/release/tsgtnt /usr/local/bin/tsgtnt
 COPY css ./css
 COPY assets ./assets
 COPY web ./web
+COPY vendor ./vendor
 
 ENV PORT=8080
 EXPOSE 8080

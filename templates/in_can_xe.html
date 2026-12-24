@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>{{ tieu_de }}</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/in-can-xe.css">
+  <meta name="theme-color" content="#155e8c">
+  <link rel="stylesheet" href="/css/pro.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TSGTNT">
+</head>
+<body class="trang-in">
+
+  <!-- ============================================================
+       THANH CÔNG CỤ — chỉ hiện trên màn hình, không in
+       ============================================================ -->
+  <div class="thanh-cong-cu">
+    <a class="nut nut--vien nut--icon" href="/don-hang" title="Về trang đơn hàng" aria-label="Về trang đơn hàng">
+      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-quay-lai"></use></svg>
+    </a>
+    {% if co_phieu %}
+    <div class="hang-nut">
+      <button class="nut nut--chinh nut--icon" type="button" id="nut-in" title="In phiếu cân" aria-label="In phiếu cân">
+        <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-in"></use></svg>
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+  {% match loi %}
+  {% when Some with (tb) %}
+  <div class="hop-loi" id="thong-bao">{{ tb }}</div>
+  {% when None %}
+  {% endmatch %}
+
+  {% if co_phieu %}
+  <!-- ============================================================
+       TỜ PHIẾU CÂN XE — in khổ LETTER, máy in kim.
+       ============================================================ -->
+  <main class="to-in" id="to-in">
+
+    <!-- ---------- Công ty ---------- -->
+    <div class="dau-trang-can">
+      <div class="dau-trang-can__cong-ty" id="ten-cong-ty">{{ ten_cong_ty }}</div>
+      <div class="dau-trang-can__dia-chi" id="dia-chi">Địa chỉ: Lô B3-4, Đường DB2, KCN Thành Thành Công, P.Trảng Bàng, Tỉnh Tây Ninh.</div>
+    </div>
+
+    <h1 class="tieu-de-can">PHIẾU CÂN XE</h1>
+
+    <!-- ---------- Số phiếu: canh giữa ---------- -->
+    <div class="dau-so-phieu">
+      Số phiếu: <strong id="so-phieu">{{ so_phieu }}</strong>
+    </div>
+
+    <!-- ---------- Thông tin chính: 2 cột, KHÔNG kẻ bảng ---------- -->
+    <table class="bang-can">
+      <tbody>
+        <tr>
+          <td class="nhan">Khách Hàng</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="id-khach-hang"><span id="khach-hang">{{ khach_hang }}</span></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td class="nhan">Tên Hàng</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="id-ten-hang"><span id="ten-hang">{{ ten_hang }}</span></td>
+          <td class="nhan">Số Xe</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="id-so-xe"><span id="so-xe">{{ so_xe }}</span></td>
+        </tr>
+        <tr>
+          <td class="nhan">Khối Lượng Tổng :</td>
+          <td class="dau"><span class="khong-chen" aria-hidden="true"></span></td>
+          <td class="gia-tri so-lon" id="id-khoi-luong-tong"><span id="khoi-luong-tong">{{ khoi_luong_tong }}</span></td>
+          <td class="nhan">Ngày Cân Vào</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="ngay-can-vao">{{ ngay_can_vao }}</td>
+        </tr>
+        <tr>
+          <td class="nhan">Khối Lượng Xe :</td>
+          <td class="dau"><span class="khong-chen" aria-hidden="true"></span></td>
+          <td class="gia-tri so-lon" id="id-khoi-luong-xe"><span id="khoi-luong-xe">{{ khoi_luong_xe }}</span></td>
+          <td class="nhan">Ngày Cân Ra</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="ngay-can-ra">{{ ngay_can_ra }}</td>
+        </tr>
+        <tr>
+          <td class="nhan">Khối Lượng Hàng :</td>
+          <td class="dau"><span class="khong-chen" aria-hidden="true"></span></td>
+          <td class="gia-tri so-lon" id="id-khoi-luong-hang"><span class="o-ket" id="khoi-luong-hang">{{ khoi_luong_hang }}</span></td>
+          <td class="nhan">Loại</td>
+          <td class="dau">:</td>
+          <td class="gia-tri" id="loai-can">{{ loai_can }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- ---------- Chữ ký: ngay dưới khối thông tin ---------- -->
+    <table class="bang-ky">
+      <colgroup>
+        <col><col><col><col><col>
+      </colgroup>
+      <tbody>
+        <tr>
+          <td>NGƯỜI CÂN XE</td>
+          <td></td>
+          <td>TÀI XẾ</td>
+          <td></td>
+          <td>THỦ KHO</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </main>
+  {% endif %}
+
+  <script src="/app/in-phieu.js" defer></script>
+</body>
+</html>

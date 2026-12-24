@@ -17,6 +17,7 @@ mod chuyen;
 mod config;
 mod format;
 mod handlers;
+mod in_can_xe;
 mod ma_mac;
 mod quan_tri;
 mod repo;
@@ -68,7 +69,8 @@ fn phan_hoi_tinh(du_lieu: Vec<u8>, loai: &'static str) -> Response {
     resp
 }
 
-/// Phục vụ tệp tĩnh dùng lại của bản JS: /css/*, /assets/* và /app/* (JS mới).
+/// Phục vụ tệp tĩnh dùng lại của bản JS: /css/*, /assets/*, /app/* (JS mới)
+/// và /vendor/* (thư viện nội bộ như html2canvas-pro).
 async fn phuc_vu_tinh(uri: Uri) -> Response {
     let duong = uri.path();
     let (tien_to, thu_muc) = if duong.starts_with("/css/") {
@@ -77,6 +79,8 @@ async fn phuc_vu_tinh(uri: Uri) -> Response {
         ("/assets/", "assets")
     } else if duong.starts_with("/app/") {
         ("/app/", "web")
+    } else if duong.starts_with("/vendor/") {
+        ("/vendor/", "vendor")
     } else {
         return (
             StatusCode::NOT_FOUND,
@@ -134,6 +138,7 @@ async fn main() {
         .route("/phieu/:id/sua", post(handlers::orders::xu_ly_sua_phieu))
         .route("/phieu/:id/xoa", post(handlers::orders::xu_ly_xoa_phieu))
         .route("/in-phieu", get(handlers::print::trang_in_phieu))
+        .route("/in-can-xe", get(handlers::in_can_xe::trang_in_can_xe))
         .route("/bao-cao", get(handlers::bao_cao::trang_bao_cao))
         .route(
             "/bao-cao/noi-dung",

@@ -1097,3 +1097,61 @@ pub async fn luu_cham_cong(
     .await
     .map(|_| ())
 }
+
+// ---------------------------------------------------------------------
+// PHIẾU CÂN XE (bảng can_xe)
+// ---------------------------------------------------------------------
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct CanXe {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub don_hang_id: Option<String>,
+    #[serde(default)]
+    pub phieu_id: Option<String>,
+    #[serde(default)]
+    pub so_can: String,
+    #[serde(default)]
+    pub loai_can: String,
+    #[serde(default)]
+    pub ngay_can_vao: Option<String>,
+    #[serde(default)]
+    pub ngay_can_ra: Option<String>,
+    #[serde(default)]
+    pub khoi_luong_tong: Option<f64>,
+    #[serde(default)]
+    pub khoi_luong_xe: Option<f64>,
+    #[serde(default)]
+    pub ten_kho: String,
+    #[serde(default)]
+    pub ghi_chu: String,
+}
+
+/// Phiếu cân đã lưu của một phiếu giao (nếu có).
+pub async fn doc_can_xe_cua_phieu(
+    sb: &Supabase,
+    token: &str,
+    phieu_id: &str,
+) -> Result<Option<CanXe>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "can_xe",
+            &[
+                (
+                    "select",
+                    "id,don_hang_id,phieu_id,so_can,loai_can,ngay_can_vao,ngay_can_ra,\
+khoi_luong_tong,khoi_luong_xe,ten_kho,ghi_chu"
+                        .to_string(),
+                ),
+                ("phieu_id", format!("eq.{phieu_id}")),
+                ("limit", "1".to_string()),
+            ],
+        )
+        .await?;
+    match rows.into_iter().next() {
+        Some(v) => Ok(Some(tu_json(v)?)),
+        None => Ok(None),
+    }
+}

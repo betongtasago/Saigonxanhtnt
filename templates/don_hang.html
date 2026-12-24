@@ -391,6 +391,18 @@
                      title="In phiếu" aria-label="In phiếu">
                     <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-in"></use></svg>
                   </a>
+                  {% if p.co_the_in_can %}
+                  <a class="nut nut--vien nut--icon nut--nho" href="{{ p.in_can_href }}" target="_blank" rel="noopener"
+                     title="In phiếu cân" aria-label="In phiếu cân">
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-can"></use></svg>
+                  </a>
+                  {% endif %}
+                  {% if p.co_the_chup_anh %}
+                  <a class="nut nut--vien nut--icon nut--nho" href="{{ p.chup_anh_href }}" target="_blank" rel="noopener"
+                     title="Sao chép ảnh phiếu" aria-label="Sao chép ảnh phiếu">
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-may-anh"></use></svg>
+                  </a>
+                  {% endif %}
                   {% if p.co_the_xoa %}
                   <form method="post" action="{{ p.xoa_action }}" data-xac-nhan="{{ p.xoa_xac_nhan }}">
                     <input type="hidden" name="quay_ve_loai" value="{{ p.quay_ve_loai }}">

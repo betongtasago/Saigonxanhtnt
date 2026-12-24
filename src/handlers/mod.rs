@@ -9,6 +9,7 @@ pub mod bao_cao;
 pub mod chuyen;
 pub mod cong_trinh;
 pub mod cong_ty;
+pub mod in_can_xe;
 pub mod orders;
 pub mod print;
 pub mod quan_tri;

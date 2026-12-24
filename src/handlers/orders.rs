@@ -153,6 +153,10 @@ pub struct PhieuRowView {
     pub co_the_sao_chep: bool,
     pub sao_chep_href: String,
     pub in_href: String,
+    pub co_the_in_can: bool,
+    pub in_can_href: String,
+    pub co_the_chup_anh: bool,
+    pub chup_anh_href: String,
     pub co_the_xoa: bool,
     pub xoa_action: String,
     pub xoa_xac_nhan: String,
@@ -1025,6 +1029,13 @@ pub async fn trang_don_hang(
                         co_the_sao_chep,
                         sao_chep_href,
                         in_href: format!("/in-phieu?id={}", ma_hoa_url(&p.id)),
+                        co_the_in_can: p.trang_thai.as_deref() == Some("chot"),
+                        in_can_href: format!("/in-can-xe?phieu={}", ma_hoa_url(&p.id)),
+                        co_the_chup_anh: !da_huy_p,
+                        chup_anh_href: format!(
+                            "/in-phieu?id={}&chup=1",
+                            ma_hoa_url(&p.id)
+                        ),
                         co_the_xoa: quyen.xoa_tat_ca,
                         xoa_action: format!("/phieu/{}/xoa", p.id),
                         xoa_xac_nhan: format!(

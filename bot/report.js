@@ -10,6 +10,10 @@
 
 export const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+// Câu trả lời khi lọc báo cáo theo từ khoá mà không có công ty/công trình nào khớp.
+export const LOI_HE_THONG_BAN =
+  'Hệ thống đang bận chưa xử lý được anh thử lại sau giúp em nhé. Em cảm ơn! 🥰';
+
 function pad2(n) {
   return String(n).padStart(2, '0');
 }
@@ -273,6 +277,25 @@ function chuanNgay(v) {
   return '';
 }
 
+// Các biến thể của từ khoá lọc: bỏ tiền tố "Cty", "Công ty", "Công trình"... để
+// gõ "Cty ABC" vẫn khớp công ty "Công ty ABC".
+function bienTheTuKhoa(boK) {
+  const ds = new Set();
+  let t = String(boK || '').trim();
+  if (!t) return [];
+  ds.add(t);
+  for (let i = 0; i < 3; i++) {
+    const t2 = t.replace(
+      /^(cong ty co phan|cong ty tnhh|cong ty cp|cong ty|cty co phan|cty tnhh|cty cp|cty|cong trinh|du an)\s+/,
+      '',
+    );
+    if (!t2 || t2 === t) break;
+    ds.add(t2);
+    t = t2;
+  }
+  return [...ds];
+}
+
 function khoaNhomTen(s, loai) {
   let k = chuanHoa(s).replace(/[^a-z0-9]+/g, ' ').trim();
   if (loai === 'cong_ty') {
@@ -385,6 +408,7 @@ export function gomBaoCao(ketQua, { boLoc = '' } = {}) {
   }
 
   const boK = chuanHoa(boLoc);
+  const dsBoK = bienTheTuKhoa(boK);
   thongKe.daLoc = !!boK;
   const tatCa = [...dsNhom.values()];
   thongKe.soNhom = tatCa.length;
@@ -392,10 +416,12 @@ export function gomBaoCao(ketQua, { boLoc = '' } = {}) {
     ? tatCa
     : tatCa.filter((n) => {
         const goc = chuanHoa(n.congTy + ' ' + n.congTrinh + ' ' + (n.diaDiem || ''));
-        if (goc.includes(boK)) return true;
-        for (const ct2 of n.chiTieu.values()) {
-          if (chuanHoa(ct2.ten).includes(boK)) return true;
-          if (ct2.hangMuc && chuanHoa(ct2.hangMuc).includes(boK)) return true;
+        for (const v of dsBoK) {
+          if (goc.includes(v)) return true;
+          for (const ct2 of n.chiTieu.values()) {
+            if (chuanHoa(ct2.ten).includes(v)) return true;
+            if (ct2.hangMuc && chuanHoa(ct2.hangMuc).includes(v)) return true;
+          }
         }
         return false;
       });
@@ -449,6 +475,14 @@ export function taoVanBanBaoCao(ketQua, thongTin = {}) {
   const gom = gomBaoCao(ketQua, { boLoc });
   const tk = gom.thongKe;
   const lines = [];
+
+  // Lọc theo từ khoá nhưng không công ty/công trình nào khớp: trả lời thân thiện, gọn.
+  if (tk.daLoc && tk.soNhom > 0 && gom.nhom.length === 0) {
+    return {
+      text: LOI_HE_THONG_BAN,
+      stats: { ...tk, tongTheoDonVi: gom.tongTheoDonVi },
+    };
+  }
 
   lines.push(`📋 BÁO CÁO SẢN XUẤT — NGÀY ${dinhDangNgayVn(dateKey)}`);
   if (tenNhom) lines.push(`Nhóm: ${cat(chuoiSach(tenNhom), 120)}`);
@@ -525,11 +559,7 @@ export function taoVanBanBaoCao(ketQua, thongTin = {}) {
       lines.push('Kiểm tra lại ngày, hoặc ảnh có thể đã bị Zalo ẩn/xoá khỏi lịch sử nhóm.');
     }
   } else if (gom.nhom.length === 0) {
-    if (tk.soNhom > 0 && tk.daLoc) {
-      lines.push(
-        `Không có công ty/công trình nào khớp từ khóa "${cat(chuoiSach(boLoc), 80)}". Có ${tk.soNhom} nhóm trong ngày.`,
-      );
-    } else if (tk.soAnhDocDuoc === 0) {
+    if (tk.soAnhDocDuoc === 0) {
       lines.push('Có ảnh trong ngày nhưng không có ảnh nào là báo cáo sản xuất đọc được.');
     } else {
       lines.push('Không có số liệu sản xuất nào được đọc từ ảnh trong ngày.');

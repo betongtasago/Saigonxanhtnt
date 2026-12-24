@@ -263,6 +263,32 @@ eq(bcLoc.stats.soAnhKhop, 1, 'lọc số ảnh');
 match(bcLoc.text, /Công ty XYZ/, 'lọc còn XYZ');
 notMatch(bcLoc.text, /Công ty ABC/, 'lọc bỏ ABC');
 
+// Từ khoá có tiền tố "Cty"/"Công ty" vẫn khớp tên công ty đầy đủ.
+const bcLocCty = taoVanBanBaoCao(ketQua, {
+  dateKey: '2026-12-24',
+  boLoc: 'Cty XYZ',
+  soAnhTimThay: 5,
+  soAnhDaChon: 5,
+});
+eq(bcLocCty.stats.soNhomKhop, 1, 'lọc bỏ tiền tố Cty');
+match(bcLocCty.text, /Công ty XYZ/, 'lọc Cty XYZ vẫn ra XYZ');
+
+// Lọc không khớp công ty/công trình nào: trả lời thân thiện thay cho báo cáo rỗng.
+const bcLocKhongKhop = taoVanBanBaoCao(ketQua, {
+  dateKey: '2026-12-24',
+  tenNhom: 'Test',
+  boLoc: 'Công ty Không Có',
+  soAnhTimThay: 5,
+  soAnhDaChon: 5,
+});
+eq(bcLocKhongKhop.stats.soNhomKhop, 0, 'lọc không khớp: 0 nhóm');
+eq(
+  bcLocKhongKhop.text,
+  'Hệ thống đang bận chưa xử lý được anh thử lại sau giúp em nhé. Em cảm ơn! 🥰',
+  'lọc không khớp trả lời thân thiện',
+);
+notMatch(bcLocKhongKhop.text, /BÁO CÁO SẢN XUẤT/, 'lọc không khớp không gửi tiêu đề báo cáo');
+
 const bcRong = taoVanBanBaoCao([], { dateKey: '2026-12-24' });
 match(bcRong.text, /Không tìm thấy ảnh nào/, 'không có ảnh');
 eq(bcRong.stats.soAnhPhanTich, 0, 'thống kê rỗng');

@@ -1061,9 +1061,9 @@ export function taoBot(cauHinh = {}) {
       await guiTinNhan(
         threadId,
         ThreadType.Group,
-        `⏳ Đang đọc ảnh báo cáo ngày ${ngay}` +
-          (lenh.boLoc ? ` (lọc: ${lenh.boLoc.slice(0, 60)})` : '') +
-          ' trong nhóm, vui lòng chờ…',
+        lenh.boLoc
+          ? `⏳ Đang lọc báo cáo ngày ${ngay} (Tìm: ${lenh.boLoc.slice(0, 60)}) trong nhóm, vui lòng chờ em chút nhé 😀`
+          : `⏳ Đang đọc ảnh báo cáo ngày ${ngay} trong nhóm, vui lòng chờ em chút nhé 😀`,
       );
 
       if (!geminiKey) {

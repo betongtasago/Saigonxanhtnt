@@ -20,12 +20,13 @@ import {
   chuanTs,
   dinhDangNgayVn,
   khungNgayVn,
+  laLoiPhienZalo,
   phanTichLenh,
   chiaTinNhan,
   taoVanBanBaoCao,
 } from './report.js';
-import { laTinAnh, layUrlAnh } from './image.js';
-import { taiAnh, phanTichAnhGemini } from './gemini.js';
+import { laTinAnh, layDanhSachUrlAnh } from './image.js';
+import { MODEL_MAC_DINH, modelGeminiDangDung, taiAnh, phanTichAnhGemini } from './gemini.js';
 
 const VAN_BAN_TRO_GIUP = `ℹ️ HƯỚNG DẪN DÙNG BOT BÁO CÁO SẢN XUẤT
 
@@ -35,6 +36,7 @@ Gõ lệnh trong nhóm (bắt đầu bằng / hoặc !):
 • /baocao hôm nay  |  /baocao hôm qua
 • /baocao 24/12 Cty ABC — chỉ lọc công ty/công trình khớp từ khoá
 • /baocao — báo cáo hôm nay
+• /kiemtra 24/12/2026 — xem Zalo trả về bao nhiêu tin/ảnh trong ngày
 • /help — xem hướng dẫn này
 
 Nhắn riêng cho bot:
@@ -53,6 +55,22 @@ function moTaLoi(e) {
     .replace(/\s+/g, ' ')
     .trim();
   return s.length > 240 ? s.slice(0, 239) + '…' : s;
+}
+
+// Tải ảnh từ danh sách đường dẫn ứng viên (hdUrl, oriUrl, rawUrl, ...),
+// thử lần lượt cho tới khi tải được một ảnh hợp lệ.
+async function taiAnhDauTien(urls) {
+  const ds = Array.isArray(urls) ? urls : [urls];
+  let loiCuoi = 'Thiếu đường dẫn ảnh';
+  for (const u of ds) {
+    if (!u) continue;
+    try {
+      return await taiAnh(u);
+    } catch (e) {
+      loiCuoi = moTaLoi(e);
+    }
+  }
+  throw new Error(loiCuoi);
 }
 
 function cookieHopLe(cookie) {
@@ -80,7 +98,7 @@ export function taoBot(cauHinh = {}) {
   const {
     sessionFile,
     geminiKey = '',
-    geminiModel = 'gemini-2.5-flash',
+    geminiModel = MODEL_MAC_DINH,
     maxImages = 30,
     aiRpm = 0,
   } = cauHinh;
@@ -98,6 +116,11 @@ export function taoBot(cauHinh = {}) {
 
   let cacheNhom = null;
   const dangXuLy = new Set();
+  // Ảnh bot nhận trực tiếp qua listener: groupId -> Map(khoá -> {url, msgId, ts}).
+  // Dùng khi lịch sử đám mây của Zalo không trả ảnh (ảnh gửi trước phiên đăng nhập).
+  const anhDaNhan = new Map();
+  const HAN_ANH_MS = 30 * 86400000;
+  const TOI_DA_ANH_MOI_NHOM = 2000;
 
   const tt = {
     trangThai: 'chua_dang_nhap',
@@ -154,6 +177,84 @@ export function taoBot(cauHinh = {}) {
     }
   }
 
+  // Phiên Zalo đã bị Zalo thu hồi / thay cookie (zpw_sek): dừng tài khoản
+  // hiện tại, xoá phiên đã lưu và đưa trang về trạng thái đăng nhập QR.
+  async function matPhienDoHetHan() {
+    if (henMoLai) {
+      clearTimeout(henMoLai);
+      henMoLai = null;
+    }
+    const cu = api;
+    api = null;
+    listenerDaBat = false;
+    try {
+      cu?.listener?.stop();
+    } catch {
+      /* listener chưa bật */
+    }
+    cacheNhom = null;
+    tt.trangThai = 'loi';
+    tt.daDangNhap = false;
+    tt.daKetNoi = false;
+    tt.qrAnh = null;
+    tt.tenQuet = null;
+    tt.taiKhoan = null;
+    tt.loi =
+      'Phiên Zalo đã hết hiệu lực (lỗi zpw_sek) — thường do tài khoản bot vừa mở Zalo Web hoặc phiên bị Zalo thu hồi. Bấm “Đăng nhập bằng mã QR” để quét lại; không mở Zalo Web cùng tài khoản bot khi bot đang chạy.';
+    await xoaPhien();
+    mucCa('Phiên Zalo hết hiệu lực — đã xoá phiên để đăng nhập lại bằng QR.');
+  }
+
+  async function kiemTraLoiPhien(e) {
+    if (!laLoiPhienZalo(e)) return false;
+    await matPhienDoHetHan();
+    return true;
+  }
+
+  // Lưu ảnh nhận được trực tiếp từ nhóm để báo cáo không phụ thuộc hoàn toàn
+  // vào lịch sử đám mây (Zalo có thể không trả ảnh gửi trước phiên đăng nhập).
+  function luuAnhNhanDuoc(message) {
+    try {
+      if (message?.type !== ThreadType.Group) return;
+      const d = message.data;
+      if (!d || !laTinAnh(d.msgType, d.content)) return;
+      const urls = layDanhSachUrlAnh(d.content);
+      if (!urls.length) return;
+      const groupId = String(message.threadId || d.idTo || '');
+      if (!groupId) return;
+
+      const ts = chuanTs(d.ts) || Date.now();
+      const khoa = String(d.msgId || d.cliMsgId || `${ts}|${urls[0]}`);
+      let m = anhDaNhan.get(groupId);
+      if (!m) {
+        m = new Map();
+        anhDaNhan.set(groupId, m);
+      }
+      m.set(khoa, { urls, msgId: String(d.msgId || ''), ts });
+
+      const hetHan = Date.now() - HAN_ANH_MS;
+      for (const [k, v] of m) {
+        if (v.ts < hetHan) m.delete(k);
+        else break;
+      }
+      while (m.size > TOI_DA_ANH_MOI_NHOM) m.delete(m.keys().next().value);
+    } catch {
+      /* ảnh lỗi thì bỏ qua */
+    }
+  }
+
+  function layAnhTuBoNho(groupId, khung) {
+    const gid = String(groupId || '').replace(/^g/, '');
+    const ds = [];
+    for (const [k, m] of anhDaNhan) {
+      if (String(k).replace(/^g/, '') !== gid) continue;
+      for (const a of m.values()) {
+        if (a.ts >= khung.tu && a.ts < khung.den) ds.push(a);
+      }
+    }
+    return ds.sort((a, b) => a.ts - b.ts);
+  }
+
   // ------------------------------------------------------------------
   // Tài khoản + listener
   // ------------------------------------------------------------------
@@ -174,6 +275,7 @@ export function taoBot(cauHinh = {}) {
     const l = apiMoi.listener;
 
     l.on('message', (message) => {
+      luuAnhNhanDuoc(message);
       xuLyTinNhan(message).catch((e) => console.warn('[bot] Lỗi xử lý tin nhắn:', moTaLoi(e)));
     });
 
@@ -498,7 +600,13 @@ export function taoBot(cauHinh = {}) {
     if (!api) throw new Error('Bot chưa đăng nhập Zalo.');
     if (cacheNhom && Date.now() - cacheNhom.luc < 60000) return cacheNhom.ds;
 
-    const r = await api.getAllGroups();
+    let r;
+    try {
+      r = await api.getAllGroups();
+    } catch (e) {
+      if (await kiemTraLoiPhien(e)) throw new Error(tt.loi);
+      throw e;
+    }
     const ids = Object.keys(r?.gridVerMap || {});
     const ten = new Map();
     for (let i = 0; i < ids.length; i += 20) {
@@ -511,6 +619,7 @@ export function taoBot(cauHinh = {}) {
           if (v?.name) ten.set(id, v.name);
         }
       } catch (e) {
+        if (await kiemTraLoiPhien(e)) throw new Error(tt.loi);
         console.warn('[bot] Không đọc được tên một số nhóm:', moTaLoi(e));
       }
       if (i + 20 < ids.length) await ngu(120);
@@ -525,7 +634,8 @@ export function taoBot(cauHinh = {}) {
 
   // Lấy toàn bộ tin nhắn của nhóm trong một ngày (theo giờ Việt Nam)
   // bằng API tin nhắn đám mây của Zalo (getCloudMessage, lật trang tới cũ).
-  async function layTinNhanTrongNgay(groupId, khung) {
+  // thongKe (tùy chọn) được điền số tin, loại tin và cờ lọc của Zalo.
+  async function layTinNhanTrongNgay(groupId, khung, thongKe) {
     const gid = String(groupId || '').replace(/^g/, '');
     const theoId = new Map();
     let lastMsgId;
@@ -533,9 +643,40 @@ export function taoBot(cauHinh = {}) {
     let soTrang = 0;
 
     while (soTrang < 40) {
-      const trang = await api.getCloudMessage(gid, lastMsgId, { isOld });
+      let trang;
+      try {
+        trang = await api.getCloudMessage(gid, lastMsgId, { isOld });
+      } catch (e) {
+        const code = Number(e?.code ?? e?.error_code ?? NaN);
+        // -69: Zalo báo không còn tin cũ hơn để tải — kết thúc bình thường.
+        if (code === -69) break;
+        // Lỗi giữa chừng khi đã có tin: dùng phần đã lấy được thay vì mất hết.
+        if (theoId.size > 0) {
+          console.warn('[bot] Dừng tải lịch sử giữa chừng, giữ', theoId.size, 'tin:', moTaLoi(e));
+          break;
+        }
+        throw e;
+      }
+      if (thongKe) {
+        thongKe.trang = soTrang + 1;
+        if (typeof trang?.isFiltered === 'number') thongKe.isFiltered = trang.isFiltered;
+        if (typeof trang?.isFilteredByTimeJoin === 'number') {
+          thongKe.isFilteredByTimeJoin = trang.isFilteredByTimeJoin;
+        }
+        if (trang?.tsJoinGroup !== undefined) thongKe.tsJoinGroup = trang.tsJoinGroup;
+        if (typeof trang?.hasMore === 'number') thongKe.hasMore = trang.hasMore;
+      }
       const msgs = Array.isArray(trang?.groupMsgs) ? trang.groupMsgs : [];
-      if (msgs.length === 0) break;
+      if (msgs.length === 0) {
+        // Zalo có thể trả trang rỗng nhưng vẫn còn trang cũ hơn (hasMore = 1):
+        // chỉ dừng khi đã bị lọc, không còn trang sau, hoặc con trỏ không đổi.
+        const hetTrang =
+          !trang?.hasMore ||
+          !!trang?.isFiltered ||
+          !trang?.lastMsgId ||
+          trang.lastMsgId === lastMsgId;
+        if (hetTrang) break;
+      }
 
       let nhoNhat = Infinity;
       for (const m of msgs) {
@@ -544,7 +685,14 @@ export function taoBot(cauHinh = {}) {
         if (ts < nhoNhat) nhoNhat = ts;
         if (ts >= khung.tu && ts < khung.den) {
           const khoa = String(m.data.msgId || m.data.cliMsgId || `${ts}|${m.data.uidFrom}`);
-          if (!theoId.has(khoa)) theoId.set(khoa, m);
+          if (!theoId.has(khoa)) {
+            theoId.set(khoa, m);
+            if (thongKe) {
+              thongKe.tongTin++;
+              const mt = String(m.data.msgType || '(không rõ)');
+              thongKe.loaiTin[mt] = (thongKe.loaiTin[mt] || 0) + 1;
+            }
+          }
         }
       }
 
@@ -570,21 +718,61 @@ export function taoBot(cauHinh = {}) {
     }
 
     onTienDo?.({ buoc: 'tim_tin', xong: 0, tong: 0 });
-    const tinNhan = await layTinNhanTrongNgay(groupId, khung);
+    const thongKeLichSu = {
+      tongTin: 0,
+      loaiTin: {},
+      trang: 0,
+      isFiltered: 0,
+      isFilteredByTimeJoin: 0,
+      tsJoinGroup: null,
+      hasMore: 0,
+    };
+    let tinNhan;
+    let loiLichSu = null;
+    try {
+      tinNhan = await layTinNhanTrongNgay(groupId, khung, thongKeLichSu);
+    } catch (e) {
+      if (await kiemTraLoiPhien(e)) throw new Error(tt.loi);
+      // Lịch sử Zalo lỗi vẫn có thể lập báo cáo từ ảnh bot đã nhận trực tiếp.
+      loiLichSu = moTaLoi(e);
+      tinNhan = [];
+    }
 
     const dsAnh = [];
     const daThay = new Set();
+    let anhLichSu = 0;
+    let anhBoNho = 0;
+    const themAnh = (urls, msgId, ts) => {
+      const dsUrl = Array.isArray(urls) ? urls.filter(Boolean) : urls ? [urls] : [];
+      if (!dsUrl.length) return false;
+      const khoa = msgId ? 'm:' + msgId : 'u:' + dsUrl[0];
+      if (daThay.has(khoa)) return false;
+      daThay.add(khoa);
+      dsAnh.push({ urls: dsUrl, msgId: String(msgId || ''), ts: Number.isFinite(ts) ? ts : 0 });
+      return true;
+    };
+
     for (const m of tinNhan) {
       const d = m?.data;
-      if (!d || !laTinAnh(d.msgType)) continue;
-      const url = layUrlAnh(d.content);
-      if (!url) continue;
-      const khoa = String(d.msgId || url);
-      if (daThay.has(khoa)) continue;
-      daThay.add(khoa);
-      dsAnh.push({ url, msgId: String(d.msgId || ''), ts: chuanTs(d.ts) || 0 });
+      if (!d || !laTinAnh(d.msgType, d.content)) continue;
+      if (themAnh(layDanhSachUrlAnh(d.content), String(d.msgId || ''), chuanTs(d.ts))) anhLichSu++;
+    }
+    for (const a of layAnhTuBoNho(groupId, khung)) {
+      if (themAnh(a.urls, a.msgId, a.ts)) anhBoNho++;
     }
     dsAnh.sort((a, b) => a.ts - b.ts);
+
+    const chanDoan = {
+      soTinNhan: tinNhan.length,
+      loaiTin: thongKeLichSu.loaiTin,
+      anhLichSu,
+      anhBoNho,
+      trang: thongKeLichSu.trang,
+      isFiltered: thongKeLichSu.isFiltered,
+      isFilteredByTimeJoin: thongKeLichSu.isFilteredByTimeJoin,
+      tsJoinGroup: thongKeLichSu.tsJoinGroup,
+      loiLichSu,
+    };
 
     const tongAnh = dsAnh.length;
     const chon = dsAnh.slice(0, maxImages);
@@ -602,7 +790,7 @@ export function taoBot(cauHinh = {}) {
           if (i >= chon.length) break;
           const a = chon[i];
           try {
-            const anh = await taiAnh(a.url);
+            const anh = await taiAnhDauTien(a.urls);
             await xinLuotAi();
             const noiDung = await phanTichAnhGemini({
               apiKey: geminiKey,
@@ -640,6 +828,7 @@ export function taoBot(cauHinh = {}) {
       soAnhTimThay: tongAnh,
       soAnhDaChon: chon.length,
       gioiHanAnh: maxImages,
+      chanDoan,
     });
 
     return {
@@ -651,6 +840,95 @@ export function taoBot(cauHinh = {}) {
     };
   }
 
+  // Chẩn đoán nhanh: cho biết Zalo trả về bao nhiêu tin, loại tin gì,
+  // có bao nhiêu ảnh và bao nhiêu ảnh lấy được đường dẫn. Không gửi nội dung ảnh.
+  async function kiemTraNhom(groupId, dateKey) {
+    if (!api) throw new Error('Bot chưa đăng nhập Zalo.');
+    const khung = khungNgayVn(dateKey);
+    if (!khung) throw new Error('Ngày không hợp lệ. Cần dạng YYYY-MM-DD.');
+
+    const tk = {
+      tongTin: 0,
+      loaiTin: {},
+      trang: 0,
+      isFiltered: 0,
+      isFilteredByTimeJoin: 0,
+      tsJoinGroup: null,
+      hasMore: 0,
+    };
+    let tinNhan;
+    try {
+      tinNhan = await layTinNhanTrongNgay(groupId, khung, tk);
+    } catch (e) {
+      if (await kiemTraLoiPhien(e)) throw new Error(tt.loi);
+      throw e;
+    }
+
+    let anhLichSu = 0;
+    let anhCoUrl = 0;
+    let urlsAnhDau = [];
+    for (const m of tinNhan) {
+      const d = m?.data;
+      if (!d || !laTinAnh(d.msgType, d.content)) continue;
+      anhLichSu++;
+      const dsUrl = layDanhSachUrlAnh(d.content);
+      if (dsUrl.length) {
+        anhCoUrl++;
+        if (!urlsAnhDau.length) urlsAnhDau = dsUrl;
+      }
+    }
+    const dsBoNho = layAnhTuBoNho(groupId, khung);
+    const anhBoNho = dsBoNho.length;
+    if (!urlsAnhDau.length && dsBoNho.length) urlsAnhDau = dsBoNho[0].urls || [];
+    const tenNhom = await layTenNhom(groupId);
+    const dsLoai =
+      Object.entries(tk.loaiTin)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(' · ') || '(không có)';
+
+    let mocVao = '—';
+    const msVao = chuanTs(tk.tsJoinGroup);
+    if (Number.isFinite(msVao)) {
+      try {
+        mocVao = new Date(msVao).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+      } catch {
+        mocVao = String(tk.tsJoinGroup);
+      }
+    }
+
+    const dong = [
+      `🔎 KIỂM TRA NHÓM — NGÀY ${dinhDangNgayVn(dateKey)}`,
+      `Nhóm: ${tenNhom || '(không rõ tên)'} · mã nhóm: ${groupId}`,
+      `Tin nhắn lịch sử Zalo trong ngày: ${tinNhan.length}`,
+      `Loại tin nhắn: ${dsLoai}`,
+      `Tin nhắn ảnh: ${anhLichSu} — lấy được đường dẫn ảnh: ${anhCoUrl}`,
+      `Ảnh bot nhận trực tiếp (bộ nhớ tạm): ${anhBoNho}`,
+      `Trang lịch sử: ${tk.trang} · isFiltered: ${tk.isFiltered} · lọc theo lúc vào nhóm: ${tk.isFilteredByTimeJoin} · mốc vào nhóm: ${mocVao}`,
+    ];
+    if (urlsAnhDau.length) {
+      try {
+        const anhThu = await taiAnhDauTien(urlsAnhDau);
+        dong.push(
+          `Tải thử ảnh đầu: OK (${anhThu.mimeType}, ${Math.max(1, Math.round(anhThu.buffer.length / 1024))} KB).`,
+        );
+      } catch (e) {
+        dong.push(`Tải thử ảnh đầu: LỖI — ${moTaLoi(e)}.`);
+      }
+    }
+    dong.push(
+      geminiKey
+        ? `Khoá Gemini: đã có (mô hình ${modelGeminiDangDung() || geminiModel}).`
+        : 'Khoá Gemini: CHƯA CÓ (GEMINI_API_KEY) — chưa đọc được ảnh.',
+    );
+    if (tinNhan.length === 0) {
+      dong.push(
+        '→ Zalo không trả tin nhắn nào của ngày này cho phiên hiện tại (thường do ảnh gửi trước khi bot đăng nhập hoặc trước khi bot vào nhóm). Hãy gửi ảnh mới sau khi bot đăng nhập để thử lại.',
+      );
+    }
+    return dong.join('\n');
+  }
+
   // ------------------------------------------------------------------
   // Gửi tin nhắn
   // ------------------------------------------------------------------
@@ -658,7 +936,12 @@ export function taoBot(cauHinh = {}) {
     if (!api) throw new Error('Bot chưa đăng nhập Zalo.');
     const msg = String(text ?? '').trim();
     if (!msg) return;
-    await api.sendMessage({ msg }, threadId, type);
+    try {
+      await api.sendMessage({ msg }, threadId, type);
+    } catch (e) {
+      if (await kiemTraLoiPhien(e)) throw new Error(tt.loi);
+      throw e;
+    }
   }
 
   async function guiBaoCaoVaoNhom(groupId, vanBan) {
@@ -683,6 +966,7 @@ export function taoBot(cauHinh = {}) {
       await api.joinGroupLink(s);
       cacheNhom = null;
     } catch (e) {
+      if (await kiemTraLoiPhien(e)) throw new Error(tt.loi);
       const ms = String(e?.message || e);
       if (ms.includes('240')) {
         throw new Error('Nhóm đang bật duyệt thành viên, quản trị nhóm cần duyệt bot bằng tay.');
@@ -712,6 +996,28 @@ export function taoBot(cauHinh = {}) {
 
     if (lenh.loai === 'loi') {
       await guiTinNhan(threadId, message.type, '⚠️ ' + lenh.thongBao);
+      return;
+    }
+
+    if (lenh.loai === 'kiem_tra') {
+      if (!laNhom) {
+        await guiTinNhan(
+          threadId,
+          message.type,
+          'ℹ️ Hãy gửi lệnh /kiemtra ngay trong nhóm Zalo cần kiểm tra.',
+        );
+        return;
+      }
+      try {
+        const ketQuaKt = await kiemTraNhom(threadId, lenh.dateKey);
+        await guiTinNhan(threadId, ThreadType.Group, ketQuaKt);
+      } catch (e) {
+        try {
+          await guiTinNhan(threadId, ThreadType.Group, '⚠️ Không kiểm tra được nhóm: ' + moTaLoi(e));
+        } catch {
+          /* phiên đã mất thì thôi */
+        }
+      }
       return;
     }
 
@@ -803,7 +1109,7 @@ export function taoBot(cauHinh = {}) {
       taiKhoan: tt.taiKhoan,
       loi: tt.loi,
       coGemini: !!geminiKey,
-      moHinhGemini: geminiModel,
+      moHinhGemini: modelGeminiDangDung() || geminiModel,
       gioiHanAnh: maxImages,
       dangXuLy: dangXuLy.size,
       coPhienLuu: fsSync.existsSync(sessionFile),

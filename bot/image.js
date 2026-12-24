@@ -19,14 +19,7 @@ const UU_TIEN = [
   'href',
 ];
 
-export function laTinAnh(msgType) {
-  return (
-    typeof msgType === 'string' &&
-    (msgType === 'chat.photo' || msgType === 'chat.image' || msgType === 'photo')
-  );
-}
-
-export function layUrlAnh(content) {
+function docNoiDung(content) {
   let c = content;
   for (let i = 0; i < 3 && typeof c === 'string'; i++) {
     const s = c.trim();
@@ -37,13 +30,34 @@ export function layUrlAnh(content) {
       return null;
     }
   }
-  if (!c || typeof c !== 'object') return null;
+  return c && typeof c === 'object' ? c : null;
+}
+
+export function laTinAnh(msgType, content) {
+  if (typeof msgType === 'string') {
+    const mt = msgType.trim().toLowerCase();
+    if (mt === 'chat.photo' || mt === 'chat.image' || mt === 'photo' || mt.includes('photo')) {
+      return true;
+    }
+  }
+  const c = docNoiDung(content);
+  if (!c) return false;
+  return ['photoUrl', 'photoId', 'hdUrl', 'rawUrl', 'oriUrl', 'thumbUrl', 'photo_url'].some(
+    (k) => c[k] !== undefined && c[k] !== null,
+  );
+}
+
+// Trả về danh sách đường dẫn ảnh theo thứ tự ưu tiên (rõ nhất trước).
+// Bot sẽ thử lần lượt từng đường dẫn nếu đường dẫn đầu tải lỗi.
+export function layDanhSachUrlAnh(content) {
+  const c = docNoiDung(content);
+  if (!c) return [];
 
   const thay = new Map();
   const duyet = (o, sau) => {
     if (!o || typeof o !== 'object' || sau > 3) return;
     for (const [k, v] of Object.entries(o)) {
-      if (typeof v === 'string' && /^https?:\/\//i.test(v) && /(url|thumb|href|src)$/i.test(k)) {
+      if (typeof v === 'string' && /^https?:\/\//i.test(v) && /(url|thumb|href|src|photo|image)$/i.test(k)) {
         if (!thay.has(k)) thay.set(k, v);
       } else if (v && typeof v === 'object') {
         duyet(v, sau + 1);
@@ -52,9 +66,17 @@ export function layUrlAnh(content) {
   };
   duyet(c, 0);
 
+  const ds = [];
   for (const k of UU_TIEN) {
-    if (thay.has(k)) return thay.get(k);
+    const v = thay.get(k);
+    if (v && !ds.includes(v)) ds.push(v);
   }
-  const dau = [...thay.values()][0];
-  return dau || null;
+  for (const v of thay.values()) {
+    if (v && !ds.includes(v)) ds.push(v);
+  }
+  return ds;
+}
+
+export function layUrlAnh(content) {
+  return layDanhSachUrlAnh(content)[0] || null;
 }

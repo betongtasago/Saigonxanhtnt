@@ -37,6 +37,21 @@ export function chuanHoa(s) {
     .trim();
 }
 
+// Lỗi phiên Zalo hết hiệu lực. Zalo trả mã 600 kèm câu
+// "zpw_sek bị thiếu hoặc không đúng" khi cookie phiên đã bị thay/ thu hồi
+// (thường do mở Zalo Web cùng tài khoản bot).
+export function laLoiPhienZalo(e) {
+  const code = Number(e?.code ?? e?.error_code ?? NaN);
+  const msg = chuanHoa(e?.message || e || '');
+  return (
+    code === 600 ||
+    msg.includes('zpw_sek') ||
+    msg.includes('phien dang nhap') ||
+    msg.includes('session expired') ||
+    msg.includes('session')
+  );
+}
+
 // Đọc một số từ JSON của AI: chấp nhận số hoặc chuỗi kiểu "12,5" / "1.234,5".
 export function docSo(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -72,11 +87,15 @@ export function dinhDangSo(n) {
   return (am ? '-' : '') + ngFmt + (le ? ',' + le : '');
 }
 
-// Zalo trả ts dạng chuỗi mili-giây; một số API trả giây.
+// Zalo trả ts dạng chuỗi mili-giây; một số nguồn trả giây, micro-giây
+// hoặc nano-giây. Chuẩn hoá tất cả về mili-giây.
 export function chuanTs(v) {
   const n = typeof v === 'number' ? v : Number(v);
   if (!Number.isFinite(n) || n <= 0) return NaN;
-  return n < 1e12 ? n * 1000 : n;
+  if (n < 1e11) return n * 1000; // giây
+  if (n > 1e17) return Math.round(n / 1e6); // nano-giây
+  if (n > 1e14) return Math.round(n / 1000); // micro-giây
+  return n;
 }
 
 export function ngayHomNay(nowMs = Date.now()) {
@@ -214,6 +233,14 @@ export function phanTichLenh(noiDung, nowMs = Date.now()) {
   m = /^[\/!]\s*(help|trogiup|tro\s*giup|trợ\s*giúp|huongdan|hướng\s*dẫn|hd)(?=$|\s)/i.exec(raw);
   if (m) return { loai: 'tro_giup' };
 
+  m = /^[\/!]\s*(kiemtra|kiểm\s*tra|debug|check)(?=$|\s)([\s\S]*)$/i.exec(raw);
+  if (m) {
+    const args = (m[2] || '').trim();
+    const doc = docNgayDauChuoi(args, nowMs);
+    if (doc.loi) return { loai: 'loi', thongBao: doc.loi };
+    return { loai: 'kiem_tra', dateKey: doc.dateKey, coNgay: doc.coNgay };
+  }
+
   m = /^[\/!]\s*(vaonhom|vao\s*nhom|vào\s*nhóm|join|tham\s*gia)(?=$|\s)([\s\S]*)$/i.exec(raw);
   if (m) {
     const args = (m[2] || '').trim();
@@ -299,6 +326,7 @@ export function gomBaoCao(ketQua, { boLoc = '' } = {}) {
     for (const phan of dsPhan) {
       const ct = cat(chuoiSach(phan.cong_ty ?? d.cong_ty), 120);
       const ctr = cat(chuoiSach(phan.cong_trinh ?? d.cong_trinh), 160);
+      const diaDiem = cat(chuoiSach(phan.dia_diem ?? d.dia_diem), 220);
       const dsChiTieu = Array.isArray(phan.chi_tieu) ? phan.chi_tieu : [];
       const tomKet = cat(chuoiSach(phan.tom_ket ?? d.tom_ket), 400);
       if (dsChiTieu.length === 0 && !tomKet) continue;
@@ -310,6 +338,7 @@ export function gomBaoCao(ketQua, { boLoc = '' } = {}) {
         nhom = {
           congTy: ct,
           congTrinh: ctr,
+          diaDiem: '',
           soAnh: 0,
           anhDa: new Set(),
           chiTieu: new Map(),
@@ -321,6 +350,7 @@ export function gomBaoCao(ketQua, { boLoc = '' } = {}) {
       nhom.anhDa.add(khoaAnh);
       if (!nhom.congTy && ct) nhom.congTy = ct;
       if (!nhom.congTrinh && ctr) nhom.congTrinh = ctr;
+      if (!nhom.diaDiem && diaDiem) nhom.diaDiem = diaDiem;
       const ngayAnh = chuanNgay(phan.ngay ?? d.ngay);
       if (ngayAnh) nhom.ngayKhac.add(ngayAnh);
       if (tomKet && !nhom.tomTat.includes(tomKet)) nhom.tomTat.push(tomKet);
@@ -330,17 +360,19 @@ export function gomBaoCao(ketQua, { boLoc = '' } = {}) {
         const ten = cat(chuoiSach(item.ten || item.hang_muc || item.noi_dung), 160);
         if (!ten) continue;
         const donVi = cat(chuoiSach(item.don_vi), 24);
+        const hangMuc = cat(chuoiSach(item.hang_muc ?? phan.hang_muc), 120);
         const giaTri = docSo(item.gia_tri);
         const ghiChu = cat(chuoiSach(item.ghi_chu), 120);
-        const k = chuanHoa(ten) + '|' + chuanHoa(donVi);
+        const k = chuanHoa(hangMuc) + '|' + chuanHoa(ten) + '|' + chuanHoa(donVi);
         let ct2 = nhom.chiTieu.get(k);
         if (!ct2) {
-          ct2 = { ten, donVi, tong: 0, coSo: false, ghiChu: [] };
+          ct2 = { ten, donVi, hangMuc, tong: 0, coSo: false, soPhieu: 0, ghiChu: [] };
           nhom.chiTieu.set(k, ct2);
         }
         if (giaTri !== null) {
           ct2.tong += giaTri;
           ct2.coSo = true;
+          ct2.soPhieu++;
         }
         if (ghiChu && !ct2.ghiChu.includes(ghiChu) && ct2.ghiChu.length < 2) {
           ct2.ghiChu.push(ghiChu);
@@ -359,10 +391,11 @@ export function gomBaoCao(ketQua, { boLoc = '' } = {}) {
   const khop = !boK
     ? tatCa
     : tatCa.filter((n) => {
-        const goc = chuanHoa(n.congTy + ' ' + n.congTrinh);
+        const goc = chuanHoa(n.congTy + ' ' + n.congTrinh + ' ' + (n.diaDiem || ''));
         if (goc.includes(boK)) return true;
         for (const ct2 of n.chiTieu.values()) {
           if (chuanHoa(ct2.ten).includes(boK)) return true;
+          if (ct2.hangMuc && chuanHoa(ct2.hangMuc).includes(boK)) return true;
         }
         return false;
       });
@@ -379,7 +412,10 @@ export function gomBaoCao(ketQua, { boLoc = '' } = {}) {
     n.soAnh = n.anhDa ? n.anhDa.size : n.soAnh || 0;
     for (const a of n.anhDa || []) anhKhop.add(a);
     n.dsChiTieu = [...n.chiTieu.values()].sort(
-      (a, b) => b.tong - a.tong || a.ten.localeCompare(b.ten, 'vi'),
+      (a, b) =>
+        (a.hangMuc || '\uffff').localeCompare(b.hangMuc || '\uffff', 'vi') ||
+        b.tong - a.tong ||
+        a.ten.localeCompare(b.ten, 'vi'),
     );
     for (const ct2 of n.dsChiTieu) {
       if (!ct2.coSo) continue;
@@ -408,6 +444,7 @@ export function taoVanBanBaoCao(ketQua, thongTin = {}) {
     soAnhTimThay = null,
     soAnhDaChon = null,
     gioiHanAnh = null,
+    chanDoan = null,
   } = thongTin;
   const gom = gomBaoCao(ketQua, { boLoc });
   const tk = gom.thongKe;
@@ -431,6 +468,22 @@ export function taoVanBanBaoCao(ketQua, thongTin = {}) {
     );
   }
 
+  // Lý do ảnh không đọc được (tải ảnh lỗi, Gemini lỗi, thiếu khoá...) để dễ xử lý.
+  const loiAnh = new Map();
+  for (const kq of Array.isArray(ketQua) ? ketQua : []) {
+    if (!kq || kq.ok !== false) continue;
+    const s = cat(chuoiSach(kq.error || 'Lỗi không rõ'), 150);
+    if (s) loiAnh.set(s, (loiAnh.get(s) || 0) + 1);
+  }
+  if (loiAnh.size > 0) {
+    const ds = [...loiAnh.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([s, n]) => `${s}${n > 1 ? ` (×${n})` : ''}`)
+      .join(' · ');
+    lines.push(`Lỗi đọc ảnh: ${ds}.`);
+  }
+
   if (gom.tongTheoDonVi.length) {
     const ds = gom.tongTheoDonVi
       .map((x) => `${dinhDangSo(x.tong)}${x.donVi ? ' ' + x.donVi : ''}`)
@@ -441,7 +494,36 @@ export function taoVanBanBaoCao(ketQua, thongTin = {}) {
 
   if (tk.soAnhPhanTich === 0) {
     lines.push(`Không tìm thấy ảnh nào trong nhóm gửi ngày ${dinhDangNgayVn(dateKey)}.`);
-    lines.push('Kiểm tra lại ngày, hoặc ảnh có thể đã bị Zalo ẩn/xoá khỏi lịch sử nhóm.');
+    if (chanDoan) {
+      const dsLoai = Object.entries(chanDoan.loaiTin || {})
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(' · ');
+      lines.push(
+        `Chẩn đoán: ${chanDoan.soTinNhan ?? 0} tin nhắn trong ngày` +
+          (dsLoai ? ` (${dsLoai})` : '') +
+          ` · ảnh trong lịch sử Zalo: ${chanDoan.anhLichSu ?? 0}` +
+          ` · ảnh bot nhận trực tiếp: ${chanDoan.anhBoNho ?? 0}.`,
+      );
+      if ((chanDoan.soTinNhan ?? 0) === 0) {
+        if (chanDoan.loiLichSu) {
+          lines.push(
+            `Không đọc được lịch sử Zalo: ${cat(chuoiSach(chanDoan.loiLichSu), 160)}. Chỉ dùng ảnh bot nhận trực tiếp.`,
+          );
+        } else {
+          lines.push(
+            'Zalo chỉ trả lịch sử tin nhắn của phiên đăng nhập hiện tại — ảnh gửi trước khi bot đăng nhập hoặc trước khi bot vào nhóm sẽ không đọc được. Hãy gửi lại ảnh sau khi bot đăng nhập; bot tự lưu ảnh nhận được trong lúc đang chạy.',
+          );
+        }
+      } else {
+        lines.push(
+          `Có tin nhắn trong ngày nhưng không lấy được ảnh nào — gõ /kiemtra ${dinhDangNgayVn(dateKey)} để xem loại tin nhắn Zalo trả về.`,
+        );
+      }
+    } else {
+      lines.push('Kiểm tra lại ngày, hoặc ảnh có thể đã bị Zalo ẩn/xoá khỏi lịch sử nhóm.');
+    }
   } else if (gom.nhom.length === 0) {
     if (tk.soNhom > 0 && tk.daLoc) {
       lines.push(
@@ -456,11 +538,14 @@ export function taoVanBanBaoCao(ketQua, thongTin = {}) {
     gom.nhom.forEach((n, i) => {
       const tieuDe = [n.congTy || 'Chưa rõ công ty', n.congTrinh || 'Chưa rõ công trình'].join(' — ');
       lines.push(`${i + 1}. ${tieuDe}  (${n.soAnh} ảnh)`);
+      if (n.diaDiem) lines.push(`   Địa điểm: ${n.diaDiem}`);
       const dsChiTieu = n.dsChiTieu || [];
       for (const ct of dsChiTieu) {
-        let dong = `   • ${ct.ten}`;
+        const nhanTen = ct.hangMuc ? `${ct.hangMuc} — ${ct.ten}` : ct.ten;
+        let dong = `   • ${nhanTen}`;
         if (ct.coSo) dong += `: ${dinhDangSo(ct.tong)}${ct.donVi ? ' ' + ct.donVi : ''}`;
         else if (ct.donVi) dong += ` (${ct.donVi})`;
+        if (ct.soPhieu > 1) dong += ` (${ct.soPhieu} phiếu)`;
         if (ct.ghiChu.length) dong += ` — ${ct.ghiChu.join('; ')}`;
         lines.push(dong);
       }

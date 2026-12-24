@@ -15,11 +15,13 @@ import {
   docNgayDauChuoi,
   docSo,
   khungNgayVn,
+  laLoiPhienZalo,
   ngayHomNay,
   phanTichLenh,
   taoVanBanBaoCao,
 } from './report.js';
-import { laTinAnh, layUrlAnh } from './image.js';
+import { laTinAnh, layDanhSachUrlAnh, layUrlAnh } from './image.js';
+import { MODEL_MAC_DINH, chonModelGemini } from './gemini.js';
 
 let soKiem = 0;
 function eq(a, b, ten) {
@@ -52,6 +54,8 @@ eq(khungNgayVn('2026-12-24').tu, Date.UTC(2026, 11, 23, 17, 0), 'khungNgayVn.tu'
 eq(khungNgayVn('2026-02-30'), null, 'khungNgayVn ngày sai');
 eq(chuanTs('1766550000000'), 1766550000000, 'chuanTs chuỗi ms');
 eq(chuanTs(1766550000), 1766550000000, 'chuanTs giây');
+eq(chuanTs(1766550000000000), 1766550000000, 'chuanTs micro-giây');
+eq(chuanTs('1766550000000000000'), 1766550000000, 'chuanTs nano-giây');
 
 // --- Đọc ngày ---
 let d = docNgayDauChuoi('24/12/2026 Cty ABC', BAY_GIO);
@@ -110,6 +114,9 @@ eq(phanTichLenh('mọi người báo cáo 24/12 nhé', BAY_GIO).loai, null, 'câ
 
 eq(phanTichLenh('/help', BAY_GIO).loai, 'tro_giup', 'lệnh help');
 eq(phanTichLenh('/trợ giúp', BAY_GIO).loai, 'tro_giup', 'lệnh trợ giúp');
+l = phanTichLenh('/kiemtra 24/12/2026', BAY_GIO);
+eq(l.loai, 'kiem_tra', 'lệnh kiemtra');
+eq(l.dateKey, '2026-12-24', 'lệnh kiemtra ngày');
 eq(phanTichLenh('/vaonhom https://zalo.me/g/abcxyz', BAY_GIO).loai, 'vao_nhom', 'lệnh vaonhom');
 eq(phanTichLenh('/vaonhom', BAY_GIO).loai, 'loi', 'vaonhom thiếu link');
 
@@ -122,6 +129,7 @@ eq(dinhDangSo(1234567.5), '1.234.567,5', 'dinhDangSo lẻ');
 eq(dinhDangSo(12), '12', 'dinhDangSo nguyên');
 
 eq(laTinAnh('chat.photo'), true, 'laTinAnh photo');
+eq(laTinAnh('', JSON.stringify({ photoUrl: 'https://x/photo.jpg' })), true, 'laTinAnh theo nội dung');
 eq(laTinAnh('webchat'), false, 'laTinAnh text');
 eq(
   layUrlAnh(JSON.stringify({ photoUrl: 'https://x/photo.jpg', hdUrl: 'https://x/hd.jpg' })),
@@ -129,11 +137,46 @@ eq(
   'layUrlAnh ưu tiên hdUrl',
 );
 eq(
+  layDanhSachUrlAnh(JSON.stringify({ thumbUrl: 'https://x/thumb.jpg', hdUrl: 'https://x/hd.jpg' })).join(' '),
+  'https://x/hd.jpg https://x/thumb.jpg',
+  'layDanhSachUrlAnh theo thứ tự ưu tiên',
+);
+eq(
   layUrlAnh(JSON.stringify({ thumbUrl: 'https://x/thumb.jpg' })),
   'https://x/thumb.jpg',
   'layUrlAnh thumbUrl',
 );
 eq(layUrlAnh('không phải json'), null, 'layUrlAnh rác');
+
+// Lỗi phiên Zalo (zpw_sek) phải nhận ra để xoá phiên và cho quét QR lại.
+eq(laLoiPhienZalo({ code: 600, message: 'zpw_sek bị thiếu hoặc không đúng' }), true, 'nhận lỗi zpw_sek');
+eq(laLoiPhienZalo(new Error('Phiên đăng nhập đã hết hạn')), true, 'nhận lỗi phiên đăng nhập');
+eq(laLoiPhienZalo(new Error('Gemini đang bận (HTTP 429)')), false, 'không nhầm lỗi Gemini');
+
+// --- Chọn model Gemini ---
+// gemini-2.5-flash đã ngừng cấp cho tài khoản mới; mặc định phải là bản thay thế.
+eq(MODEL_MAC_DINH, 'gemini-3.5-flash-lite', 'model Gemini mặc định');
+eq(
+  chonModelGemini(['gemini-2.5-pro', 'gemini-3.5-flash-lite', 'gemini-4-carbon', 'gemini-embedding-2']),
+  'gemini-3.5-flash-lite',
+  'ưu tiên 3.5 Flash-Lite',
+);
+eq(
+  chonModelGemini(['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3-flash-preview']),
+  'gemini-3.8-flash',
+  'không có 3.5 Flash-Lite thì lấy flash phù hợp',
+);
+eq(
+  chonModelGemini(['gemini-3.4-flash-lite', 'gemini-3.7-flash', 'gemini-3.7-flash-preview']),
+  'gemini-3.7-flash',
+  'chọn flash mới nhất, bản ổn định trước preview',
+);
+eq(
+  chonModelGemini(['gemini-4-carbon', 'gemini-embedding-2']),
+  'gemini-4-carbon',
+  'không có flash thì lấy model khác',
+);
+eq(chonModelGemini([]), '', 'danh sách model rỗng');
 
 // --- Gom báo cáo ---
 const ketQua = [
@@ -207,6 +250,7 @@ match(bc.text, /Cốt thép: 500 kg/, 'Cốt thép');
 match(bc.text, /Ván khuôn: 40 m2/, 'Ván khuôn');
 match(bc.text, /Tổng theo đơn vị: 500 kg · 120 m3 · 40 m2/, 'tổng theo đơn vị');
 match(bc.text, /Tổng: 2 công ty\/công trình, 3 ảnh trong báo cáo/, 'dòng tổng');
+match(bc.text, /Lỗi đọc ảnh: Gemini bận/, 'hiện lỗi đọc ảnh');
 
 const bcLoc = taoVanBanBaoCao(ketQua, {
   dateKey: '2026-12-24',
@@ -222,6 +266,13 @@ notMatch(bcLoc.text, /Công ty ABC/, 'lọc bỏ ABC');
 const bcRong = taoVanBanBaoCao([], { dateKey: '2026-12-24' });
 match(bcRong.text, /Không tìm thấy ảnh nào/, 'không có ảnh');
 eq(bcRong.stats.soAnhPhanTich, 0, 'thống kê rỗng');
+
+const bcChanDoan = taoVanBanBaoCao([], {
+  dateKey: '2026-12-24',
+  chanDoan: { soTinNhan: 0, loaiTin: {}, anhLichSu: 0, anhBoNho: 0 },
+});
+match(bcChanDoan.text, /Chẩn đoán: 0 tin nhắn trong ngày/, 'chẩn đoán rỗng');
+match(bcChanDoan.text, /trước khi bot đăng nhập/, 'chẩn đoán gợi ý gửi lại ảnh');
 
 // Một ảnh chứa nhiều công ty/công trình (bảng tổng hợp) vẫn tách đúng nhóm.
 const bcNhieu = taoVanBanBaoCao(
@@ -254,6 +305,121 @@ eq(bcNhieu.stats.soAnhKhop, 1, 'ảnh nhiều nhóm: đếm ảnh một lần');
 match(bcNhieu.text, /Công ty DEF/, 'ảnh nhiều nhóm: có DEF');
 match(bcNhieu.text, /Công ty GHI/, 'ảnh nhiều nhóm: có GHI');
 match(bcNhieu.text, /Tổng theo đơn vị: 15 m3/, 'ảnh nhiều nhóm: cộng 15 m3');
+
+// --- Phiếu giao nhận bê tông TSGTNT (mẫu thực tế) ---
+const phieuBeTong = [
+  {
+    ok: true,
+    msgId: 'phieu-1',
+    data: {
+      la_bao_cao_san_xuat: true,
+      loai_tai_lieu: 'phiếu giao nhận bê tông',
+      nhom: [
+        {
+          cong_ty: 'CÔNG TY TNHH XÂY DỰNG VÀ PHÁT TRIỂN KHU CÔNG NGHIỆP KIM NGUYÊN LONG',
+          cong_trinh: 'NHÀ MÁY HUAMIN',
+          dia_diem: 'KCN TMTC THUỘC KKT CK MỘC BÀI - Ấp Thuận Đông, Xã Bến Cầu, Tỉnh Tây Ninh',
+          ngay: '2026-12-24',
+          chi_tieu: [
+            {
+              ten: 'Bê tông M250R28 (độ sụt 10±2)',
+              don_vi: 'm3',
+              gia_tri: 10,
+              hang_muc: 'TẦNG 1,2 NHÀ XE',
+              ghi_chu: 'xe 51M 93245, cộng dồn 170 m3',
+            },
+          ],
+          tom_ket: '',
+        },
+      ],
+    },
+  },
+  {
+    ok: true,
+    msgId: 'phieu-2',
+    data: {
+      la_bao_cao_san_xuat: true,
+      loai_tai_lieu: 'phiếu giao nhận bê tông',
+      nhom: [
+        {
+          cong_ty: 'CÔNG TY CỔ PHẦN XÂY DỰNG CÔNG NGHIỆP CHÍ THÀNH',
+          cong_trinh: 'VECTO PIPING VIET NAM',
+          dia_diem:
+            'Lô 01-8-2, 01-10, 01-12A, 01-14, Đường N10, Khu Công Nghiệp Phước Đông, Xã Hưng thuận, Tỉnh Tây Ninh',
+          ngay: '2026-12-24',
+          chi_tieu: [
+            {
+              ten: 'Bê tông M250R28 (độ sụt 10±2)',
+              don_vi: 'm3',
+              gia_tri: 7,
+              hang_muc: 'Vách hồ ga thoát nước thải WA2,3,9,10,11,12,13,14,15,16 (GS DÙNG)',
+              ghi_chu: 'xe 51M 97691, cộng dồn 7 m3',
+            },
+          ],
+          tom_ket: '',
+        },
+      ],
+    },
+  },
+];
+const bcBeTong = taoVanBanBaoCao(phieuBeTong, { dateKey: '2026-12-24', tenNhom: 'Test' });
+eq(bcBeTong.stats.soAnhDocDuoc, 2, 'phiếu bê tông: đọc 2 ảnh');
+eq(bcBeTong.stats.soNhom, 2, 'phiếu bê tông: 2 công ty/công trình');
+match(bcBeTong.text, /Tổng theo đơn vị: 17 m3/, 'phiếu bê tông: 10 + 7 = 17 m3');
+notMatch(bcBeTong.text, /177 m3/, 'phiếu bê tông: không cộng cột cộng dồn');
+match(bcBeTong.text, /Địa điểm: KCN TMTC/, 'phiếu bê tông: có địa điểm');
+match(
+  bcBeTong.text,
+  /TẦNG 1,2 NHÀ XE — Bê tông M250R28 \(độ sụt 10±2\): 10 m3/,
+  'phiếu bê tông: hạng mục + mác + lượng xuất',
+);
+match(bcBeTong.text, /Vách hồ ga thoát nước thải WA2/, 'phiếu bê tông: hạng mục phiếu 2');
+match(bcBeTong.text, /CÔNG TY CỔ PHẦN XÂY DỰNG CÔNG NGHIỆP CHÍ THÀNH/, 'phiếu bê tông: công ty bên nhận');
+
+// Nhiều phiếu cùng công ty + công trình + hạng mục + mác thì cộng dồn và đếm số phiếu.
+const bcGopPhieu = taoVanBanBaoCao(
+  [
+    {
+      ok: true,
+      msgId: 'gop-1',
+      data: {
+        la_bao_cao_san_xuat: true,
+        nhom: [
+          {
+            cong_ty: 'Cty A',
+            cong_trinh: 'Nhà B',
+            chi_tieu: [
+              { ten: 'Bê tông M250R28', don_vi: 'm3', gia_tri: 10, hang_muc: 'Sàn tầng 2' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      ok: true,
+      msgId: 'gop-2',
+      data: {
+        la_bao_cao_san_xuat: true,
+        nhom: [
+          {
+            cong_ty: 'Cty A',
+            cong_trinh: 'Nhà B',
+            chi_tieu: [
+              { ten: 'Bê tông M250R28', don_vi: 'm3', gia_tri: 7.5, hang_muc: 'Sàn tầng 2' },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+  { dateKey: '2026-12-24' },
+);
+eq(bcGopPhieu.stats.soNhom, 1, 'gộp phiếu cùng công ty công trình');
+match(
+  bcGopPhieu.text,
+  /Sàn tầng 2 — Bê tông M250R28: 17,5 m3 \(2 phiếu\)/,
+  'gộp phiếu cùng hạng mục, đếm số phiếu',
+);
 
 // --- Chia tin nhắn ---
 const dai = ['📋 BÁO CÁO THỬ']

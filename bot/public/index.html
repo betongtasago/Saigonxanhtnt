@@ -65,6 +65,7 @@
       <section class="the" id="the-bao-cao">
         <h2>Lập báo cáo từ nhóm</h2>
         <p class="ghi-chu">Chọn nhóm, ngày cần báo cáo rồi bấm tạo. Bot sẽ đọc ảnh báo cáo trong nhóm của ngày đó, tổng hợp theo từng công ty – công trình.</p>
+        <p class="ghi-chu">Zalo chỉ trả lịch sử tin nhắn của phiên đăng nhập hiện tại: ảnh gửi trước khi bot đăng nhập hoặc trước khi bot vào nhóm có thể không đọc được. Bot tự lưu ảnh nhận được trong lúc đang chạy; cần thì gửi lại ảnh sau khi bot đăng nhập rồi thử lại.</p>
         <form id="form-bao-cao" class="form">
           <label>Nhóm Zalo
             <select id="chon-nhom" required>
@@ -111,12 +112,14 @@
           <li><code>/baocao hôm nay</code> · <code>/baocao hôm qua</code></li>
           <li><code>/baocao 24/12 Cty ABC</code> — chỉ lọc công ty/công trình khớp từ khoá</li>
           <li><code>/baocao</code> — báo cáo hôm nay</li>
+          <li><code>/kiemtra 24/12/2026</code> — xem Zalo trả về bao nhiêu tin/loại tin/ảnh trong ngày</li>
           <li><code>/help</code> — xem hướng dẫn</li>
         </ul>
 
         <div class="the-nho">
           <h3>Thêm bot vào nhóm mới</h3>
           <p class="ghi-chu">Cách 1: dùng Zalo trên điện thoại thêm tài khoản bot vào nhóm như thành viên. Cách 2: nhắn riêng cho bot hoặc dán link mời nhóm <code>https://zalo.me/g/...</code> vào đây.</p>
+          <p class="ghi-chu">Nếu báo lỗi <b>zpw_sek</b>: phiên Zalo đã hết hiệu lực, thường do tài khoản bot vừa mở Zalo Web. Bấm <b>Đăng nhập bằng mã QR</b> ở trên để quét lại; nên dùng một tài khoản phụ cho bot.</p>
           <form id="form-vao-nhom" class="form hang-form">
             <input id="o-link-nhom" type="url" placeholder="https://zalo.me/g/..." required>
             <button class="nut" type="submit">Vào nhóm</button>

@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>{{ tieu_de }} · Cấp hàng bê tông TSG TNT</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/don-hang.css">
+  <link rel="stylesheet" href="/css/cap-hang.css">
+  <link rel="stylesheet" href="/app/tsgtnt.css">
+  <meta name="theme-color" content="#155e8c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TSGTNT">
+</head>
+<body>
+
+  {% include "partials/thanh_tren.html" %}
+
+  {% match thong_bao %}
+  {% when Some with (tb) %}
+  <div class="khung-thong-bao" role="status" aria-live="polite">
+    <div class="thong-bao thong-bao--{{ tb.loai }}">
+      <span class="thong-bao__noi-dung">{{ tb.noi_dung }}</span>
+      <button class="thong-bao__dong" type="button" aria-label="Đóng thông báo" onclick="this.parentElement.remove()">×</button>
+    </div>
+  </div>
+  {% when None %}
+  {% endmatch %}
+
+  <main class="noi-dung">
+
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Đơn hàng</h1>
+      </div>
+      <div class="hang-nut">
+        {% if duoc_tao_loai %}
+        <a class="nut nut--chinh nut--icon" href="{{ href_them_don }}"
+           title="{{ nhan_nut_tao }}" aria-label="{{ nhan_nut_tao }}">
+          {% if form_don_mo %}
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+          {% else %}
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-them"></use></svg>
+          {% endif %}
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if khong_co_quyen %}
+    <div class="hop-canh-bao" id="khong-du-quyen">
+      <strong>Vai trò của bạn không xem được đơn hàng.</strong>
+      Tài xế chỉ xem phiếu của mình ở trang Báo cáo.
+    </div>
+    {% endif %}
+
+    <div class="danh-sach-tab" role="tablist" aria-label="Loại đơn hàng">
+      <a class="tab{% if la_chinh %} dang-o{% endif %}" href="{{ href_tab_chinh }}" role="tab"
+         aria-selected="{{ la_chinh }}">Đơn hàng chính</a>
+      <a class="tab{% if la_phat_sinh %} dang-o{% endif %}" href="{{ href_tab_phat_sinh }}" role="tab"
+         aria-selected="{{ la_phat_sinh }}">Đơn hàng phát sinh</a>
+    </div>
+
+    <!-- ============================================================
+         FORM TẠO / SỬA ĐƠN HÀNG
+         ============================================================ -->
+    {% match form_don %}
+    {% when Some with (f) %}
+    <section class="the" id="khu-form">
+      <div class="the__dau">
+        <h2 id="tieu-de-form">{{ f.tieu_de }}</h2>
+        <a class="nut nut--vien nut--icon nut--nho" href="{{ href_dong_form_don }}"
+           title="Đóng" aria-label="Đóng">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+        </a>
+      </div>
+
+      <form id="form-don" method="post" action="{{ f.action }}" novalidate>
+        <input type="hidden" name="loai" value="{{ f.loai }}">
+        <input type="hidden" name="quay_ve_loai" value="{{ f.quay_ve_loai }}">
+        <input type="hidden" name="quay_ve_ngay" value="{{ f.quay_ve_ngay }}">
+        <input type="hidden" name="quay_ve_q" value="{{ f.quay_ve_q }}">
+        <input type="hidden" name="quay_ve_don" value="">
+
+        <div class="luoi luoi--2">
+          <div class="truong">
+            <label class="nhan" for="khach-hang">Tên công ty <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="khach-hang" name="khach_hang_id" required>
+              <option value="">— Chọn công ty —</option>
+              {% for op in f.ds_khach_hang %}
+              <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="cong-trinh">Công trình <span class="bat-buoc">*</span></label>
+            <input class="o-nhap" id="cong-trinh" name="cong_trinh" type="text" list="ds-cong-trinh"
+                   autocomplete="off" required placeholder="Gõ tên công trình" value="{{ f.cong_trinh }}">
+            <datalist id="ds-cong-trinh">
+              {% for ct in f.ds_cong_trinh %}
+              <option value="{{ ct.ten }}" label="{{ ct.nhan }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="dia-diem">Địa chỉ công trình</label>
+            <input class="o-nhap" id="dia-diem" name="dia_diem" type="text"
+                   placeholder="Số nhà, đường, phường/xã, quận/huyện" value="{{ f.dia_diem }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="hang-muc">Hạng mục</label>
+            <input class="o-nhap" id="hang-muc" name="hang_muc" type="text"
+                   placeholder="Ví dụ: Móng, sàn tầng 2, cột" value="{{ f.hang_muc }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ngay-giao">Ngày giao bê tông <span class="bat-buoc">*</span></label>
+            <input class="o-nhap" id="ngay-giao" name="ngay_giao" type="date" required value="{{ f.ngay_giao }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="mac-be-tong">Mác bê tông</label>
+            <select class="o-chon" id="mac-be-tong" name="mac_be_tong_id">
+              <option value="">— Chọn mác —</option>
+              {% for op in f.ds_mac %}
+              <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ma-mac">Mã mác</label>
+            <input class="o-nhap" id="ma-mac" name="ma_mac" type="text" readonly tabindex="-1" value="{{ f.ma_mac }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="do-sut">Độ sụt</label>
+            <input class="o-nhap" id="do-sut" name="do_sut" type="text" placeholder="10 +/-2" value="{{ f.do_sut }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="cap-ben">Cấp bền</label>
+            <select class="o-chon" id="cap-ben" name="cap_ben">
+              <option value="">— Chọn —</option>
+              {% for op in f.ds_cap_ben %}
+              <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="phu-gia">Phụ gia chống thấm</label>
+            <select class="o-chon" id="phu-gia" name="phu_gia">
+              <option value="">— Chọn —</option>
+              {% for op in f.ds_phu_gia %}
+              <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="don-vi">Đơn vị</label>
+            <input class="o-nhap" id="don-vi" name="don_vi" type="text" value="{{ f.don_vi }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="khoi-luong">Khối lượng đặt <span class="bat-buoc">*</span></label>
+            <input class="o-nhap o-nhap--so" id="khoi-luong" name="khoi_luong" type="text" inputmode="decimal"
+                   placeholder="Ví dụ: 120,5" required value="{{ f.khoi_luong }}">
+          </div>
+
+          <input type="hidden" id="bttd" name="bttd" value="{{ f.bttd }}">
+
+          <div class="truong">
+            <label class="nhan" for="loai-bom">Loại bơm</label>
+            <select class="o-chon" id="loai-bom" name="loai_bom">
+              <option value="">— Chưa chọn —</option>
+              {% for op in f.ds_loai_bom %}
+              <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="nv-giao-nhan">NV giao nhận</label>
+            <input class="o-nhap" id="nv-giao-nhan" name="nv_giao_nhan" type="text"
+                   placeholder="Tên nhân viên phụ trách đơn hàng" value="{{ f.nv_giao_nhan }}">
+          </div>
+
+          <div class="truong truong--rong">
+            <label class="nhan" for="ghi-chu">Ghi chú</label>
+            <input class="o-nhap" id="ghi-chu" name="ghi_chu" type="text"
+                   placeholder="Ghi chú cho đơn hàng (nếu có)" value="{{ f.ghi_chu }}">
+          </div>
+        </div>
+
+        <div class="hang-nut mt">
+          <a class="nut nut--vien nut--icon" href="{{ href_dong_form_don }}"
+             title="Hủy" aria-label="Hủy">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+          </a>
+          <button class="nut nut--chinh nut--icon" type="submit" id="nut-luu-don"
+                  title="Lưu đơn hàng" aria-label="Lưu đơn hàng">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-luu"></use></svg>
+          </button>
+        </div>
+      </form>
+    </section>
+    {% when None %}
+    {% endmatch %}
+
+    <!-- ============================================================
+         CẤP HÀNG CHO MỘT ĐƠN
+         ============================================================ -->
+    {% match cap_hang %}
+    {% when Some with (ch) %}
+    <section class="the" id="khu-cap-hang">
+      <div class="the__dau">
+        <h2>Cấp hàng cho đơn <span id="cap-hang-so-don">{{ ch.so_don }}</span></h2>
+        <div class="hang-nut">
+          {% if ch.hien_nut_them %}
+          <a class="nut nut--xanh-lau nut--icon nut--nho" href="{{ ch.href_them_phieu }}"
+             title="Thêm phiếu cho đơn này" aria-label="Thêm phiếu cho đơn này">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-them"></use></svg>
+          </a>
+          {% endif %}
+          <a class="nut nut--vien nut--icon nut--nho" href="{{ ch.href_dong_cap_hang }}"
+             title="Đóng" aria-label="Đóng">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+          </a>
+        </div>
+      </div>
+      <p class="the__phu" id="cap-hang-tom-tat">
+        {% for m in ch.tom_tat %}
+        <span class="cap-hang-tom-tat__muc"><span class="cap-hang-tom-tat__nhan">{{ m.nhan }}: </span>{{ m.gia_tri }}</span>
+        {% endfor %}
+      </p>
+
+      {% match ch.form %}
+      {% when Some with (pf) %}
+      <form id="form-cap-hang" method="post" action="{{ pf.action }}" novalidate>
+        <input type="hidden" name="quay_ve_loai" value="{{ pf.quay_ve_loai }}">
+        <input type="hidden" name="quay_ve_ngay" value="{{ pf.quay_ve_ngay }}">
+        <input type="hidden" name="quay_ve_q" value="{{ pf.quay_ve_q }}">
+        <input type="hidden" name="quay_ve_don" value="{{ pf.quay_ve_don }}">
+
+        <div class="luoi luoi--2">
+          <div class="truong">
+            <label class="nhan">Số phiếu sắp lập</label>
+            <div class="gia-tri-tinh" id="cap-hang-so-phieu">{{ pf.so_phieu }}</div>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ch-luong-xuat">Lượng xuất chuyến này <span class="bat-buoc">*</span></label>
+            <input class="o-nhap o-nhap--so" id="ch-luong-xuat" name="luong_xuat" type="text" inputmode="decimal"
+                   placeholder="Ví dụ: 7,5" required value="{{ pf.luong_xuat }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ch-tai-xe">Tên tài xế <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="ch-tai-xe" name="tai_xe_id" required>
+              <option value="">— Chọn tài xế —</option>
+              {% for op in pf.ds_tai_xe %}
+              <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ch-so-xe">Số xe <span class="bat-buoc">*</span></label>
+            <select class="o-chon" id="ch-so-xe" name="xe_id" required>
+              <option value="">— Chọn xe —</option>
+              {% for op in pf.ds_xe %}
+              <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ch-niem-chi">Niêm chì</label>
+            <input class="o-nhap" id="ch-niem-chi" name="niem_chi" type="text" placeholder="Số niêm chì" value="{{ pf.niem_chi }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ch-so-km">Số km chuyến</label>
+            <input class="o-nhap o-nhap--so" id="ch-so-km" name="so_km" type="text" inputmode="decimal"
+                   placeholder="Ví dụ: 12,5" value="{{ pf.so_km }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ch-bttd">BTTD chuyến (m3)</label>
+            <input class="o-nhap o-nhap--so" id="ch-bttd" name="bttd" type="text" inputmode="decimal"
+                   placeholder="Ví dụ: 6,8" value="{{ pf.bttd }}">
+          </div>
+
+          <div class="truong">
+            <label class="nhan" for="ch-gio-khoi-hanh">Giờ khởi hành</label>
+            <input class="o-nhap" id="ch-gio-khoi-hanh" name="gio_khoi_hanh" type="time" value="{{ pf.gio_khoi_hanh }}">
+          </div>
+
+          <div class="truong truong--rong">
+            <label class="nhan" for="ch-ghi-chu">Ghi chú chuyến này</label>
+            <input class="o-nhap" id="ch-ghi-chu" name="ghi_chu" type="text"
+                   placeholder="Ghi chú cho chuyến này (nếu có)" value="{{ pf.ghi_chu }}">
+          </div>
+        </div>
+
+        <div class="chu-ky-da-cai" id="khoi-chu-ky">
+          <span class="chu-ky-da-cai__nhan">Chữ ký người điều hành</span>
+          <img id="chu-ky-anh" class="chu-ky-da-cai__anh" alt="Chữ ký người điều hành" hidden>
+          <span class="goi-y mb-0" id="chu-ky-chua">Chưa cài chữ ký trên máy này.</span>
+          <button class="nut nut--vien nut--nho" type="button" id="nut-ky-lai">Ký / đổi chữ ký</button>
+        </div>
+        <input type="hidden" name="chu_ky" id="chu-ky-du-lieu" value="">
+        <div id="khu-ve-chu-ky" hidden>
+          <canvas id="canvas-chu-ky" class="chu-ky-canvas" width="360" height="120"></canvas>
+          <div class="chu-ky-nut">
+            <button class="nut nut--vien nut--nho" type="button" id="nut-xoa-net">Xóa trắng</button>
+            <button class="nut nut--chinh nut--nho" type="button" id="nut-luu-chu-ky">Lưu chữ ký</button>
+          </div>
+        </div>
+        {% if pf.da_co_chu_ky %}
+        <p class="goi-y">Phiếu này đã có chữ ký — giữ nguyên chữ ký cũ khi lưu.</p>
+        {% endif %}
+
+        <div class="hang-nut mt-lon">
+          <a class="nut nut--vien nut--icon nut--lon" href="{{ ch.href_dong_form_phieu }}"
+             title="Đóng form" aria-label="Đóng form">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+          </a>
+          <button class="nut nut--chinh nut--icon nut--lon" type="submit" id="nut-luu-phieu"
+                  title="Lưu phiếu" aria-label="Lưu phiếu">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-luu"></use></svg>
+          </button>
+        </div>
+      </form>
+      {% when None %}
+      {% endmatch %}
+
+      <h3 class="mt-lon">Phiếu đã cấp cho đơn này <span class="chu-mo chu-nho" id="ch-tong-da-cap">{{ ch.da_cap_text }}</span></h3>
+      <div class="khung-bang">
+        <table class="bang bang--card" id="bang-phieu-cua-don">
+          <thead>
+            <tr>
+              <th>Số phiếu</th>
+              <th>Ngày giao</th>
+              <th class="phai">Lượng xuất</th>
+              <th class="phai">Số km</th>
+              <th>Tài xế</th>
+              <th>Số xe</th>
+              <th>Trạng thái</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if ch.co_phieu %}
+            {% for p in ch.ds_phieu %}
+            <tr>
+              <td data-label="Số phiếu" class="giua so-don">{{ p.so_phieu }}</td>
+              <td data-label="Ngày giao" class="giua">{{ p.ngay_giao }}</td>
+              <td data-label="Lượng xuất" class="giua">{{ p.luong_xuat }}</td>
+              <td data-label="Số km" class="giua">{{ p.so_km }}</td>
+              <td data-label="Tài xế" class="giua">{{ p.tai_xe_ten }}</td>
+              <td data-label="Số xe" class="giua">{{ p.so_xe }}</td>
+              <td data-label="Trạng thái" class="giua">
+                <span class="nhan-trang-thai {{ p.trang_thai_class }}">{{ p.trang_thai_text }}</span>
+              </td>
+              <td data-label="Thao tác">
+                <div class="nut-hang">
+                  {% if p.co_the_sua %}
+                  <a class="nut nut--vien nut--icon nut--nho" href="{{ p.sua_href }}"
+                     title="Sửa phiếu" aria-label="Sửa phiếu">
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-sua"></use></svg>
+                  </a>
+                  {% endif %}
+                  {% if p.co_the_sao_chep %}
+                  <a class="nut nut--vien nut--icon nut--nho" href="{{ p.sao_chep_href }}"
+                     title="Sao chép để cấp xe tiếp theo" aria-label="Sao chép để cấp xe tiếp theo">
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-chep"></use></svg>
+                  </a>
+                  {% endif %}
+                  <a class="nut nut--vien nut--icon nut--nho" href="{{ p.in_href }}" target="_blank" rel="noopener"
+                     title="In phiếu" aria-label="In phiếu">
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-in"></use></svg>
+                  </a>
+                  {% if p.co_the_xoa %}
+                  <form method="post" action="{{ p.xoa_action }}" data-xac-nhan="{{ p.xoa_xac_nhan }}">
+                    <input type="hidden" name="quay_ve_loai" value="{{ p.quay_ve_loai }}">
+                    <input type="hidden" name="quay_ve_ngay" value="{{ p.quay_ve_ngay }}">
+                    <input type="hidden" name="quay_ve_q" value="{{ p.quay_ve_q }}">
+                    <input type="hidden" name="quay_ve_don" value="{{ p.quay_ve_don }}">
+                    <button class="nut nut--vien nut--icon nut--nho" type="submit"
+                            title="Xóa phiếu" aria-label="Xóa phiếu">
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa"></use></svg>
+                    </button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+            {% else %}
+            <tr><td class="bang__trong" colspan="8">Chưa cấp phiếu nào cho đơn này.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% when None %}
+    {% endmatch %}
+
+    <!-- ============================================================
+         TÌM ĐƠN HÀNG — theo NGÀY GIAO và tìm nhanh
+         ============================================================ -->
+    {% if hien_khu_tim %}
+    <section class="the khu-tim" id="khu-tim-don">
+      <div class="the__dau">
+        <h2>Tìm đơn hàng</h2>
+      </div>
+      <form id="form-tim-don" class="form-tim" method="get" action="/don-hang" novalidate>
+        <input type="hidden" name="loai" value="{{ loai }}">
+        <div class="truong">
+          <label class="nhan" for="loc-ngay-giao">Ngày giao</label>
+          <input class="o-nhap" id="loc-ngay-giao" name="ngay" type="date" value="{{ ngay_loc }}">
+        </div>
+        <div class="truong">
+          <label class="nhan" for="tim-nhanh">Tìm nhanh</label>
+          <input class="o-nhap" id="tim-nhanh" name="q" type="text"
+                 placeholder="Số đơn, công ty, công trình, mã mác" value="{{ tu_khoa }}">
+        </div>
+        <div class="form-tim__nut">
+          <button class="nut nut--chinh nut--icon" type="submit" id="nut-tim-don"
+                  title="Tìm" aria-label="Tìm">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tim"></use></svg>
+          </button>
+          <a class="nut nut--vien nut--icon" href="{{ href_xoa_trang }}"
+             title="Xóa trắng" aria-label="Xóa trắng">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa-trang"></use></svg>
+          </a>
+        </div>
+      </form>
+    </section>
+    {% endif %}
+
+    <!-- ============================================================
+         DANH SÁCH ĐƠN HÀNG CỦA TAB ĐANG CHỌN
+         ============================================================ -->
+    <section class="the">
+      <div class="the__dau">
+        <h2 id="tieu-de-bang">{% if la_chinh %}Đơn hàng chính{% else %}Đơn hàng phát sinh{% endif %}</h2>
+        <div class="hang-nut">
+          <span class="chu-mo chu-nho" id="trang-thai-loc">{{ trang_thai_loc }}</span>
+          <a class="nut nut--vien nut--icon nut--nho" href="{{ href_tai_lai }}"
+             title="Tải lại" aria-label="Tải lại">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tai-lai"></use></svg>
+          </a>
+        </div>
+      </div>
+
+      <div class="khung-bang">
+        <table class="bang bang--card" id="bang-don">
+          <thead>
+            <tr>
+              <th>Số đơn</th>
+              <th>Ngày giao</th>
+              <th class="trai">Công ty</th>
+              <th class="trai">Công trình</th>
+              <th class="giua">Mác</th>
+              <th class="giua">Độ sụt</th>
+              <th class="giua">Khối lượng</th>
+              <th>Trạng thái</th>
+              <th>Người lập</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if ds_don_trong %}
+            <tr><td class="bang__trong" colspan="10">{{ dong_trong_text }}</td></tr>
+            {% else %}
+            {% for d in ds_don %}
+            <tr>
+              <td data-label="Số đơn" class="giua">
+                {% if d.co_the_cap_hang %}
+                <a class="nut-chu nut-chu--dam" href="{{ d.cap_hang_href }}" title="Cấp hàng cho đơn này">{{ d.so_don }}</a>
+                {% else %}
+                <span class="so-don">{{ d.so_don }}</span>
+                {% endif %}
+                {% if d.co_don_goc %}
+                <span class="nguon-don">Từ {{ d.don_goc_so }}</span>
+                {% endif %}
+              </td>
+              <td data-label="Ngày giao" class="giua">{{ d.ngay_giao }}</td>
+              <td data-label="Công ty" class="trai">
+                {% if d.co_the_cap_hang %}
+                <a class="nut-chu" href="{{ d.cap_hang_href }}" title="Cấp hàng cho đơn này">{{ d.khach_hang_ten }}</a>
+                {% else %}
+                {{ d.khach_hang_ten }}
+                {% endif %}
+              </td>
+              <td data-label="Công trình" class="trai">{{ d.cong_trinh_ten }}</td>
+              <td data-label="Mác" class="giua"><div>{{ d.mac_ten }}</div></td>
+              <td data-label="Độ sụt" class="giua">{{ d.do_sut }}</td>
+              <td data-label="Khối lượng" class="giua">{{ d.khoi_luong }}</td>
+              <td data-label="Trạng thái" class="giua">
+                <span class="nhan-trang-thai {{ d.trang_thai_class }}">{{ d.trang_thai_text }}</span>
+              </td>
+              <td data-label="Người lập">{{ d.nguoi_tao_ten }}</td>
+              <td data-label="Thao tác">
+                <div class="nut-hang">
+                  {% if d.co_the_cap_hang %}
+                  <a class="nut nut--chinh nut--icon nut--nho" href="{{ d.cap_hang_href }}"
+                     title="Cấp hàng" aria-label="Cấp hàng">
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xe"></use></svg>
+                  </a>
+                  {% endif %}
+                  {% if d.co_the_sua %}
+                  <a class="nut nut--vien nut--icon nut--nho" href="{{ d.sua_href }}"
+                     title="Sửa" aria-label="Sửa">
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-sua"></use></svg>
+                  </a>
+                  {% endif %}
+                  {% if d.co_the_huy %}
+                  <details class="huy-don">
+                    <summary class="nut nut--vien nut--icon nut--nho" title="Hủy đơn" aria-label="Hủy đơn">
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-huy-don"></use></svg>
+                    </summary>
+                    <form class="huy-don__form" method="post" action="{{ d.huy_action }}">
+                      <input type="hidden" name="quay_ve_loai" value="{{ d.quay_ve_loai }}">
+                      <input type="hidden" name="quay_ve_ngay" value="{{ d.quay_ve_ngay }}">
+                      <input type="hidden" name="quay_ve_q" value="{{ d.quay_ve_q }}">
+                      <input type="hidden" name="quay_ve_don" value="">
+                      <input class="o-nhap" name="ly_do" type="text" placeholder="Lý do hủy" required>
+                      <button class="nut nut--nguy-hiem nut--nho" type="submit"
+                              title="Hủy đơn" aria-label="Hủy đơn">Hủy đơn</button>
+                    </form>
+                  </details>
+                  {% endif %}
+                  {% if d.co_the_sao_chep %}
+                  <form method="post" action="{{ d.sao_chep_action }}"
+                        data-xac-nhan="Tạo đơn phát sinh mới từ đơn {{ d.so_don }}?">
+                    <input type="hidden" name="quay_ve_loai" value="{{ d.quay_ve_loai }}">
+                    <input type="hidden" name="quay_ve_ngay" value="{{ d.quay_ve_ngay }}">
+                    <input type="hidden" name="quay_ve_q" value="{{ d.quay_ve_q }}">
+                    <input type="hidden" name="quay_ve_don" value="">
+                    <button class="nut nut--vien nut--icon nut--nho" type="submit"
+                            title="Tạo đơn phát sinh" aria-label="Tạo đơn phát sinh">
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-chep"></use></svg>
+                    </button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="application/json" id="du-lieu-danh-muc">{{ json_danh_muc|safe }}</script>
+  <script src="/app/don-hang.js" defer></script>
+</body>
+</html>

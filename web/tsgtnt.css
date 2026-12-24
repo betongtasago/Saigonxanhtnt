@@ -1,0 +1,36 @@
+/* Bổ sung nhỏ cho bản Rust — dùng chung giao diện gốc của webapp */
+
+/* Nút form trong bảng không làm vỡ dòng */
+.nut-hang form { display: inline-flex; }
+
+/* Hộp "Hủy đơn" trong bảng đơn hàng */
+.huy-don { display: inline-block; position: relative; }
+.huy-don > summary { list-style: none; }
+.huy-don > summary::-webkit-details-marker { display: none; }
+.huy-don__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.huy-don__form .o-nhap { min-width: 170px; }
+
+/* Ô vẽ chữ ký trên form cấp hàng */
+.chu-ky-canvas {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: 120px;
+  margin-top: 8px;
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  background: #fff;
+  touch-action: none;
+  cursor: crosshair;
+}
+.chu-ky-nut { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.chu-ky-da-cai button { margin-left: 8px; }
+
+/* Nút đăng xuất trên thanh trên (form bọc nút) */
+.thanh-tren__dang-xuat { display: inline-flex; }

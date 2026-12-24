@@ -1,0 +1,21 @@
+<header class="thanh-tren">
+  <div class="thanh-tren__thuong-hieu">
+    <a class="thanh-tren__logo-lien-ket" href="/don-hang" title="Về trang chủ">
+      <img class="thanh-tren__logo" src="{{ logo }}" alt="TSG-TNT">
+    </a>
+    <div class="thanh-tren__ten">
+      <span class="thanh-tren__ten-chinh">{{ tieu_de }}</span>
+      <small>{{ nguoi_dung.ho_ten }} · {{ nguoi_dung.ten_vai_tro }}</small>
+    </div>
+  </div>
+  <nav class="menu" aria-label="Điều hướng chính">
+    {% for muc in menu %}
+    <a href="{{ muc.href }}" data-trang="{{ muc.href }}"{% if muc.dang_o %} class="dang-o"{% endif %}>{{ muc.nhan }}</a>
+    {% endfor %}
+  </nav>
+  <form method="post" action="/dang-xuat" class="thanh-tren__dang-xuat">
+    <button class="nut nut--vien nut--icon thanh-tren__thoat" type="submit" title="Đăng xuất" aria-label="Đăng xuất">
+      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dang-xuat"></use></svg>
+    </button>
+  </form>
+</header>

@@ -1,0 +1,154 @@
+// =====================================================================
+// src/main.rs
+// TSGTNT — bản Rust (Axum + Askama) của webapp cấp hàng bê tông.
+//
+// Chạy:  cargo run          (hoặc chạy bản đã biên dịch / trong Docker)
+// Mở:    http://localhost:8080
+//
+// Biến môi trường (đều có mặc định giống js/config.js):
+//   SUPABASE_URL, SUPABASE_ANON_KEY, TEN_CONG_TY, KY_HIEU_PHIEU,
+//   LOGO_PHIEU, MA_MAY_MAC_DINH, PORT
+// =====================================================================
+
+mod auth;
+mod config;
+mod format;
+mod handlers;
+mod ma_mac;
+mod repo;
+mod session;
+mod supabase;
+
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::http::{header, HeaderValue, StatusCode, Uri};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::Router;
+
+use crate::config::Config;
+use crate::handlers::AppState;
+use crate::session::KhoPhien;
+use crate::supabase::Supabase;
+
+fn loai_noi_dung(duong_dan: &str) -> &'static str {
+    let duoi = duong_dan
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_lowercase();
+    match duoi.as_str() {
+        "html" => "text/html; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "webmanifest" => "application/manifest+json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "woff2" => "font/woff2",
+        "sql" | "md" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+fn phan_hoi_tinh(du_lieu: Vec<u8>, loai: &'static str) -> Response {
+    let mut resp = Response::new(Body::from(du_lieu));
+    resp.headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static(loai));
+    resp.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    resp
+}
+
+/// Phục vụ tệp tĩnh dùng lại của bản JS: /css/*, /assets/* và /app/* (JS mới).
+async fn phuc_vu_tinh(uri: Uri) -> Response {
+    let duong = uri.path();
+    let (tien_to, thu_muc) = if duong.starts_with("/css/") {
+        ("/css/", "css")
+    } else if duong.starts_with("/assets/") {
+        ("/assets/", "assets")
+    } else if duong.starts_with("/app/") {
+        ("/app/", "web")
+    } else {
+        return (
+            StatusCode::NOT_FOUND,
+            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+            "<!DOCTYPE html><html lang=\"vi\"><meta charset=\"utf-8\"><body style=\"font-family:sans-serif;padding:40px;max-width:600px;margin:auto\"><h1>Không tìm thấy trang</h1><p><a href=\"/\">Về trang đăng nhập</a></p></body></html>",
+        )
+            .into_response();
+    };
+
+    let tuong_doi = &duong[tien_to.len()..];
+    if tuong_doi.is_empty()
+        || tuong_doi.contains("..")
+        || tuong_doi.contains('\\')
+        || tuong_doi.starts_with('/')
+    {
+        return (StatusCode::NOT_FOUND, "Không tìm thấy trang").into_response();
+    }
+    let ten_file = match format::giai_ma_url(tuong_doi) {
+        Some(s) => s,
+        None => return (StatusCode::BAD_REQUEST, "Đường dẫn không hợp lệ").into_response(),
+    };
+    let day_du = std::path::Path::new(thu_muc).join(&ten_file);
+    match tokio::fs::read(&day_du).await {
+        Ok(du_lieu) => phan_hoi_tinh(du_lieu, loai_noi_dung(&ten_file)),
+        Err(_) => (StatusCode::NOT_FOUND, "Không tìm thấy trang").into_response(),
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let cfg = Arc::new(Config::tu_moi_truong());
+    let sb = Arc::new(Supabase::new(cfg.clone()));
+    let state: handlers::St = Arc::new(AppState {
+        cfg: cfg.clone(),
+        sb,
+        kho_phien: Arc::new(KhoPhien::new()),
+    });
+
+    let app = Router::new()
+        .route("/", get(handlers::auth_pages::trang_dang_nhap))
+        .route("/dang-nhap", post(handlers::auth_pages::xu_ly_dang_nhap))
+        .route("/dang-xuat", post(handlers::auth_pages::dang_xuat))
+        .route("/don-hang", get(handlers::orders::trang_don_hang))
+        .route("/don-hang/tao", post(handlers::orders::xu_ly_tao_don))
+        .route("/don-hang/:id/sua", post(handlers::orders::xu_ly_sua_don))
+        .route("/don-hang/:id/huy", post(handlers::orders::xu_ly_huy_don))
+        .route(
+            "/don-hang/:id/sao-chep",
+            post(handlers::orders::xu_ly_sao_chep),
+        )
+        .route(
+            "/don-hang/:id/phieu",
+            post(handlers::orders::xu_ly_tao_phieu),
+        )
+        .route("/phieu/:id/sua", post(handlers::orders::xu_ly_sua_phieu))
+        .route("/phieu/:id/xoa", post(handlers::orders::xu_ly_xoa_phieu))
+        .route("/in-phieu", get(handlers::print::trang_in_phieu))
+        .fallback(phuc_vu_tinh)
+        .with_state(state);
+
+    let dia_chi = format!("0.0.0.0:{}", cfg.port);
+    let listener = match tokio::net::TcpListener::bind(&dia_chi).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("Không mở được cổng {dia_chi}: {e}");
+            std::process::exit(1);
+        }
+    };
+    println!();
+    println!("  Webapp cấp hàng bê tông TSGTNT (bản Rust) đang chạy");
+    println!();
+    println!("  Mở trình duyệt và vào:  http://localhost:{}", cfg.port);
+    println!();
+
+    if let Err(e) = axum::serve(listener, app).await {
+        eprintln!("Máy chủ dừng bất thường: {e}");
+        std::process::exit(1);
+    }
+}

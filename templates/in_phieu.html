@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>{{ tieu_de }}</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/in-phieu.css">
+  <meta name="theme-color" content="#155e8c">
+  <link rel="stylesheet" href="/css/pro.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TSGTNT">
+</head>
+<body class="trang-in">
+
+  <!-- ============================================================
+       THANH CÔNG CỤ — chỉ hiện trên màn hình, không in
+       ============================================================ -->
+  <div class="thanh-cong-cu">
+    <a class="nut nut--vien nut--icon" href="/don-hang" title="Về trang đơn hàng" aria-label="Về trang đơn hàng">
+      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-quay-lai"></use></svg>
+    </a>
+    {% if co_phieu %}
+    <div class="hang-nut">
+      <button class="nut nut--chinh nut--icon" type="button" id="nut-in" title="In phiếu" aria-label="In phiếu">
+        <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-in"></use></svg>
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+  {% match loi %}
+  {% when Some with (tb) %}
+  <div class="hop-loi" id="thong-bao">{{ tb }}</div>
+  {% when None %}
+  {% endmatch %}
+
+  {% if co_phieu %}
+  <!-- ============================================================
+       TỜ PHIẾU — theo mẫu giấy của công ty
+       ============================================================ -->
+  <main class="to-in" id="to-in">
+
+    <!-- ---------- Đầu phiếu ---------- -->
+    <div class="dau-phieu">
+      <div class="dau-phieu__logo">
+        <img id="logo" src="{{ logo }}" alt="TSG-TNT">
+      </div>
+
+      <div class="dau-phieu__giua">
+        <div class="dau-phieu__cong-ty" id="ten-cong-ty">{{ ten_cong_ty }}</div>
+        <div class="dau-phieu__loai">PHIẾU GIAO NHẬN BÊ TÔNG</div>
+      </div>
+
+      <div class="dau-phieu__so">
+        <div class="dong-so"><span class="dong-so__nhan">Ký Hiệu:</span><span class="dong-so__gia-tri" id="ky-hieu">{{ ky_hieu }}</span></div>
+        <div class="dong-so"><span class="dong-so__nhan">Ngày:</span><span class="dong-so__gia-tri" id="ngay-lap">{{ ngay_lap }}</span></div>
+        <div class="dong-so"><span class="dong-so__nhan">Trang:</span><span class="dong-so__gia-tri" id="so-trang">{{ so_trang }}</span></div>
+        <div class="dong-so"><span class="dong-so__nhan">Số:</span><span class="dong-so__gia-tri" id="so-phieu">{{ so_phieu }}</span></div>
+      </div>
+    </div>
+
+    <!-- ---------- 1. Khách hàng và công trình ---------- -->
+    <div class="khoi-thong-tin">
+      <div class="dong-tt">
+        <span class="dong-tt__nhan">Khách Hàng</span>
+        <span class="dong-tt__ngan">:</span>
+        <span class="dong-tt__gia-tri" id="khach-hang">{{ khach_hang }}</span>
+      </div>
+      <div class="dong-tt">
+        <span class="dong-tt__nhan">Công Trình</span>
+        <span class="dong-tt__ngan">:</span>
+        <span class="dong-tt__gia-tri" id="cong-trinh">{{ cong_trinh }}</span>
+      </div>
+      <div class="dong-tt">
+        <span class="dong-tt__nhan">Địa Điểm</span>
+        <span class="dong-tt__ngan">:</span>
+        <span class="dong-tt__gia-tri" id="dia-diem">{{ dia_diem }}</span>
+      </div>
+      <div class="dong-tt">
+        <span class="dong-tt__nhan">Hạng Mục</span>
+        <span class="dong-tt__ngan">:</span>
+        <span class="dong-tt__gia-tri" id="hang-muc">{{ hang_muc }}</span>
+      </div>
+      <div class="dong-tt">
+        <span class="dong-tt__nhan">Ngày Giao Bê Tông</span>
+        <span class="dong-tt__ngan">:</span>
+        <span class="dong-tt__gia-tri" id="ngay-giao">{{ ngay_giao }}</span>
+      </div>
+    </div>
+
+    <!-- ---------- 2. Hàng hóa ---------- -->
+    <table class="bang-in bang-hang">
+      <colgroup>
+        <col class="cot-ma">
+        <col>
+        <col class="cot-dv">
+        <col class="cot-sut">
+        <col class="cot-luong">
+        <col class="cot-cong">
+        <col class="cot-gc">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Mã Mác</th>
+          <th>Mác Bê Tông</th>
+          <th>Đơn Vị</th>
+          <th>Độ Sụt</th>
+          <th>Lượng Xuất</th>
+          <th>Cộng Dồn</th>
+          <th>G.Chú</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="dong-hang">
+          <td class="giua" id="ma-mac">{{ ma_mac }}</td>
+          <td class="giua" id="ten-mac">{{ ten_mac }}</td>
+          <td class="giua" id="don-vi">{{ don_vi }}</td>
+          <td class="giua" id="do-sut">{{ do_sut }}</td>
+          <td class="giua" id="luong-xuat">{{ luong_xuat }}</td>
+          <td class="giua" id="cong-don">{{ cong_don }}</td>
+          <td class="giua" id="ghi-chu">{{ ghi_chu }}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr class="dong-tong">
+          <td class="giua" colspan="4">TỔNG CỘNG</td>
+          <td class="giua" id="tong-luong-xuat">{{ luong_xuat }}</td>
+          <td class="giua" id="tong-cong-don">{{ cong_don }}</td>
+          <td class="giua"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- ---------- 3. Vận chuyển ---------- -->
+    <table class="bang-in bang-vc">
+      <colgroup>
+        <col class="cot-vc1">
+        <col class="cot-vc2">
+        <col class="cot-vc3">
+      </colgroup>
+      <tbody>
+        <tr>
+          <td><span class="nhan-vc">Tên Tài Xế:</span> <span id="tai-xe">{{ tai_xe }}</span></td>
+          <td><span class="nhan-vc">Số Xe:</span> <span id="so-xe">{{ so_xe }}</span></td>
+          <td><span class="nhan-vc">Niêm Chì:</span> <span id="niem-chi">{{ niem_chi }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="nhan-vc">Giờ Khởi Hành:</span> <span id="gio-khoi-hanh">{{ gio_khoi_hanh }}</span></td>
+          <td><span class="nhan-vc">Giờ Đến:</span> <span id="gio-den">{{ gio_den }}</span></td>
+          <td class="o-trong" rowspan="2"></td>
+        </tr>
+        <tr>
+          <td><span class="nhan-vc">Thời Điểm Xả Bơm:</span> <span id="gio-xa-bom">{{ gio_xa_bom }}</span></td>
+          <td><span class="nhan-vc">Thời Điểm Chấm Dứt:</span> <span id="gio-cham-dut">{{ gio_cham_dut }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- ---------- Ghi chú hủy phiếu ---------- -->
+    {% if da_huy %}
+    <div class="khu-huy" id="khu-huy">
+      <strong>Phiếu này đã hủy.</strong>
+      Lý do: <span id="ly-do-huy">{{ ly_do_huy }}</span>
+    </div>
+    {% endif %}
+
+    <!-- ---------- 4. Chữ ký ---------- -->
+    <div class="khu-ky">
+      <div class="o-ky">
+        <div class="o-ky__chuc-danh">NGƯỜI ĐIỀU HÀNH</div>
+        <div class="o-ky__goi-y">(Ký, ghi rõ họ tên)</div>
+        <div class="o-ky__anh" id="o-chu-ky">
+          {% match chu_ky %}
+          {% when Some with (anh) %}
+          <img id="chu-ky" src="{{ anh }}" alt="Chữ ký người điều hành">
+          {% when None %}
+          <img id="chu-ky" alt="Chữ ký người điều hành" hidden>
+          {% endmatch %}
+        </div>
+      </div>
+
+      <div class="o-ky">
+        <div class="o-ky__chuc-danh">ĐẠI DIỆN BÊN GIAO</div>
+        <div class="o-ky__goi-y">(Ký, ghi rõ họ tên)</div>
+        <div class="o-ky__trong"></div>
+      </div>
+
+      <div class="o-ky">
+        <div class="o-ky__chuc-danh">ĐẠI DIỆN BÊN NHẬN</div>
+        <div class="o-ky__goi-y">(Ký, ghi rõ họ tên)</div>
+        <div class="o-ky__trong"></div>
+      </div>
+    </div>
+
+    <!-- Dấu ĐÃ HỦY in mờ chéo tờ phiếu -->
+    {% if da_huy %}
+    <div class="dau-huy" id="dau-huy">ĐÃ HỦY</div>
+    {% endif %}
+  </main>
+  {% endif %}
+
+  <script src="/app/in-phieu.js" defer></script>
+</body>
+</html>

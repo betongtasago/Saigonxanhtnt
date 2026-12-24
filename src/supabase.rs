@@ -271,6 +271,34 @@ impl Supabase {
             .unwrap_or(Value::Null))
     }
 
+    /// Chèn hoặc gộp dòng theo khóa unique (PostgREST upsert):
+    /// POST kèm `on_conflict` và Prefer resolution=merge-duplicates.
+    pub async fn upsert(
+        &self,
+        token: &str,
+        bang: &str,
+        truy_van: &[(&str, String)],
+        du_lieu: &Value,
+    ) -> Result<Value, ApiError> {
+        let duong = format!("/rest/v1/{bang}");
+        let resp = self
+            .yeu_cau_rest(reqwest::Method::POST, token, &duong)
+            .query(truy_van)
+            .header("Content-Type", "application/json")
+            .header("Prefer", "resolution=merge-duplicates,return=representation")
+            .json(du_lieu)
+            .send()
+            .await
+            .map_err(loi_mang)?;
+        if !resp.status().is_success() {
+            return Err(Self::doc_loi(resp).await);
+        }
+        let v: Value = resp.json().await.map_err(loi_mang)?;
+        Ok(v.as_array()
+            .and_then(|a| a.first().cloned())
+            .unwrap_or(Value::Null))
+    }
+
     pub async fn update(
         &self,
         token: &str,

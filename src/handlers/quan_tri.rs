@@ -13,13 +13,16 @@
 use std::collections::{HashMap, HashSet};
 
 use askama::Template;
+use axum::body::Body;
 use axum::extract::{Form, Path, Query, State};
+use axum::Json;
 use axum::http::{header, HeaderMap, HeaderValue};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::auth::{quyen_cua, ten_vai_tro};
+use crate::cham_cong;
 use crate::format::*;
 use crate::handlers::*;
 use crate::quan_tri as logic;
@@ -155,6 +158,39 @@ pub struct KiemTraDbView {
     pub nhom_file: Vec<NhomFileView>,
 }
 
+#[derive(Clone)]
+pub struct CcNgayView {
+    pub nhan: String,
+    pub thu: String,
+    pub la_cn: bool,
+}
+
+#[derive(Clone)]
+pub struct CcOCellView {
+    pub ngay: u32,
+    pub trang_thai: String,
+    pub ky: String,
+    pub lop: String,
+    pub title: String,
+    pub aria: String,
+}
+
+#[derive(Clone)]
+pub struct CcDongView {
+    pub stt: usize,
+    pub tai_xe_id: String,
+    pub ho_ten: String,
+    pub o_ngay: Vec<CcOCellView>,
+    pub tc: String,
+    pub ghi_chu: String,
+}
+
+#[derive(Clone)]
+pub struct CcTongNgayView {
+    pub ngay: u32,
+    pub so: String,
+}
+
 #[derive(Template)]
 #[template(path = "quan_tri.html")]
 pub struct QuanTriTemplate {
@@ -168,6 +204,7 @@ pub struct QuanTriTemplate {
     pub ds_tab: Vec<TabView>,
     pub la_tai_khoan: bool,
     pub la_danh_muc: bool,
+    pub la_cham_cong: bool,
     pub la_may: bool,
     pub la_chu_ky: bool,
     pub la_nhat_ky: bool,
@@ -194,6 +231,21 @@ pub struct QuanTriTemplate {
     pub dong_trong_text: String,
     pub href_them_dm: String,
     pub form_dm: Option<FormDmView>,
+    // Chấm công
+    pub cc_thang: String,
+    pub cc_so_ngay: usize,
+    pub cc_dong_thang: String,
+    pub cc_ngay: Vec<CcNgayView>,
+    pub cc_dong: Vec<CcDongView>,
+    pub cc_co_dong: bool,
+    pub cc_dong_trong: String,
+    pub cc_tong_ngay: Vec<CcTongNgayView>,
+    pub cc_tong_tc: String,
+    pub cc_tom_tat: String,
+    pub cc_href_truoc: String,
+    pub cc_href_sau: String,
+    pub cc_href_xuat_excel: String,
+    pub cc_co_quyen_sua: bool,
     // Máy cấp hàng
     pub ma_may: String,
     pub co_canh_bao: bool,
@@ -218,8 +270,27 @@ pub struct QuanTriQuery {
     pub sua: Option<String>,
     pub mk: Option<String>,
     pub hien_ngung: Option<String>,
+    pub thang: Option<String>,
     pub tb: Option<String>,
     pub kieu_tb: Option<String>,
+}
+
+#[derive(Deserialize, Default, Debug)]
+pub struct YeuCauLuuChamCong {
+    #[serde(default)]
+    pub thang: String,
+    #[serde(default)]
+    pub dong: Vec<DongLuuChamCong>,
+}
+
+#[derive(Deserialize, Default, Debug)]
+pub struct DongLuuChamCong {
+    #[serde(default)]
+    pub tai_xe_id: String,
+    #[serde(default)]
+    pub days: Vec<Option<String>>,
+    #[serde(default)]
+    pub ghi_chu: Option<String>,
 }
 
 #[derive(Deserialize, Default, Debug)]
@@ -784,11 +855,28 @@ fn tab_hop_le(tab: &str, q: &crate::auth::Quyen) -> bool {
     match tab {
         "tai-khoan" => q.quan_ly_tai_khoan,
         "danh-muc" => q.quan_ly_danh_muc,
+        "cham-cong" => q.quan_ly_danh_muc || q.quan_ly_tai_khoan,
         "may" => q.quan_ly_tai_khoan,
         "chu-ky" => q.tao_phieu,
         "nhat-ky" => q.quan_ly_tai_khoan && q.xem_nhat_ky,
         "cai-dat" => q.quan_ly_tai_khoan,
         _ => false,
+    }
+}
+
+fn duong_dan_cham_cong(thang: &str) -> String {
+    format!(
+        "/quan-tri?tab=cham-cong&thang={}",
+        ma_hoa_url(thang.trim())
+    )
+}
+
+fn thang_chon(q: &QuanTriQuery) -> String {
+    let t = q.thang.as_deref().unwrap_or("").trim();
+    if cham_cong::thang_hop_le(t) {
+        t.to_string()
+    } else {
+        cham_cong::thang_nay_vn()
     }
 }
 
@@ -820,6 +908,7 @@ pub async fn trang_quan_tri(
     if quyen.quan_ly_danh_muc {
         ds_tab.push(tab_view("danh-muc", "Danh mục"));
     }
+    ds_tab.push(tab_view("cham-cong", "Chấm công"));
     if quyen.quan_ly_tai_khoan {
         ds_tab.push(tab_view("may", "Máy cấp hàng"));
     }
@@ -857,6 +946,7 @@ pub async fn trang_quan_tri(
         ds_tab,
         la_tai_khoan: false,
         la_danh_muc: false,
+        la_cham_cong: false,
         la_may: false,
         la_chu_ky: false,
         la_nhat_ky: false,
@@ -881,6 +971,20 @@ pub async fn trang_quan_tri(
         dong_trong_text: "Chưa có mục nào.".to_string(),
         href_them_dm: String::new(),
         form_dm: None,
+        cc_thang: String::new(),
+        cc_so_ngay: 0,
+        cc_dong_thang: String::new(),
+        cc_ngay: Vec::new(),
+        cc_dong: Vec::new(),
+        cc_co_dong: false,
+        cc_dong_trong: String::new(),
+        cc_tong_ngay: Vec::new(),
+        cc_tong_tc: String::new(),
+        cc_tom_tat: String::new(),
+        cc_href_truoc: String::new(),
+        cc_href_sau: String::new(),
+        cc_href_xuat_excel: String::new(),
+        cc_co_quyen_sua: false,
         ma_may: String::new(),
         co_canh_bao: false,
         canh_bao_ma_may: String::new(),
@@ -1292,6 +1396,47 @@ pub async fn trang_quan_tri(
                 );
             }
         }
+        "cham-cong" => {
+            tpl.la_cham_cong = true;
+            let thang = thang_chon(&q);
+            tpl.cc_thang = thang.clone();
+            tpl.cc_href_truoc = duong_dan_cham_cong(&cham_cong::doi_thang(&thang, -1));
+            tpl.cc_href_sau = duong_dan_cham_cong(&cham_cong::doi_thang(&thang, 1));
+            tpl.cc_href_xuat_excel = format!(
+                "/quan-tri/cham-cong/xuat-excel?thang={}",
+                ma_hoa_url(&thang)
+            );
+            tpl.cc_co_quyen_sua = quyen.quan_ly_danh_muc;
+            tpl.cc_so_ngay = cham_cong::so_ngay_trong_thang(&thang);
+            tpl.cc_dong_thang = cham_cong::tieu_de_thang(&thang);
+            match tai_bang_cham_cong(&st, &phien.access_token, &thang).await {
+                Ok(b) => {
+                    tpl.cc_so_ngay = b.so_ngay;
+                    tpl.cc_dong_thang = cham_cong::tieu_de_thang(&b.thang);
+                    tpl.cc_ngay = b.ngay;
+                    tpl.cc_dong = b.dong;
+                    tpl.cc_co_dong = !tpl.cc_dong.is_empty();
+                    tpl.cc_dong_trong = "Chưa có tài xế nào trong danh mục.".to_string();
+                    tpl.cc_tong_ngay = b.tong_ngay;
+                    tpl.cc_tong_tc = b.tong_tc.to_string();
+                    tpl.cc_tom_tat = cham_cong::mo_ta_tom_tat(
+                        &b.thang,
+                        b.so_ngay,
+                        b.da_cham,
+                        b.so_tai_xe,
+                        false,
+                    );
+                }
+                Err(loi) => {
+                    tpl.thong_bao = Some(ThongBaoView {
+                        noi_dung: format!("Không tải được bảng chấm công: {loi}"),
+                        loai: "loi".to_string(),
+                    });
+                    tpl.cc_dong_trong = "Không tải được dữ liệu chấm công.".to_string();
+                    tpl.cc_tom_tat = String::new();
+                }
+            }
+        }
         "may" => {
             tpl.la_may = true;
             let ma_hien_tai = ma_may_cua(&headers, &st.cfg);
@@ -1426,6 +1571,138 @@ fn hsl_ten(ho_ten: &str, email: &str) -> String {
         return t.to_string();
     }
     email.trim().to_string()
+}
+
+// =====================================================================
+// CHẤM CÔNG: TẢI BẢNG THÁNG
+// =====================================================================
+
+struct BangChamCong {
+    thang: String,
+    so_ngay: usize,
+    ngay: Vec<CcNgayView>,
+    dong: Vec<CcDongView>,
+    tong_ngay: Vec<CcTongNgayView>,
+    tong_tc: usize,
+    da_cham: usize,
+    so_tai_xe: usize,
+}
+
+async fn tai_bang_cham_cong(
+    st: &St,
+    token: &str,
+    thang: &str,
+) -> Result<BangChamCong, String> {
+    let so_ngay = cham_cong::so_ngay_trong_thang(thang);
+    let mut ds_tx = repo::ds_tai_di_xe(&st.sb, token)
+        .await
+        .map_err(|e| e.hien_thi())?;
+    ds_tx.retain(|x| x.active != Some(false));
+    ds_tx.sort_by(|a, b| {
+        chuan_hoa_ten(&a.ho_ten)
+            .cmp(&chuan_hoa_ten(&b.ho_ten))
+            .then_with(|| a.ho_ten.cmp(&b.ho_ten))
+    });
+
+    let ds_cc = repo::ds_cham_cong_thang(&st.sb, token, thang)
+        .await
+        .map_err(|e| e.hien_thi())?;
+    let mut theo_id: HashMap<String, (Vec<Option<String>>, String)> = HashMap::new();
+    for row in ds_cc {
+        let days = cham_cong::days_tu_json(row.days.as_ref());
+        let ghi_chu = row.ghi_chu.unwrap_or_default();
+        theo_id.insert(row.tai_xe_id, (days, ghi_chu));
+    }
+
+    let mut ngay: Vec<CcNgayView> = Vec::with_capacity(so_ngay);
+    for d in 1..=so_ngay as u32 {
+        let thu = cham_cong::thu_trong_tuan(thang, d);
+        ngay.push(CcNgayView {
+            nhan: format!("{d:02}"),
+            la_cn: thu == "CN",
+            thu,
+        });
+    }
+
+    let mut dong: Vec<CcDongView> = Vec::new();
+    let mut tong_ngay: Vec<usize> = vec![0; so_ngay];
+    let mut tong_tc = 0usize;
+    let mut da_cham = 0usize;
+    for (i, tx) in ds_tx.iter().enumerate() {
+        let (days, ghi_chu) = theo_id
+            .get(&tx.id)
+            .cloned()
+            .unwrap_or_else(|| (Vec::new(), String::new()));
+        let ho_ten = tx.ho_ten.clone();
+        let mut o_ngay: Vec<CcOCellView> = Vec::with_capacity(so_ngay);
+        let mut co_tich = false;
+        for ngay_idx in 0..so_ngay {
+            let tt = days
+                .get(ngay_idx)
+                .and_then(|x| x.clone())
+                .unwrap_or_default();
+            if !tt.is_empty() {
+                co_tich = true;
+            }
+            let ky = if tt.is_empty() {
+                String::new()
+            } else {
+                cham_cong::ky_hieu(&tt).to_string()
+            };
+            let lop = if tt.is_empty() {
+                String::new()
+            } else {
+                format!(" {}", cham_cong::lop_trang_thai(&tt))
+            };
+            let nhan = if tt.is_empty() {
+                "chưa tích"
+            } else {
+                cham_cong::nhan_trang_thai(&tt)
+            };
+            if cham_cong::tinh_vao_tong_cong(&tt) {
+                tong_ngay[ngay_idx] += 1;
+            }
+            o_ngay.push(CcOCellView {
+                ngay: (ngay_idx + 1) as u32,
+                trang_thai: tt,
+                ky,
+                lop,
+                title: format!("Ngày {}: {}", ngay_idx + 1, nhan),
+                aria: format!("{}, ngày {}: {}", ho_ten, ngay_idx + 1, nhan),
+            });
+        }
+        if co_tich {
+            da_cham += 1;
+        }
+        let tc = cham_cong::dem_tc(&days);
+        tong_tc += tc;
+        dong.push(CcDongView {
+            stt: i + 1,
+            tai_xe_id: tx.id.clone(),
+            ho_ten,
+            o_ngay,
+            tc: tc.to_string(),
+            ghi_chu,
+        });
+    }
+
+    let ds_tong: Vec<CcTongNgayView> = (0..so_ngay)
+        .map(|i| CcTongNgayView {
+            ngay: (i + 1) as u32,
+            so: tong_ngay[i].to_string(),
+        })
+        .collect();
+    let so_tai_xe = ds_tx.len();
+    Ok(BangChamCong {
+        thang: thang.to_string(),
+        so_ngay,
+        ngay,
+        dong,
+        tong_ngay: ds_tong,
+        tong_tc,
+        da_cham,
+        so_tai_xe,
+    })
 }
 
 fn lay_cookie_hop_le(headers: &HeaderMap) -> bool {
@@ -2332,4 +2609,165 @@ pub async fn xu_ly_xoa_dong_nhat_ky(
             ve_nhat_ky((tb.as_str(), "loi"))
         }
     }
+}
+
+
+
+// =====================================================================
+// CHẤM CÔNG: LƯU THÁNG (JSON) VÀ XUẤT EXCEL
+// =====================================================================
+
+pub async fn luu_cham_cong_api(
+    State(st): State<St>,
+    headers: HeaderMap,
+    Json(yeu_cau): Json<YeuCauLuuChamCong>,
+) -> Response {
+    let phien = match xac_thuc(&st, &headers, "/quan-tri").await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    let quyen = quyen_cua(&phien.vai_tro);
+    if !quyen.quan_ly_danh_muc {
+        return Json(json!({ "ok": false, "loi": "Bạn không có quyền sửa chấm công." }))
+            .into_response();
+    }
+    let thang = yeu_cau.thang.trim().to_string();
+    if !cham_cong::thang_hop_le(&thang) {
+        return Json(json!({ "ok": false, "loi": "Tháng không đúng định dạng YYYY-MM." }))
+            .into_response();
+    }
+    let so_ngay = cham_cong::so_ngay_trong_thang(&thang);
+    let sua_luc = chrono::Utc::now().to_rfc3339();
+
+    let mut ds_viec: Vec<(String, Value)> = Vec::new();
+    for d in &yeu_cau.dong {
+        let tai_xe_id = d.tai_xe_id.trim().to_string();
+        if tai_xe_id.is_empty() {
+            return Json(json!({ "ok": false, "loi": "Thiếu tài xế." })).into_response();
+        }
+        if d.days.len() > so_ngay {
+            let loi = format!(
+                "Tháng {thang} chỉ có {so_ngay} ngày, không lưu được {} ngày.",
+                d.days.len()
+            );
+            return Json(json!({ "ok": false, "loi": loi })).into_response();
+        }
+        let sach = match cham_cong::chuan_hoa_days_luu(&d.days) {
+            Ok(v) => v,
+            Err(loi) => return Json(json!({ "ok": false, "loi": loi })).into_response(),
+        };
+        let ghi_chu = d.ghi_chu.as_deref().unwrap_or("").trim().to_string();
+        let ghi_chu_val = if ghi_chu.is_empty() {
+            Value::Null
+        } else {
+            json!(ghi_chu)
+        };
+        let du_lieu = json!({
+            "tai_xe_id": tai_xe_id.as_str(),
+            "thang": thang.as_str(),
+            "days": sach,
+            "sua_boi": phien.user_id.as_str(),
+            "sua_luc": sua_luc.as_str(),
+            "ghi_chu": ghi_chu_val,
+        });
+        ds_viec.push((tai_xe_id, du_lieu));
+    }
+
+    let mut ds_id: Vec<String> = Vec::new();
+    let mut handles = Vec::new();
+    for (id, du_lieu) in ds_viec {
+        ds_id.push(id);
+        let sb = st.sb.clone();
+        let token = phien.access_token.clone();
+        handles.push(tokio::spawn(async move {
+            repo::luu_cham_cong(&sb, &token, &du_lieu).await
+        }));
+    }
+    let mut da_luu = 0usize;
+    let mut ket_qua: Vec<Value> = Vec::new();
+    for (i, h) in handles.into_iter().enumerate() {
+        let id = ds_id[i].clone();
+        match h.await {
+            Ok(Ok(())) => {
+                da_luu += 1;
+                ket_qua.push(json!({ "tai_xe_id": id, "ok": true, "loi": "" }));
+            }
+            Ok(Err(e)) => {
+                ket_qua.push(json!({ "tai_xe_id": id, "ok": false, "loi": e.hien_thi() }));
+            }
+            Err(_) => {
+                ket_qua.push(json!({ "tai_xe_id": id, "ok": false, "loi": "Lỗi máy chủ khi lưu." }));
+            }
+        }
+    }
+    Json(json!({ "ok": true, "da_luu": da_luu, "ket_qua": ket_qua })).into_response()
+}
+
+pub async fn xuat_excel_cham_cong(
+    State(st): State<St>,
+    headers: HeaderMap,
+    Query(q): Query<QuanTriQuery>,
+) -> Response {
+    let phien = match xac_thuc(&st, &headers, "/quan-tri").await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    let quyen = quyen_cua(&phien.vai_tro);
+    if !quyen.quan_ly_danh_muc && !quyen.quan_ly_tai_khoan {
+        let url = format!(
+            "/don-hang?tb={}&kieu_tb=canh-bao",
+            ma_hoa_url("Bạn không có quyền vào trang Quản trị.")
+        );
+        return chuyen_huong_tam(&url);
+    }
+    let thang = thang_chon(&q);
+    let bang = match tai_bang_cham_cong(&st, &phien.access_token, &thang).await {
+        Ok(b) => b,
+        Err(loi) => {
+            let tb = format!("Không xuất được bảng chấm công: {loi}");
+            let mut url = duong_dan_cham_cong(&thang);
+            url.push_str(&format!("&tb={}&kieu_tb=loi", ma_hoa_url(&tb)));
+            return chuyen_huong(&url);
+        }
+    };
+    let ds: Vec<cham_cong::DongExcel> = bang
+        .dong
+        .iter()
+        .map(|d| cham_cong::DongExcel {
+            ho_ten: d.ho_ten.clone(),
+            days: d
+                .o_ngay
+                .iter()
+                .map(|o| {
+                    if o.trang_thai.is_empty() {
+                        None
+                    } else {
+                        Some(o.trang_thai.clone())
+                    }
+                })
+                .collect(),
+            ghi_chu: d.ghi_chu.clone(),
+        })
+        .collect();
+    let bytes = match cham_cong::tao_excel_cham_cong(&st.cfg.ten_cong_ty, &thang, &ds) {
+        Ok(b) => b,
+        Err(e) => {
+            let tb = format!("Không xuất được file: {e}");
+            let mut url = duong_dan_cham_cong(&thang);
+            url.push_str(&format!("&tb={}&kieu_tb=loi", ma_hoa_url(&tb)));
+            return chuyen_huong(&url);
+        }
+    };
+    let ten_file = format!("bang-cham-cong-{thang}.xlsx");
+    let mut resp = Response::new(Body::from(bytes));
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+    );
+    if let Ok(v) = HeaderValue::from_str(&format!("attachment; filename=\"{ten_file}\"")) {
+        resp.headers_mut().insert(header::CONTENT_DISPOSITION, v);
+    }
+    resp
 }

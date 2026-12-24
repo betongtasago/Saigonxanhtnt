@@ -12,6 +12,7 @@
 
 mod auth;
 mod bao_cao;
+mod cham_cong;
 mod chuyen;
 mod config;
 mod format;
@@ -233,6 +234,14 @@ async fn main() {
         .route(
             "/quan-tri/ma-may",
             post(handlers::quan_tri::xu_ly_luu_ma_may),
+        )
+        .route(
+            "/quan-tri/cham-cong/luu",
+            post(handlers::quan_tri::luu_cham_cong_api),
+        )
+        .route(
+            "/quan-tri/cham-cong/xuat-excel",
+            get(handlers::quan_tri::xuat_excel_cham_cong),
         )
         .route(
             "/quan-tri/nhat-ky/:id/xoa",

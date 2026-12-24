@@ -391,6 +391,117 @@
     </section>
     {% endif %}
 
+    <!-- ================= TAB: CHẤM CÔNG THEO NGÀY ================= -->
+    {% if la_cham_cong %}
+    <section id="khu-cham-cong" role="tabpanel">
+      <form id="form-cham-cong-thang" method="get" action="/quan-tri" hidden>
+        <input type="hidden" name="tab" value="cham-cong">
+      </form>
+      <div class="the">
+        <div class="the__dau">
+          <h2>Chấm công theo tháng</h2>
+
+          <div class="cc-nhom-thang">
+            <label class="cc-nhom-thang__nhan" for="cham-cong-thang">Tháng</label>
+
+            <div class="cc-nhom-thang__hang">
+              <a class="nut nut--vien nut--icon" id="nut-thang-truoc" href="{{ cc_href_truoc }}"
+                 title="Tháng trước" aria-label="Tháng trước">
+                <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-quay-lai"></use></svg>
+              </a>
+
+              <input class="o-nhap o-nhap--thang cc-nhom-thang__o" id="cham-cong-thang"
+                     name="thang" type="month" form="form-cham-cong-thang" aria-label="Chọn tháng" value="{{ cc_thang }}">
+
+              <a class="nut nut--vien nut--icon" id="nut-thang-sau" href="{{ cc_href_sau }}"
+                 title="Tháng sau" aria-label="Tháng sau">
+                <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tai-lai"></use></svg>
+              </a>
+              <noscript><button class="nut nut--vien nut--nho" type="submit" form="form-cham-cong-thang">Xem</button></noscript>
+            </div>
+          </div>
+        </div>
+
+        <p class="cc-tom-tat" id="cham-cong-tom-tat" aria-live="polite">{{ cc_tom_tat }}</p>
+
+        <div id="cham-cong-noi-dung" class="mt-lon">
+          {% if cc_co_dong %}
+          <div class="the">
+            <div class="the__dau">
+              <div class="hang-nut">
+                <h2 class="mb-0">Bảng công</h2>
+                {% if cc_co_quyen_sua %}
+                <button class="nut nut--chinh" type="button" id="nut-luu-bang">Lưu tháng</button>
+                {% endif %}
+                <a class="nut nut--vien" id="nut-xuat-excel-cham-cong" href="{{ cc_href_xuat_excel }}">Xuất Excel</a>
+              </div>
+            </div>
+
+            <p class="chu-nho mb-0">Bấm vào ô để đổi: 1 → P → KP → T → VS → K → hết tích. Chuột phải (hoặc giữ lâu) để chọn thẳng. TC = tổng số ngày có mặt (1, T, VS đều tính; P, KP, K không tính).</p>
+
+            <div class="khung-bang khung-bang--cham-cong">
+              <table class="bang bang--cham-cong" id="bang-cham-cong" data-thang="{{ cc_thang }}" data-so-ngay="{{ cc_so_ngay }}">
+                <colgroup>
+                  <col style="width:30px">
+                  <col style="width:170px">
+                  {% for ng in cc_ngay %}<col>{% endfor %}
+                  <col style="width:36px">
+                  <col style="width:84px">
+                </colgroup>
+                <tr>
+                  <th class="cc-td cc-td--tieu-de" colspan="2" scope="row">{{ ten_cong_ty }}</th>
+                  <td class="cc-td cc-td--tieu-de cc-td--giua" colspan="{{ cc_so_ngay }}">BẢNG CHẤM CÔNG TÀI XẾ NHÀ MÁY TASAGO TNT</td>
+                  <td class="cc-td cc-td--tieu-de" colspan="2">Mã Hiệu</td>
+                </tr>
+                <tr>
+                  <td class="cc-td cc-td--tieu-de" colspan="2"></td>
+                  <td class="cc-td cc-td--tieu-de cc-td--giua" colspan="{{ cc_so_ngay }}">{{ cc_dong_thang }}</td>
+                  <td class="cc-td cc-td--tieu-de" colspan="2">Ngày Hiệu Lực</td>
+                </tr>
+                <tr>
+                  <th class="cc-td cc-th" rowspan="2" scope="col">Stt</th>
+                  <th class="cc-td cc-th" rowspan="2" scope="col">HỌ TÊN</th>
+                  {% for ng in cc_ngay %}
+                  <th class="cc-td cc-th cc-th--ngay" scope="col">{{ ng.nhan }}</th>
+                  {% endfor %}
+                  <th class="cc-td cc-th" rowspan="2" scope="col">TC</th>
+                  <th class="cc-td cc-th" rowspan="2" scope="col">Ghi chú</th>
+                </tr>
+                <tr>
+                  {% for ng in cc_ngay %}
+                  <th class="cc-td cc-th cc-th--thu{% if ng.la_cn %} cc-th--cn{% endif %}" scope="col">{{ ng.thu }}</th>
+                  {% endfor %}
+                </tr>
+                {% for d in cc_dong %}
+                <tr class="cc-dong-tai-xe" data-tai-xe="{{ d.tai_xe_id }}">
+                  <td class="cc-td">{{ d.stt }}</td>
+                  <td class="cc-td cc-td--ten">{{ d.ho_ten }}</td>
+                  {% for o in d.o_ngay %}
+                  <td class="cc-td cc-td--ngay{{ o.lop }}" data-tai-xe="{{ d.tai_xe_id }}" data-ngay="{{ o.ngay }}" data-trang-thai="{{ o.trang_thai }}" role="button" tabindex="0" title="{{ o.title }}" aria-label="{{ o.aria }}">{{ o.ky }}</td>
+                  {% endfor %}
+                  <td class="cc-td cc-td--so">{{ d.tc }}</td>
+                  <td class="cc-td cc-td--ghi"><input class="cc-ghi-chu" type="text" data-tai-xe="{{ d.tai_xe_id }}" value="{{ d.ghi_chu }}" autocomplete="off" placeholder="—" aria-label="Ghi chú của {{ d.ho_ten }}"></td>
+                </tr>
+                {% endfor %}
+                <tr class="cc-dong-tong">
+                  <td class="cc-td cc-td--nhan-tong" colspan="2">Tổng cộng</td>
+                  {% for t in cc_tong_ngay %}
+                  <td class="cc-td cc-td--so cc-td--so--ngay" data-ngay="{{ t.ngay }}">{{ t.so }}</td>
+                  {% endfor %}
+                  <td class="cc-td cc-td--so cc-td--so--tong">{{ cc_tong_tc }}</td>
+                  <td class="cc-td"></td>
+                </tr>
+              </table>
+            </div>
+          </div>
+          {% else %}
+          <p class="bang__trong">{{ cc_dong_trong }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
     <!-- ================= TAB: MÁY CẤP HÀNG ================= -->
     {% if la_may %}
     <section id="khu-may" role="tabpanel">

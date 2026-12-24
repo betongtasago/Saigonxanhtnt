@@ -1041,3 +1041,59 @@ pub async fn xoa_mem_don_hang(
         None => Ok(None),
     }
 }
+
+// ---------------------------------------------------------------------
+// CHẤM CÔNG THEO THÁNG
+// ---------------------------------------------------------------------
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct ChamCongThang {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub tai_xe_id: String,
+    #[serde(default)]
+    pub thang: String,
+    #[serde(default)]
+    pub days: Option<Value>,
+    #[serde(default)]
+    pub ghi_chu: Option<String>,
+    #[serde(default)]
+    pub sua_luc: Option<String>,
+}
+
+pub async fn ds_cham_cong_thang(
+    sb: &Supabase,
+    token: &str,
+    thang: &str,
+) -> Result<Vec<ChamCongThang>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "cham_cong_tai_xe",
+            &[
+                ("select", "*".to_string()),
+                ("thang", format!("eq.{thang}")),
+                ("order", "id.asc".to_string()),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}
+
+/// Lưu một dòng chấm công của tài xế trong tháng (upsert theo
+/// unique(tai_xe_id, thang) — bấm lưu nhiều lần vẫn một dòng).
+pub async fn luu_cham_cong(
+    sb: &Supabase,
+    token: &str,
+    du_lieu: &Value,
+) -> Result<(), ApiError> {
+    sb.upsert(
+        token,
+        "cham_cong_tai_xe",
+        &[("on_conflict", "tai_xe_id,thang".to_string())],
+        du_lieu,
+    )
+    .await
+    .map(|_| ())
+}

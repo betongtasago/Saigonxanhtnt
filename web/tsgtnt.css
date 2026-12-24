@@ -38,3 +38,6 @@
 /* Trang Dữ liệu chuyến: thanh nút chọn/xóa chuyến phía trên bảng */
 #thanh-xoa-chon { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 6px; }
 #thanh-xoa-chon [hidden] { display: none; }
+
+/* Dòng bảng bị ẩn khi lọc (thuộc tính hidden phải thắng kiểu display của bảng) */
+.bang tr[hidden] { display: none !important; }

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>{{ tieu_de }} · Cấp hàng bê tông TSG TNT</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/don-hang.css">
+  <link rel="stylesheet" href="/app/tsgtnt.css">
+  <meta name="theme-color" content="#155e8c">
+  <link rel="stylesheet" href="/css/pro.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TSGTNT">
+</head>
+<body>
+
+  {% include "partials/thanh_tren.html" %}
+
+  {% match thong_bao %}
+  {% when Some with (tb) %}
+  <div class="khung-thong-bao" role="status" aria-live="polite">
+    <div class="thong-bao thong-bao--{{ tb.loai }}">
+      <span class="thong-bao__noi-dung">{{ tb.noi_dung }}</span>
+      <button class="thong-bao__dong" type="button" aria-label="Đóng thông báo" onclick="this.parentElement.remove()">×</button>
+    </div>
+  </div>
+  {% when None %}
+  {% endmatch %}
+
+  <main class="noi-dung">
+
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Công ty</h1>
+      </div>
+      {% if co_quyen %}
+      <div class="hang-nut">
+        <a class="nut nut--chinh nut--icon" href="{{ href_them }}"
+           title="Thêm công ty" aria-label="Thêm công ty">
+          {% if form_mo %}
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+          {% else %}
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-them"></use></svg>
+          {% endif %}
+        </a>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if khong_du_quyen %}
+    <div class="hop-canh-bao mt" id="khong-du-quyen">
+      <strong>Vai trò của bạn không sửa được danh sách công ty.</strong>
+      Nhờ quản trị viên hoặc điều độ thêm tên công ty mới.
+    </div>
+    {% else %}
+
+    <section class="the" id="khu-danh-sach">
+      <div class="the__dau">
+        <h2>Danh sách công ty</h2>
+        <form class="hang-nut" id="form-loc-dm" method="get" action="/cong-ty">
+          <input class="o-nhap o-nhap--tim" id="dm-tim" name="q" type="search" value="{{ q }}"
+                 placeholder="Tìm tên, mã, điện thoại" aria-label="Tìm công ty">
+          <label class="hang-nut chu-nho" style="gap:6px; align-items:center;">
+            <input type="checkbox" id="dm-ngung" name="hien_ngung" value="1"{% if hien_ngung %} checked{% endif %}>
+            <span>Hiện công ty đã ngừng dùng</span>
+          </label>
+        </form>
+      </div>
+      <div class="khung-bang">
+        <table class="bang bang--card" id="bang-dm">
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Tên công ty</th>
+              <th>Địa chỉ</th>
+              <th>Điện thoại</th>
+              <th>Trạng thái</th>
+              <th class="phai">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if co_dong %}
+            {% for d in ds %}
+            <tr data-tim="{{ d.tim_khoa }}" data-ngung="{% if d.ngung %}1{% else %}0{% endif %}"{% if d.ngung %} style="opacity:0.6"{% endif %}>
+              <td data-label="Mã">{{ d.ma }}</td>
+              <td data-label="Tên công ty">{{ d.ten }}</td>
+              <td data-label="Địa chỉ">{{ d.dia_chi }}</td>
+              <td data-label="Điện thoại">{{ d.dien_thoai }}</td>
+              <td data-label="Trạng thái">
+                <span class="nhan-trang-thai {{ d.trang_thai_class }}">{{ d.trang_thai_text }}</span>
+              </td>
+              <td data-label="Thao tác" class="phai">
+                <div class="nut-hang" style="justify-content:flex-end;">
+                  <a class="nut nut--vien nut--icon nut--nho" href="{{ d.href_sua }}"
+                     title="Sửa" aria-label="Sửa">
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-sua"></use></svg>
+                  </a>
+                  <form method="post" action="{{ d.action_trang_thai }}">
+                    <input type="hidden" name="active" value="{{ d.active_moi }}">
+                    <button class="nut nut--vien nut--icon nut--nho" type="submit"
+                            title="{{ d.nhan_trang_thai }}" aria-label="{{ d.nhan_trang_thai }}"{% if d.co_xac_nhan %} data-xac-nhan="{{ d.xac_nhan }}"{% endif %}>
+                      <svg class="bieu-tuong" aria-hidden="true">{% if d.ngung %}<use href="/assets/icons.svg#ico-dung-lai"></use>{% else %}<use href="/assets/icons.svg#ico-ngung"></use>{% endif %}</svg>
+                    </button>
+                  </form>
+                  {% if la_quan_tri %}
+                  <form method="post" action="{{ d.action_xoa }}">
+                    <button class="nut nut--vien nut--icon nut--nho" type="submit"
+                            title="Xóa công ty" aria-label="Xóa công ty" data-xac-nhan="{{ d.xac_nhan_xoa }}">
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa"></use></svg>
+                    </button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+            <tr id="dong-loc-trong" hidden>
+              <td class="bang__trong" colspan="6">{{ dong_loc_text }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td class="bang__trong" colspan="6">{{ dong_trong_text }}</td>
+            </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {% match form %}
+    {% when Some with (f) %}
+    <section class="the" id="khu-form-danh-muc">
+      <div class="the__dau">
+        <h2 id="tieu-de-form-dm">{{ f.tieu_de }}</h2>
+        <a class="nut nut--vien nut--icon nut--nho" href="{{ href_dong_form }}"
+           title="Đóng" aria-label="Đóng">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+        </a>
+      </div>
+
+      <form id="form-dm" method="post" action="{{ f.action }}" novalidate>
+        <div class="luoi luoi--2">
+          <div class="truong">
+            <label class="nhan" for="ct-ma">Mã công ty</label>
+            <input class="o-nhap" id="ct-ma" name="ma" type="text" autocomplete="off" placeholder="KH001" value="{{ f.ma }}">
+          </div>
+          <div class="truong">
+            <label class="nhan" for="ct-ten">Tên công ty <span class="bat-buoc">*</span></label>
+            <input class="o-nhap" id="ct-ten" name="ten" type="text" autocomplete="off"
+                   placeholder="Công ty TNHH..." value="{{ f.ten }}" required>
+          </div>
+          <div class="truong">
+            <label class="nhan" for="ct-dia-chi">Địa chỉ</label>
+            <input class="o-nhap" id="ct-dia-chi" name="dia_chi" type="text" autocomplete="off"
+                   placeholder="Số nhà, đường, phường/xã, quận/huyện" value="{{ f.dia_chi }}">
+          </div>
+          <div class="truong">
+            <label class="nhan" for="ct-dien-thoai">Điện thoại</label>
+            <input class="o-nhap" id="ct-dien-thoai" name="dien_thoai" type="tel" autocomplete="off"
+                   placeholder="028..." value="{{ f.dien_thoai }}">
+          </div>
+        </div>
+
+        <div class="hang-nut mt">
+          <button class="nut nut--chinh nut--icon" type="submit" id="nut-luu-dm"
+                  title="Lưu" aria-label="Lưu">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-luu"></use></svg>
+          </button>
+          <a class="nut nut--vien nut--icon" href="{{ href_dong_form }}"
+             title="Hủy" aria-label="Hủy">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+          </a>
+        </div>
+      </form>
+    </section>
+    {% when None %}
+    {% endmatch %}
+
+    {% endif %}
+
+  </main>
+
+  {% include "partials/chan_trang.html" %}
+
+  <script src="/app/danh-muc.js" defer></script>
+</body>
+</html>

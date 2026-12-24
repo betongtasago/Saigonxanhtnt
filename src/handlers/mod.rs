@@ -7,6 +7,8 @@
 pub mod auth_pages;
 pub mod bao_cao;
 pub mod chuyen;
+pub mod cong_trinh;
+pub mod cong_ty;
 pub mod orders;
 pub mod print;
 
@@ -195,6 +197,20 @@ pub fn menu_theo_quyen(phien: &Phien, dang_o: &str) -> Vec<MenuItem> {
             nhan: "Dữ liệu chuyến".to_string(),
             href: "/du-lieu-chuyen".to_string(),
             dang_o: dang_o == "/du-lieu-chuyen",
+        });
+    }
+    // Công trình: mọi vai trò đăng nhập đều xem được (chỉ người quản lý
+    // danh mục mới thêm / sửa).
+    ds.push(MenuItem {
+        nhan: "Công trình".to_string(),
+        href: "/cong-trinh".to_string(),
+        dang_o: dang_o == "/cong-trinh",
+    });
+    if q.quan_ly_danh_muc {
+        ds.push(MenuItem {
+            nhan: "Công ty".to_string(),
+            href: "/cong-ty".to_string(),
+            dang_o: dang_o == "/cong-ty",
         });
     }
     // Báo cáo: mọi vai trò đăng nhập đều thấy trên menu (vai trò không

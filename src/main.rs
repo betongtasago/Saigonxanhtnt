@@ -157,6 +157,37 @@ async fn main() {
             "/du-lieu-chuyen/xoa",
             post(handlers::chuyen::xu_ly_xoa_chuyen),
         )
+        .route("/cong-ty", get(handlers::cong_ty::trang_cong_ty))
+        .route("/cong-ty/tao", post(handlers::cong_ty::xu_ly_tao_cong_ty))
+        .route(
+            "/cong-ty/:id/sua",
+            post(handlers::cong_ty::xu_ly_sua_cong_ty),
+        )
+        .route(
+            "/cong-ty/:id/trang-thai",
+            post(handlers::cong_ty::xu_ly_trang_thai_cong_ty),
+        )
+        .route(
+            "/cong-ty/:id/xoa",
+            post(handlers::cong_ty::xu_ly_xoa_cong_ty),
+        )
+        .route("/cong-trinh", get(handlers::cong_trinh::trang_cong_trinh))
+        .route(
+            "/cong-trinh/tao",
+            post(handlers::cong_trinh::xu_ly_tao_cong_trinh),
+        )
+        .route(
+            "/cong-trinh/:id/sua",
+            post(handlers::cong_trinh::xu_ly_sua_cong_trinh),
+        )
+        .route(
+            "/cong-trinh/:id/trang-thai",
+            post(handlers::cong_trinh::xu_ly_trang_thai_cong_trinh),
+        )
+        .route(
+            "/cong-trinh/:id/xoa",
+            post(handlers::cong_trinh::xu_ly_xoa_cong_trinh),
+        )
         .fallback(phuc_vu_tinh)
         .with_state(state);
 

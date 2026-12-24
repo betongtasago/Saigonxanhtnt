@@ -68,7 +68,13 @@ pub async fn doc_ho_so(
 pub struct KhachHang {
     pub id: String,
     #[serde(default)]
+    pub ma: String,
+    #[serde(default)]
     pub ten: String,
+    #[serde(default)]
+    pub dia_chi: String,
+    #[serde(default)]
+    pub dien_thoai: String,
     #[serde(default)]
     pub active: Option<bool>,
 }
@@ -76,6 +82,8 @@ pub struct KhachHang {
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct CongTrinh {
     pub id: String,
+    #[serde(default)]
+    pub ma: String,
     #[serde(default)]
     pub ten: String,
     #[serde(default)]
@@ -131,7 +139,7 @@ pub async fn ds_khach_hang(sb: &Supabase, token: &str) -> Result<Vec<KhachHang>,
             token,
             "khach_hang",
             &[
-                ("select", "id,ten,active".to_string()),
+                ("select", "id,ma,ten,dia_chi,dien_thoai,active".to_string()),
                 ("order", "ten.asc".to_string()),
             ],
         )
@@ -147,7 +155,7 @@ pub async fn ds_cong_trinh(sb: &Supabase, token: &str) -> Result<Vec<CongTrinh>,
             &[
                 (
                     "select",
-                    "id,ten,khach_hang_id,dia_diem,so_km,active".to_string(),
+                    "id,ma,ten,khach_hang_id,dia_diem,so_km,active".to_string(),
                 ),
                 ("order", "ten.asc".to_string()),
             ],
@@ -768,4 +776,45 @@ pub async fn ds_xe_chuyen(sb: &Supabase, token: &str) -> Result<Vec<XeChuyen>, A
         )
         .await?;
     tu_danh_sach(rows)
+}
+
+
+// ---------------------------------------------------------------------
+// GHI DANH MỤC (dùng chung: thêm / sửa / xóa một dòng)
+// ---------------------------------------------------------------------
+
+pub async fn them_bang(
+    sb: &Supabase,
+    token: &str,
+    bang: &str,
+    du_lieu: &Value,
+) -> Result<(), ApiError> {
+    let v = sb.insert(token, bang, du_lieu).await?;
+    if v.is_null() {
+        return Err(ApiError::moi("Không lưu được dữ liệu."));
+    }
+    Ok(())
+}
+
+pub async fn sua_bang(
+    sb: &Supabase,
+    token: &str,
+    bang: &str,
+    id: &str,
+    du_lieu: &Value,
+) -> Result<bool, ApiError> {
+    let rows = sb
+        .update(token, bang, &[("id", format!("eq.{id}"))], du_lieu)
+        .await?;
+    Ok(!rows.is_empty())
+}
+
+pub async fn xoa_bang(
+    sb: &Supabase,
+    token: &str,
+    bang: &str,
+    id: &str,
+) -> Result<bool, ApiError> {
+    let rows = sb.delete(token, bang, &[("id", format!("eq.{id}"))]).await?;
+    Ok(!rows.is_empty())
 }

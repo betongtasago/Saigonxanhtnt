@@ -38,6 +38,8 @@ const bot = taoBot({
   geminiModel: CAU_HINH.geminiModel,
   maxImages: CAU_HINH.maxImages,
   aiRpm: CAU_HINH.aiRpm,
+  supabaseUrl: CAU_HINH.supabaseUrl,
+  supabaseAnonKey: CAU_HINH.supabaseAnonKey,
 });
 
 // ---------------------------------------------------------------------

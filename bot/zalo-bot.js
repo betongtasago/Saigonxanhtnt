@@ -27,6 +27,11 @@ import {
 } from './report.js';
 import { laTinAnh, layDanhSachUrlAnh } from './image.js';
 import { MODEL_MAC_DINH, modelGeminiDangDung, taiAnh, phanTichAnhGemini } from './gemini.js';
+import {
+  layBienSoTuTinNhan,
+  taoVanBanTraCuuXe,
+  traCuuXeTheoBienSo,
+} from './chuyen.js';
 
 const VAN_BAN_TRO_GIUP = `ℹ️ HƯỚNG DẪN DÙNG BOT BÁO CÁO SẢN XUẤT
 
@@ -38,6 +43,9 @@ Gõ lệnh trong nhóm (bắt đầu bằng / hoặc !):
 • /baocao — báo cáo hôm nay
 • /kiemtra 24/12/2026 — xem Zalo trả về bao nhiêu tin/ảnh trong ngày
 • /help — xem hướng dẫn này
+
+Gửi biển số xe trong nhóm (không cần dấu /), ví dụ: 51M-93245
+— bot tự tra Tổng chuyến, chuyến lớn/nhỏ, km, BTTD của xe đó.
 
 Nhắn riêng cho bot:
 • /vaonhom https://zalo.me/g/... — vào nhóm bằng link mời
@@ -101,6 +109,8 @@ export function taoBot(cauHinh = {}) {
     geminiModel = MODEL_MAC_DINH,
     maxImages = 30,
     aiRpm = 0,
+    supabaseUrl = '',
+    supabaseAnonKey = '',
   } = cauHinh;
 
   const xinLuotAi = taoBoDemRpm(Number(aiRpm) || 0);
@@ -116,6 +126,7 @@ export function taoBot(cauHinh = {}) {
 
   let cacheNhom = null;
   const dangXuLy = new Set();
+  const daTraBienSo = new Map();
   // Ảnh bot nhận trực tiếp qua listener: groupId -> Map(khoá -> {url, msgId, ts}).
   // Dùng khi lịch sử đám mây của Zalo không trả ảnh (ảnh gửi trước phiên đăng nhập).
   const anhDaNhan = new Map();
@@ -932,12 +943,13 @@ export function taoBot(cauHinh = {}) {
   // ------------------------------------------------------------------
   // Gửi tin nhắn
   // ------------------------------------------------------------------
-  async function guiTinNhan(threadId, type, text) {
+  async function guiTinNhan(threadId, type, text, quote) {
     if (!api) throw new Error('Bot chưa đăng nhập Zalo.');
     const msg = String(text ?? '').trim();
     if (!msg) return;
+    const noiDung = quote && typeof quote === 'object' ? { msg, quote } : { msg };
     try {
-      await api.sendMessage({ msg }, threadId, type);
+      await api.sendMessage(noiDung, threadId, type);
     } catch (e) {
       if (await kiemTraLoiPhien(e)) throw new Error(tt.loi);
       throw e;
@@ -976,18 +988,74 @@ export function taoBot(cauHinh = {}) {
     }
   }
 
+  async function xuLyTraCuuBienSo(message, noiDung) {
+    if (!api) return;
+    const data = message?.data;
+    if (!data || message?.isSelf) return;
+    if (message.type !== ThreadType.Group) return;
+
+    const dsBien = layBienSoTuTinNhan(noiDung);
+    if (!dsBien.length) return;
+    const threadId = message.threadId || data.idTo;
+    if (!threadId) return;
+
+    const khoaTin = String(data.msgId || data.cliMsgId || `${threadId}|${data.ts}|${noiDung}`);
+    if (daTraBienSo.has(khoaTin)) return;
+    daTraBienSo.set(khoaTin, Date.now());
+    if (daTraBienSo.size > 500) {
+      const het = Date.now() - 10 * 60 * 1000;
+      for (const [k, v] of daTraBienSo) {
+        if (v < het) daTraBienSo.delete(k);
+      }
+    }
+
+    const dsKq = [];
+    for (const bien of dsBien.slice(0, 5)) {
+      try {
+        const kq = await traCuuXeTheoBienSo({
+          bienSo: bien.khoa,
+          supabaseUrl,
+          supabaseAnonKey,
+        });
+        dsKq.push({ bien, kq });
+      } catch (e) {
+        console.warn('[bot] Không tra cứu được biển số', bien.hien + ':', moTaLoi(e));
+        dsKq.push({ bien, kq: null, loi: true });
+      }
+    }
+
+    const tatCaLoi = dsKq.length > 0 && dsKq.every((x) => x.loi);
+    const vanBan = tatCaLoi
+      ? '⚠️ Chưa tra cứu được dữ liệu chuyến lúc này, anh thử lại sau giúp em nhé.'
+      : taoVanBanTraCuuXe(dsKq);
+    if (!vanBan) return;
+    try {
+      await guiTinNhan(threadId, ThreadType.Group, vanBan, data);
+      mucCa(
+        `Đã trả lời tra cứu xe ${dsBien.map((b) => b.hien).join(', ')} trong nhóm ${threadId}.`,
+      );
+    } catch (e) {
+      console.warn('[bot] Không gửi được trả lời tra cứu xe:', moTaLoi(e));
+    }
+  }
+
   async function xuLyTinNhan(message) {
     if (!api) return;
     const data = message?.data;
     const noiDung = typeof data?.content === 'string' ? data.content.trim() : '';
     if (!noiDung) return;
 
-    const lenh = phanTichLenh(noiDung, Date.now());
-    if (!lenh || !lenh.loai) return;
-
     const laNhom = message.type === ThreadType.Group;
     const threadId = message.threadId || data?.idTo || data?.uidFrom;
     if (!threadId) return;
+
+    const lenh = phanTichLenh(noiDung, Date.now());
+    if (!lenh || !lenh.loai) {
+      if (laNhom && !message.isSelf) {
+        await xuLyTraCuuBienSo(message, noiDung);
+      }
+      return;
+    }
 
     if (lenh.loai === 'tro_giup') {
       await guiTinNhan(threadId, message.type, VAN_BAN_TRO_GIUP);

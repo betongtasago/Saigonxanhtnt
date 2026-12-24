@@ -22,6 +22,7 @@ import {
 } from './report.js';
 import { laTinAnh, layDanhSachUrlAnh, layUrlAnh } from './image.js';
 import { MODEL_MAC_DINH, chonModelGemini } from './gemini.js';
+import { layBienSoTuTinNhan, taoVanBanTraCuuXe } from './chuyen.js';
 
 let soKiem = 0;
 function eq(a, b, ten) {
@@ -446,6 +447,63 @@ match(
   /Sàn tầng 2 — Bê tông M250R28: 17,5 m3 \(2 phiếu\)/,
   'gộp phiếu cùng hạng mục, đếm số phiếu',
 );
+
+// --- Tra cứu biển số xe trong tin nhắn ---
+eq(layBienSoTuTinNhan('51M-93245').length, 1, 'nhận biển số có gạch');
+eq(layBienSoTuTinNhan('51M-93245')[0].khoa, '51M93245', 'chuẩn hoá biển số có gạch');
+eq(layBienSoTuTinNhan('xe 51m 93245 nhé')[0].khoa, '51M93245', 'nhận biển số có dấu cách');
+eq(layBienSoTuTinNhan('51m.932.45')[0].khoa, '51M93245', 'nhận biển số có dấu chấm');
+eq(layBienSoTuTinNhan('51LD-12345')[0].khoa, '51LD12345', 'nhận biển số 2 chữ cái');
+eq(layBienSoTuTinNhan('24/12/2026 báo cáo sản xuất').length, 0, 'ngày tháng không phải biển số');
+eq(layBienSoTuTinNhan('0912345678').length, 0, 'số điện thoại không phải biển số');
+eq(
+  layBienSoTuTinNhan('51M 93245 và 51M-93245').length,
+  1,
+  'bỏ trùng cùng biển số trong một tin',
+);
+
+const vbXe = taoVanBanTraCuuXe([
+  {
+    bien: { khoa: '51M93245', hien: '51M-93245' },
+    kq: {
+      bien_so: '51M-93245',
+      tong_chuyen: 12,
+      chuyen_lon: 7,
+      chuyen_nho: 5,
+      km: 145.5,
+      bttd: 12.3,
+      so_chuyen_chua_km: 0,
+    },
+  },
+]);
+match(vbXe, /DỮ LIỆU CHUYẾN — XE 51M-93245/, 'tiêu đề tra cứu xe');
+match(vbXe, /Tổng chuyến: 12/, 'tra cứu tổng chuyến');
+match(vbXe, /Chuyến lớn: 7/, 'tra cứu chuyến lớn');
+match(vbXe, /Chuyến nhỏ: 5/, 'tra cứu chuyến nhỏ');
+match(vbXe, /Km: 145,5/, 'tra cứu km');
+match(vbXe, /BTTD: 12,3 m3/, 'tra cứu BTTD');
+notMatch(vbXe, /Chuyến chưa nhập km/, 'không hiện chưa nhập km khi đủ km');
+
+const vbXeThieuKm = taoVanBanTraCuuXe([
+  {
+    bien: { khoa: '51M93245', hien: '51M-93245' },
+    kq: {
+      bien_so: '51M-93245',
+      tong_chuyen: 2,
+      chuyen_lon: 1,
+      chuyen_nho: 1,
+      km: 0,
+      bttd: 0,
+      so_chuyen_chua_km: 2,
+    },
+  },
+]);
+match(vbXeThieuKm, /Chuyến chưa nhập km: 2/, 'nhắc số chuyến chưa nhập km');
+
+const vbXeKhongCo = taoVanBanTraCuuXe([
+  { bien: { khoa: '51M99999', hien: '51M 99999' }, kq: null },
+]);
+match(vbXeKhongCo, /Không tìm thấy dữ liệu chuyến/, 'báo không tìm thấy xe');
 
 // --- Chia tin nhắn ---
 const dai = ['📋 BÁO CÁO THỬ']

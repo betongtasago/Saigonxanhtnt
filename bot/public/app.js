@@ -121,7 +121,8 @@
 
     var moTa = mo[1] || '';
     if (st.daKetNoi) {
-      moTa = 'Bot sẽ nhận lệnh /baocao trong các nhóm mà tài khoản này đã tham gia.';
+      moTa =
+        'Bot sẽ nhận lệnh /baocao và tự tra cứu khi thấy biển số xe trong các nhóm mà tài khoản này đã tham gia.';
     }
 
     var hopTaiKhoan = $('thong-tin-tai-khoan');

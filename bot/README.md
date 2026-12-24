@@ -7,6 +7,7 @@ Bot dùng tài khoản Zalo cá nhân (qua thư viện **zca-js**, không chính
 - Nghe lệnh trong nhóm, đọc lịch sử ảnh của nhóm trong ngày được yêu cầu.
 - Gửi từng ảnh cho **Gemini** (đọc ảnh tiếng Việt) để trích số liệu sản xuất / khối lượng / phiếu giao hàng.
 - Tổng hợp thành báo cáo **theo từng công ty – công trình – ngày**, gửi lại vào nhóm Zalo.
+- Khi tài xế gửi **biển số xe** trong nhóm, bot tự tra cứu số liệu chuyến của xe đó (Tổng chuyến, chuyến lớn/nhỏ, km, BTTD) từ nguồn dữ liệu của trang **Dữ liệu chuyến** và trả lời đúng tin nhắn người hỏi.
 
 ## Cảnh báo quan trọng
 
@@ -33,8 +34,19 @@ Bot dùng tài khoản Zalo cá nhân (qua thư viện **zca-js**, không chính
 | `/kiemtra 24/12/2026` | Xem Zalo trả về bao nhiêu tin nhắn, loại tin gì, bao nhiêu ảnh trong ngày, thử tải ảnh đầu và kiểm tra khoá Gemini |
 | `/help` | Xem hướng dẫn |
 | `/vaonhom https://zalo.me/g/...` | Nhắn riêng cho bot để vào nhóm bằng link mời |
+| `51M-93245` · `51M 93245` | Gửi biển số xe trong nhóm (không cần dấu `/`) — bot tự tra Tổng chuyến, chuyến lớn/nhỏ, km, BTTD và trả lời đúng người hỏi |
 
 Trang `/bot` cũng có form chọn nhóm + ngày + từ khoá để lập báo cáo và xem trước, có thể tick gửi vào nhóm.
+
+## Tra cứu xe theo biển số
+
+Khi có tin nhắn văn bản trong nhóm chứa biển số xe (ví dụ `51M-93245`, `51M 93245`, `51M93245`, `51m.932.45`), bot tự tra bảng **Dữ liệu chuyến** của xe đó rồi trả lời **quote đúng tin nhắn người hỏi** với các số:
+
+- Tổng chuyến, chuyến lớn, chuyến nhỏ (không tính phiếu đã hủy, giống trang Dữ liệu chuyến)
+- Km, BTTD (m3); nhắc thêm số chuyến chưa nhập km nếu có
+- Không tìm thấy xe hoặc có lỗi thì bot báo rõ cho người hỏi
+
+Trước khi dùng lần đầu, chạy **một lần** `sql/33-bot-zalo-tra-cuu-xe.sql` trong Supabase SQL Editor. File này tạo hàm `public.thong_ke_xe_zalo(text)` (chỉ trả số liệu tổng hợp theo biển số, không trả khách hàng/công trình/phiếu chi tiết) và cấp quyền gọi cho role `anon` để bot đọc bằng publishable key của ứng dụng. Nếu chưa chạy file SQL này, bot sẽ báo chưa tra cứu được dữ liệu.
 
 ## Cách bot đọc ảnh
 
@@ -56,6 +68,8 @@ Trang `/bot` cũng có form chọn nhóm + ngày + từ khoá để lập báo c
 | `BOT_DATA_DIR` | `bot/data` | Nơi lưu `zalo-session.json` (cookies đăng nhập). Trên Docker nên gắn volume vào `/app/bot/data`. |
 | `BOT_INTERNAL_PORT` | `8081` | Cổng nội bộ của máy chủ Rust (webapp TSGTNT) phía sau Node |
 | `PORT` | `8080` | Cổng công khai của container (Cloud Run tự đặt) |
+| `SUPABASE_URL` | URL Supabase hiện có của app | Địa chỉ Supabase dùng để tra cứu Dữ liệu chuyến (nên đặt giống app) |
+| `SUPABASE_ANON_KEY` | Publishable key hiện có của app | Khoá công khai để bot gọi hàm tra cứu `thong_ke_xe_zalo` |
 
 Ghi chú: `GEMINI_API_KEY` và `BOT_PASSWORD` đăng ký bằng `set_api_key` của FreeMilk (giá trị do bạn nhập trong ứng dụng, không nằm trong mã nguồn). Trang `/bot` sẽ cảnh báo nếu thiếu khoá Gemini.
 
@@ -64,9 +78,10 @@ Ghi chú: `GEMINI_API_KEY` và `BOT_PASSWORD` đăng ký bằng `set_api_key` c�
 | Tệp | Việc |
 |---|---|
 | `index.js` | Máy chủ HTTP: phục vụ `/bot`, API điều khiển, chạy & chuyển tiếp sang Rust |
-| `zalo-bot.js` | Đăng nhập QR, listener, lấy lịch sử nhóm, xử lý lệnh, gửi báo cáo |
+| `zalo-bot.js` | Đăng nhập QR, listener, lấy lịch sử nhóm, xử lý lệnh, tra cứu biển số, gửi báo cáo |
 | `gemini.js` | Tải ảnh + gọi Gemini API đọc ảnh |
 | `report.js` | Logic thuần: ngày giờ VN, lệnh, gom số liệu, dựng & chia văn bản |
+| `chuyen.js` | Nhận diện biển số, gọi Supabase tra Dữ liệu chuyến, dựng trả lời |
 | `image.js` | Lấy URL ảnh từ nội dung tin nhắn Zalo |
 | `config.js` | Đọc biến môi trường |
 | `selftest.js` | Kiểm tra logic thuần (chạy khi build Docker) |
@@ -117,3 +132,4 @@ Bản `zca-js` 2.4.0 trên npm (23/11/2026) chưa có hai bản sửa đăng nh�
 - `bot/data/zalo-session.json` chứa cookie đăng nhập Zalo — đã nằm trong `.gitignore` và `.dockerignore`, không bao giờ commit hay đưa vào image.
 - Trang `/bot` nên đặt `BOT_PASSWORD`; không chia sẻ link preview công khai khi chưa đặt mật khẩu.
 - Bot chỉ đọc ảnh trong nhóm mà tài khoản bot đã tham gia; nội dung ảnh được gửi cho Gemini API để đọc. Đừng dùng bot trong nhóm có tài liệu bạn không muốn gửi cho nhà cung cấp AI.
+- Hàm `public.thong_ke_xe_zalo` được cấp cho role `anon` (chỉ trả số liệu tổng hợp theo biển số, không trả dữ liệu chi tiết). Vì vậy file kiểm tra bảo mật sẽ thấy đúng một hàm này trong quyền của `anon`. Nội dung tin nhắn có biển số được gửi tới Supabase để tra cứu.

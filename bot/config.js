@@ -30,6 +30,15 @@ export const CAU_HINH = {
   maxImages: Math.min(100, Math.max(1, soNguyenDuong(process.env.BOT_MAX_IMAGES, 30))),
   // Giới hạn số lượt gọi Gemini mỗi phút (0 = không giới hạn). Gói miễn phí nên đặt 8–10.
   aiRpm: soNguyenDuong(process.env.BOT_AI_RPM, 0),
+  // Supabase — dùng chung cấu hình với webapp Rust để bot tra cứu Dữ liệu chuyến.
+  supabaseUrl: String(
+    process.env.SUPABASE_URL || 'https://ojwnyfokvdfhgfoafhgs.supabase.co',
+  )
+    .trim()
+    .replace(/\/+$/, ''),
+  supabaseAnonKey: String(
+    process.env.SUPABASE_ANON_KEY || 'sb_publishable_zssUJB6Ca-MWG9FMOlEzTQ_WkSORMFa',
+  ).trim(),
 };
 
 export const SESSION_FILE = path.join(CAU_HINH.dataDir, 'zalo-session.json');

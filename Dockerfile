@@ -44,6 +44,7 @@ RUN node --check bot/index.js \
     && node --check bot/zalo-bot.js \
     && node --check bot/gemini.js \
     && node --check bot/report.js \
+    && node --check bot/chuyen.js \
     && node --check bot/image.js \
     && node --check bot/config.js \
     && node --check bot/public/app.js \

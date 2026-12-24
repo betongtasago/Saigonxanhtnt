@@ -243,3 +243,40 @@
   .loc-xe__o { min-width: 0; flex: 1 1 160px; }
   .loc-xe__so { margin-left: 0; width: 100%; }
 }
+
+/* Tìm nhanh dùng chung cả hai tab, nằm chung hàng với lọc theo xe */
+.loc-chuyen__truong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.loc-chuyen__truong--xe {
+  flex: 0 1 auto;
+}
+
+.loc-chuyen__tim {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 160px;
+}
+
+.loc-chuyen__nut {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 639px) {
+  .loc-chuyen__truong,
+  .loc-chuyen__truong--xe {
+    flex: 1 1 100%;
+  }
+
+  .loc-chuyen__tim {
+    min-width: 0;
+  }
+}

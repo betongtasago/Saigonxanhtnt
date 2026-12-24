@@ -495,6 +495,75 @@ pub fn gom_theo_tai_xe(
     ds
 }
 
+/// Phiếu có khớp từ khóa tìm nhanh không: mã / tên tài xế, mã / biển số xe,
+/// số phiếu, khách hàng hoặc công trình.
+pub fn khop_phieu_chuyen(
+    p: &PhieuChuyen,
+    tai_xe: &[TaiXeChuyen],
+    danh_muc_xe: &[XeChuyen],
+    chu: &str,
+) -> bool {
+    if chu.is_empty() {
+        return true;
+    }
+    let xe = xe_cua_phieu(p, danh_muc_xe);
+    let tx = p
+        .tai_xe_id
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .and_then(|id| tai_xe.iter().find(|x| x.id == id));
+    let ma_tx = tx.map(|x| x.ma.as_str()).unwrap_or("");
+    let ten_tx = tx.map(|x| x.ho_ten.as_str()).unwrap_or("");
+    [
+        ma_tx,
+        ten_tx,
+        p.tai_xe_ten.as_str(),
+        xe.ma.as_str(),
+        xe.bien_so.as_str(),
+        p.so_xe.as_str(),
+        p.so_phieu.as_str(),
+        p.khach_hang_ten.as_str(),
+        p.cong_trinh_ten.as_str(),
+    ]
+    .iter()
+    .any(|x| !x.trim().is_empty() && x.to_lowercase().contains(chu))
+}
+
+fn khop_nhom_tai_xe(g: &NhomTaiXe, chu: &str) -> bool {
+    if chu.is_empty() {
+        return true;
+    }
+    if g.ma.to_lowercase().contains(chu) || g.ten.to_lowercase().contains(chu) {
+        return true;
+    }
+    g.xe.iter()
+        .any(|(bs, ma)| bs.to_lowercase().contains(chu) || ma.to_lowercase().contains(chu))
+}
+
+/// Bảng Tổng hợp theo tài xế khi có tìm nhanh: chỉ giữ các chuyến khớp từ
+/// khóa, gom lại theo tài xế; tài xế chưa có chuyến chỉ hiện nếu chính mã
+/// hoặc tên của họ khớp từ khóa.
+pub fn gom_theo_tai_xe_loc(
+    dong: &[PhieuChuyen],
+    tai_xe: &[TaiXeChuyen],
+    danh_muc_xe: &[XeChuyen],
+    tim_kiem: &str,
+) -> Vec<NhomTaiXe> {
+    let chu = tim_kiem.trim().to_lowercase();
+    if chu.is_empty() {
+        return gom_theo_tai_xe(dong, tai_xe, danh_muc_xe);
+    }
+    let loc: Vec<PhieuChuyen> = dong
+        .iter()
+        .filter(|p| khop_phieu_chuyen(p, tai_xe, danh_muc_xe, &chu))
+        .cloned()
+        .collect();
+    gom_theo_tai_xe(&loc, tai_xe, danh_muc_xe)
+        .into_iter()
+        .filter(|g| g.so_chuyen > 0 || khop_nhom_tai_xe(g, &chu))
+        .collect()
+}
+
 // =====================================================================
 // EXCEL — định dạng dùng chung
 // =====================================================================
@@ -907,6 +976,32 @@ mod tests {
         assert_eq!(x.ma, "08");
         assert_eq!(x.bien_so, "51N-21308");
         assert_eq!(x.khoa, "51n-21308");
+    }
+
+    #[test]
+    fn tim_nhanh_phieu_va_nhom_tai_xe() {
+        let ds_tx = vec![tx("t1", "TX01", "An", true), tx("t2", "TX02", "Binh", true)];
+        let ds_xe = vec![xe("x1", "08", "51N-21308")];
+        let mut p1 = phieu("1", Some("t1"), Some("x1"), 7.0, false);
+        p1.khach_hang_ten = "CTY A".to_string();
+        p1.cong_trinh_ten = "CT 1".to_string();
+        let mut p2 = phieu("2", Some("t2"), Some("x1"), 5.0, false);
+        p2.khach_hang_ten = "CTY B".to_string();
+        p2.cong_trinh_ten = "CT 2".to_string();
+        let ds = vec![p1, p2];
+
+        assert!(khop_phieu_chuyen(&ds[0], &ds_tx, &ds_xe, "tx01"));
+        assert!(khop_phieu_chuyen(&ds[0], &ds_tx, &ds_xe, "a001"));
+        assert!(khop_phieu_chuyen(&ds[0], &ds_tx, &ds_xe, "cty a"));
+        assert!(!khop_phieu_chuyen(&ds[0], &ds_tx, &ds_xe, "cty b"));
+
+        let nhom = gom_theo_tai_xe_loc(&ds, &ds_tx, &ds_xe, "cty a");
+        assert_eq!(nhom.len(), 1);
+        assert_eq!(nhom[0].ten, "An");
+        assert_eq!(nhom[0].so_chuyen, 1);
+        let theo_ten = gom_theo_tai_xe_loc(&ds, &ds_tx, &ds_xe, "binh");
+        assert_eq!(theo_ten.len(), 1);
+        assert_eq!(theo_ten[0].ten, "Binh");
     }
 
     #[test]

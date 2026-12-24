@@ -89,10 +89,12 @@ pub struct DuLieuChuyenTemplate {
     pub href_tab_tai_xe: String,
     pub href_tab_chi_tiet: String,
     pub xe: String,
+    pub q: String,
     pub ds_xe_loc: Vec<LuaChon>,
     pub xe_chon_duoc: bool,
     pub co_loc_xe: bool,
     pub href_bo_loc: String,
+    pub href_xoa_trang: String,
     pub loc_xe_so: String,
     pub tieu_de_bang: String,
     pub so_dong_bang: String,
@@ -118,10 +120,13 @@ pub struct DuLieuChuyenTemplate {
 // URL
 // =====================================================================
 
-fn tao_url_chuyen(tab: &str, xe: &str, tb: Option<(&str, &str)>) -> String {
+fn tao_url_chuyen(tab: &str, xe: &str, q: &str, tb: Option<(&str, &str)>) -> String {
     let mut phan: Vec<String> = vec![format!("tab={}", ma_hoa_url(tab))];
     if !xe.is_empty() {
         phan.push(format!("xe={}", ma_hoa_url(xe)));
+    }
+    if !q.is_empty() {
+        phan.push(format!("q={}", ma_hoa_url(q)));
     }
     if let Some((noi_dung, kieu)) = tb {
         phan.push(format!("tb={}", ma_hoa_url(noi_dung)));
@@ -130,10 +135,13 @@ fn tao_url_chuyen(tab: &str, xe: &str, tb: Option<(&str, &str)>) -> String {
     format!("/du-lieu-chuyen?{}", phan.join("&"))
 }
 
-fn tao_url_excel(tab: &str, xe: &str) -> String {
+fn tao_url_excel(tab: &str, xe: &str, q: &str) -> String {
     let mut phan: Vec<String> = vec![format!("tab={}", ma_hoa_url(tab))];
     if !xe.is_empty() {
         phan.push(format!("xe={}", ma_hoa_url(xe)));
+    }
+    if !q.is_empty() {
+        phan.push(format!("q={}", ma_hoa_url(q)));
     }
     format!("/du-lieu-chuyen/xuat-excel?{}", phan.join("&"))
 }
@@ -180,6 +188,7 @@ fn danh_sach_xe_loc(ds: &[PhieuChuyen], danh_muc_xe: &[XeChuyen]) -> Vec<(String
 pub struct ChuyenQuery {
     pub tab: Option<String>,
     pub xe: Option<String>,
+    pub q: Option<String>,
     pub tb: Option<String>,
     pub kieu_tb: Option<String>,
 }
@@ -212,6 +221,14 @@ pub async fn trang_du_lieu_chuyen(
         .chars()
         .take(100)
         .collect();
+    let tu_khoa: String = q
+        .q
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(100)
+        .collect();
 
     let mut tpl = DuLieuChuyenTemplate {
         tieu_de: "Dữ liệu chuyến".to_string(),
@@ -224,8 +241,8 @@ pub async fn trang_du_lieu_chuyen(
         khong_co_quyen: !quyen.xem_tat_ca_phieu,
         co_quyen: quyen.xem_tat_ca_phieu,
         cap_nhat_text: "—".to_string(),
-        href_tai_lai: tao_url_chuyen(tab, &xe_param, None),
-        href_xuat_excel: tao_url_excel(tab, &xe_param),
+        href_tai_lai: tao_url_chuyen(tab, &xe_param, &tu_khoa, None),
+        href_xuat_excel: tao_url_excel(tab, &xe_param, &tu_khoa),
         so_chuyen_text: "—".to_string(),
         khoi_luong_text: "—".to_string(),
         lon_nho_text: "—".to_string(),
@@ -234,13 +251,15 @@ pub async fn trang_du_lieu_chuyen(
         bttd_text: "—".to_string(),
         la_tai_xe,
         la_chi_tiet: !la_tai_xe,
-        href_tab_tai_xe: tao_url_chuyen("tai-xe", "", None),
-        href_tab_chi_tiet: tao_url_chuyen("chi-tiet", &xe_param, None),
+        href_tab_tai_xe: tao_url_chuyen("tai-xe", "", &tu_khoa, None),
+        href_tab_chi_tiet: tao_url_chuyen("chi-tiet", &xe_param, &tu_khoa, None),
         xe: xe_param.clone(),
+        q: tu_khoa.clone(),
         ds_xe_loc: Vec::new(),
         xe_chon_duoc: false,
         co_loc_xe: false,
-        href_bo_loc: tao_url_chuyen("chi-tiet", "", None),
+        href_bo_loc: tao_url_chuyen("chi-tiet", "", &tu_khoa, None),
+        href_xoa_trang: tao_url_chuyen(tab, "", "", None),
         loc_xe_so: String::new(),
         tieu_de_bang: if la_tai_xe {
             "Tổng hợp theo tài xế".to_string()
@@ -331,12 +350,20 @@ pub async fn trang_du_lieu_chuyen(
         .collect();
     tpl.xe_chon_duoc = ds_loc.len() >= 2;
     tpl.co_loc_xe = !xe.is_empty();
-    tpl.href_tai_lai = tao_url_chuyen(tab, &xe, None);
-    tpl.href_xuat_excel = tao_url_excel(tab, &xe);
-    tpl.href_tab_chi_tiet = tao_url_chuyen("chi-tiet", &xe, None);
+    tpl.href_tai_lai = tao_url_chuyen(tab, &xe, &tu_khoa, None);
+    tpl.href_xuat_excel = tao_url_excel(tab, &xe, &tu_khoa);
+    tpl.href_tab_chi_tiet = tao_url_chuyen("chi-tiet", &xe, &tu_khoa, None);
+    tpl.href_tab_tai_xe = tao_url_chuyen("tai-xe", "", &tu_khoa, None);
+    tpl.href_bo_loc = tao_url_chuyen("chi-tiet", "", &tu_khoa, None);
+    tpl.href_xoa_trang = tao_url_chuyen(tab, "", "", None);
 
     if la_tai_xe {
-        let ds_nhom = gom_theo_tai_xe(&ds, &ds_tai_xe, &ds_xe);
+        let ds_nhom = gom_theo_tai_xe_loc(&ds, &ds_tai_xe, &ds_xe, &tu_khoa);
+        if ds_nhom.is_empty() && !tu_khoa.is_empty() {
+            tpl.dong_trong_text = format!(
+                "Không có tài xế hoặc chuyến nào khớp \"{tu_khoa}\". Bấm Xóa trắng để xem tất cả."
+            );
+        }
         let mut tong_chuyen: usize = 0;
         let mut tong_khoi_luong = 0.0f64;
         let mut tong_bttd = 0.0f64;
@@ -383,23 +410,28 @@ pub async fn trang_du_lieu_chuyen(
         tpl.co_dong = !tpl.ds_tai_xe.is_empty();
         tpl.so_dong_bang = format!("{} dòng", so_vn(tpl.ds_tai_xe.len() as f64));
     } else {
-        let chung_ta: Vec<&PhieuChuyen> = if xe.is_empty() {
-            ds.iter().collect()
-        } else {
-            ds.iter()
-                .filter(|p| xe_cua_phieu(p, &ds_xe).khoa == xe)
-                .collect()
-        };
-        if !xe.is_empty() {
+        let chu = tu_khoa.trim().to_lowercase();
+        let chung_ta: Vec<&PhieuChuyen> = ds
+            .iter()
+            .filter(|p| xe.is_empty() || xe_cua_phieu(p, &ds_xe).khoa == xe)
+            .filter(|p| chu.is_empty() || khop_phieu_chuyen(p, &ds_tai_xe, &ds_xe, &chu))
+            .collect();
+        if !xe.is_empty() || !chu.is_empty() {
             tpl.loc_xe_so = format!(
                 "{} / {} chuyến",
                 so_vn(chung_ta.len() as f64),
                 so_vn(ds.len() as f64)
             );
         }
-        if chung_ta.is_empty() && !xe.is_empty() {
-            tpl.dong_trong_text =
-                "Xe này chưa có chuyến nào. Bấm \"Bỏ lọc\" để xem tất cả.".to_string();
+        if chung_ta.is_empty() {
+            if !chu.is_empty() {
+                tpl.dong_trong_text = format!(
+                    "Không có chuyến nào khớp \"{tu_khoa}\". Bấm Xóa trắng để xem tất cả."
+                );
+            } else if !xe.is_empty() {
+                tpl.dong_trong_text =
+                    "Xe này chưa có chuyến nào. Bấm \"Bỏ lọc\" để xem tất cả.".to_string();
+            }
         }
 
         let mut tong_khoi_luong = 0.0f64;
@@ -551,6 +583,7 @@ fn dong_tai_xe_view(g: &NhomTaiXe) -> DongTaiXeView {
 pub struct XuatChuyenQuery {
     pub tab: Option<String>,
     pub xe: Option<String>,
+    pub q: Option<String>,
 }
 
 pub async fn xuat_excel_chuyen(
@@ -580,12 +613,26 @@ pub async fn xuat_excel_chuyen(
         .chars()
         .take(100)
         .collect();
+    let tu_khoa: String = q
+        .q
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(100)
+        .collect();
+    let chu = tu_khoa.trim().to_lowercase();
 
     let ds = match repo::ds_chuyen(&st.sb, &phien.access_token).await {
         Ok(d) => d,
         Err(e) => {
             let tb = format!("Không tải được dữ liệu chuyến: {}", e.hien_thi());
-            return chuyen_huong(&tao_url_chuyen(tab, &xe_param, Some((tb.as_str(), "loi"))));
+            return chuyen_huong(&tao_url_chuyen(
+                tab,
+                &xe_param,
+                &tu_khoa,
+                Some((tb.as_str(), "loi")),
+            ));
         }
     };
     let ds_tai_xe = repo::ds_tai_xe_chuyen(&st.sb, &phien.access_token)
@@ -615,43 +662,81 @@ pub async fn xuat_excel_chuyen(
                 None => xe.clear(),
             }
         }
-        let chung_ta: Vec<&PhieuChuyen> = if xe.is_empty() {
-            ds.iter().collect()
-        } else {
-            ds.iter()
-                .filter(|p| xe_cua_phieu(p, &ds_xe).khoa == xe)
-                .collect()
-        };
+        let chung_ta: Vec<&PhieuChuyen> = ds
+            .iter()
+            .filter(|p| xe.is_empty() || xe_cua_phieu(p, &ds_xe).khoa == xe)
+            .filter(|p| chu.is_empty() || khop_phieu_chuyen(p, &ds_tai_xe, &ds_xe, &chu))
+            .collect();
         if chung_ta.is_empty() {
-            let tb = if !xe.is_empty() {
+            let tb = if !tu_khoa.is_empty() {
+                format!("Không có chuyến nào khớp \"{tu_khoa}\" để xuất.")
+            } else if !xe.is_empty() {
                 "Xe này chưa có chuyến nào để xuất.".to_string()
             } else {
                 "Chưa có chuyến nào để xuất.".to_string()
             };
-            return chuyen_huong(&tao_url_chuyen(tab, &xe_param, Some((tb.as_str(), "loi"))));
+            return chuyen_huong(&tao_url_chuyen(
+                tab,
+                &xe_param,
+                &tu_khoa,
+                Some((tb.as_str(), "loi")),
+            ));
         }
         let du_lieu: Vec<ChuyenView> = chung_ta
             .iter()
             .map(|p| moc_mot_chuyen(p, &ds_tai_xe, &ds_xe))
             .collect();
-        bytes = tao_excel_chi_tiet(&st.cfg.ten_cong_ty, &in_luc, &du_lieu, &loc_nhan, &cs);
+        let cs_xuat = if chu.is_empty() {
+            cs
+        } else {
+            let loc_phieu: Vec<PhieuChuyen> = chung_ta.iter().map(|p| (**p).clone()).collect();
+            tinh_chi_so_chuyen(&loc_phieu)
+        };
+        bytes = tao_excel_chi_tiet(
+            &st.cfg.ten_cong_ty,
+            &in_luc,
+            &du_lieu,
+            &loc_nhan,
+            &cs_xuat,
+        );
     } else {
-        let ds_nhom = gom_theo_tai_xe(&ds, &ds_tai_xe, &ds_xe);
+        let ds_nhom = gom_theo_tai_xe_loc(&ds, &ds_tai_xe, &ds_xe, &tu_khoa);
         if ds_nhom.is_empty() {
+            let tb = if !tu_khoa.is_empty() {
+                format!("Không có tài xế hoặc chuyến nào khớp \"{tu_khoa}\" để xuất.")
+            } else {
+                "Chưa có tài xế nào trong danh mục tài xế để xuất.".to_string()
+            };
             return chuyen_huong(&tao_url_chuyen(
                 tab,
                 &xe_param,
-                Some(("Chưa có tài xế nào trong danh mục tài xế để xuất.", "loi")),
+                &tu_khoa,
+                Some((tb.as_str(), "loi")),
             ));
         }
-        bytes = tao_excel_tai_xe(&st.cfg.ten_cong_ty, &in_luc, &ds_nhom, &cs);
+        let cs_xuat = if chu.is_empty() {
+            cs
+        } else {
+            let loc_phieu: Vec<PhieuChuyen> = ds
+                .iter()
+                .filter(|p| khop_phieu_chuyen(p, &ds_tai_xe, &ds_xe, &chu))
+                .cloned()
+                .collect();
+            tinh_chi_so_chuyen(&loc_phieu)
+        };
+        bytes = tao_excel_tai_xe(&st.cfg.ten_cong_ty, &in_luc, &ds_nhom, &cs_xuat);
     }
 
     let bytes = match bytes {
         Ok(b) => b,
         Err(e) => {
             let tb = format!("Không xuất được file: {e}");
-            return chuyen_huong(&tao_url_chuyen(tab, &xe_param, Some((tb.as_str(), "loi"))));
+            return chuyen_huong(&tao_url_chuyen(
+                tab,
+                &xe_param,
+                &tu_khoa,
+                Some((tb.as_str(), "loi")),
+            ));
         }
     };
 
@@ -679,6 +764,8 @@ pub struct FormXoaChuyen {
     pub tab: String,
     #[serde(default)]
     pub xe: String,
+    #[serde(default)]
+    pub q: String,
     /// Danh sách id chuyến đã tích (cách nhau dấu phẩy, do JS gom lại).
     #[serde(default)]
     pub ids: String,
@@ -703,10 +790,11 @@ pub async fn xu_ly_xoa_chuyen(
         "tai-xe"
     };
     let xe: String = f.xe.trim().chars().take(100).collect();
+    let tu_khoa: String = f.q.trim().chars().take(100).collect();
 
     if !quyen.xoa_tat_ca {
         let tb = "Chỉ quản trị viên được xóa phiếu.";
-        return chuyen_huong(&tao_url_chuyen(tab, &xe, Some((tb, "loi"))));
+        return chuyen_huong(&tao_url_chuyen(tab, &xe, &tu_khoa, Some((tb, "loi"))));
     }
 
     let mut ds_id: Vec<String> = Vec::new();
@@ -727,6 +815,7 @@ pub async fn xu_ly_xoa_chuyen(
         return chuyen_huong(&tao_url_chuyen(
             tab,
             &xe,
+            &tu_khoa,
             Some(("Chưa chọn chuyến nào để xóa.", "loi")),
         ));
     }
@@ -758,6 +847,7 @@ pub async fn xu_ly_xoa_chuyen(
         chuyen_huong(&tao_url_chuyen(
             tab,
             &xe,
+            &tu_khoa,
             Some((tb.as_str(), "thanh-cong")),
         ))
     } else if ok > 0 {
@@ -765,6 +855,7 @@ pub async fn xu_ly_xoa_chuyen(
         chuyen_huong(&tao_url_chuyen(
             tab,
             &xe,
+            &tu_khoa,
             Some((tb.as_str(), "canh-bao")),
         ))
     } else {
@@ -772,6 +863,11 @@ pub async fn xu_ly_xoa_chuyen(
             Some(l) => format!("Không xóa được phiếu: {l}"),
             None => "Không xóa được phiếu.".to_string(),
         };
-        chuyen_huong(&tao_url_chuyen(tab, &xe, Some((tb.as_str(), "loi"))))
+        chuyen_huong(&tao_url_chuyen(
+            tab,
+            &xe,
+            &tu_khoa,
+            Some((tb.as_str(), "loi")),
+        ))
     }
 }

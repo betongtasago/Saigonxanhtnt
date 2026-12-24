@@ -47,7 +47,7 @@
         <span class="chu-mo chu-nho" id="trang-thai-cap-nhat">{{ cap_nhat_text }}</span>
         {% if co_quyen %}
         <a class="nut nut--chinh nut--vien-chu" id="nut-xuat-excel" href="{{ href_xuat_excel }}"
-           title="Xuất Excel theo đúng bảng đang xem (tab, bộ lọc xe)">
+           title="Xuất Excel theo đúng bảng đang xem (tab, bộ lọc xe, từ khóa tìm kiếm)">
           <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xuat"></use></svg>
           Xuất Excel
         </a>
@@ -141,31 +141,51 @@
       </div>
 
       <!-- ============================================================
-           LỌC THEO XE — chỉ hiện ở tab Chi tiết chuyến
+           TÌM NHANH + LỌC THEO XE — dùng chung cho cả hai tab
            ============================================================ -->
-      {% if la_chi_tiet %}
-      <form class="loc-xe" id="loc-xe" method="get" action="/du-lieu-chuyen">
-        <input type="hidden" name="tab" value="chi-tiet">
-        <label class="loc-xe__nhan" for="o-loc-xe">
-          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xe"></use></svg>
-          Lọc theo xe
-        </label>
-        <select class="o-chon loc-xe__o" id="o-loc-xe" name="xe" aria-label="Chọn xe để lọc chuyến"
-                {% if xe_chon_duoc %}{% else %} disabled{% endif %}>
-          <option value="">Tất cả các xe</option>
-          {% for op in ds_xe_loc %}
-          <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
-          {% endfor %}
-        </select>
-        {% if co_loc_xe %}
-        <a class="nut nut--vien nut--nho" id="nut-xoa-loc-xe" href="{{ href_bo_loc }}">Bỏ lọc</a>
+      <form class="loc-xe loc-chuyen" id="loc-xe" method="get" action="/du-lieu-chuyen" novalidate>
+        <input type="hidden" name="tab" value="{% if la_chi_tiet %}chi-tiet{% else %}tai-xe{% endif %}">
+        <div class="loc-chuyen__truong">
+          <label class="loc-xe__nhan" for="loc-tim-kiem">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tim"></use></svg>
+            Tìm nhanh
+          </label>
+          <input class="o-nhap loc-xe__o loc-chuyen__tim" id="loc-tim-kiem" name="q" type="search"
+                 value="{{ q }}" placeholder="Tài xế, xe, số phiếu, khách hàng, công trình">
+        </div>
+        {% if la_chi_tiet %}
+        <div class="loc-chuyen__truong loc-chuyen__truong--xe">
+          <label class="loc-xe__nhan" for="o-loc-xe">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xe"></use></svg>
+            Lọc theo xe
+          </label>
+          <select class="o-chon loc-xe__o" id="o-loc-xe" name="xe" aria-label="Chọn xe để lọc chuyến"
+                  {% if xe_chon_duoc %}{% else %} disabled{% endif %}>
+            <option value="">Tất cả các xe</option>
+            {% for op in ds_xe_loc %}
+            <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+            {% endfor %}
+          </select>
+          {% if co_loc_xe %}
+          <a class="nut nut--vien nut--nho" id="nut-xoa-loc-xe" href="{{ href_bo_loc }}">Bỏ lọc</a>
+          {% endif %}
+        </div>
         {% endif %}
+        <div class="loc-chuyen__nut">
+          <button class="nut nut--chinh nut--icon" type="submit" id="nut-tim-chuyen"
+                  title="Tìm" aria-label="Tìm">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tim"></use></svg>
+          </button>
+          <a class="nut nut--vien nut--icon" id="nut-xoa-trang-chuyen" href="{{ href_xoa_trang }}"
+             title="Xóa trắng" aria-label="Xóa trắng">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa-trang"></use></svg>
+          </a>
+        </div>
+        <span class="chu-mo chu-nho loc-xe__so" id="loc-xe-so">{{ loc_xe_so }}</span>
         <noscript>
           <button class="nut nut--vien nut--nho" type="submit">Lọc</button>
         </noscript>
-        <span class="chu-mo chu-nho loc-xe__so" id="loc-xe-so">{{ loc_xe_so }}</span>
       </form>
-      {% endif %}
 
       <!-- ============================================================
            BẢNG DỮ LIỆU CHUYẾN
@@ -180,6 +200,7 @@
         <form id="form-xoa-chuyen" method="post" action="/du-lieu-chuyen/xoa" hidden>
           <input type="hidden" name="tab" value="chi-tiet">
           <input type="hidden" name="xe" value="{{ xe }}">
+          <input type="hidden" name="q" value="{{ q }}">
           <input type="hidden" name="ids" id="o-ids-xoa" value="">
         </form>
         {% if la_quan_tri %}

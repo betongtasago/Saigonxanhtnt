@@ -319,3 +319,235 @@ html.nen-tang--trong-app .thanh-tren {
 html.nen-tang--ios .thanh-cong-cu {
   padding-top: calc(8px + env(safe-area-inset-top));
 }
+
+/* ---------------------------------------------------------------------
+   7. BẢNG "PHIẾU CHỜ GỬI" — trang phủ toàn màn hình trên điện thoại,
+   hộp thoại giữa màn hình rộng 640px trên máy tính.
+   --------------------------------------------------------------------- */
+body.cho-gui-dang-mo {
+  overflow: hidden;
+}
+
+.cho-gui-lop {
+  padding: 0;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.cho-gui-hop {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  background: var(--mau-nen);
+  overflow: hidden;
+}
+
+.cho-gui__dau {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--mau-nen-the);
+  border-bottom: 1px solid var(--mau-vien);
+}
+
+.cho-gui__tieu-de {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.cho-gui__tom-tat {
+  margin: 10px 16px 0;
+  padding: 9px 12px;
+  border: 1px solid #ecd193;
+  border-left: 3px solid var(--mau-canh-bao);
+  border-radius: 8px;
+  background: var(--mau-canh-bao-nhat);
+  color: #6d4900;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.cho-gui__tom-tat[hidden] {
+  display: none;
+}
+
+.cho-gui__danh-sach {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cho-gui__the {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  background: var(--mau-nen-the);
+  border: 1px solid var(--mau-vien);
+  border-radius: 12px;
+  box-shadow: var(--bong);
+}
+
+.cho-gui__ben-trai {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 10px;
+  border-right: 1px solid var(--mau-vien);
+}
+
+.cho-gui__nhan {
+  color: var(--mau-chu-mo);
+  font-size: 0.72rem;
+}
+
+.cho-gui__so-phieu {
+  font-size: 1.35rem;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--mau-chinh-dam);
+  overflow-wrap: anywhere;
+}
+
+.cho-gui__ben-phai {
+  min-width: 0;
+}
+
+.cho-gui__thong-tin {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+}
+
+.cho-gui__dong {
+  min-width: 0;
+}
+
+.cho-gui__dong--rong {
+  grid-column: 1 / -1;
+}
+
+.cho-gui__dong-nhan {
+  display: block;
+  color: var(--mau-chu-mo);
+  font-size: 0.7rem;
+}
+
+.cho-gui__dong-gia-tri {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cho-gui__loi {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--mau-loi-nhat);
+  color: var(--mau-loi);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.cho-gui__nut {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cho-gui__nut-bo {
+  border-color: var(--mau-loi);
+  color: var(--mau-loi);
+  background: var(--mau-nen-the);
+}
+
+.cho-gui__nut-bo:hover:not(:disabled) {
+  background: var(--mau-loi-nhat);
+  border-color: var(--mau-loi);
+}
+
+.cho-gui__trong {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--mau-chu-mo);
+}
+
+.cho-gui__trong-anh {
+  width: 72px;
+  height: 72px;
+  color: #cbd5e1;
+}
+
+.cho-gui__trong p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 380px) {
+  .cho-gui__the {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 9px;
+    padding: 10px;
+  }
+
+  .cho-gui__thong-tin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 720px) {
+  .cho-gui-lop {
+    padding: 24px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cho-gui-hop {
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    max-height: min(86vh, 780px);
+    border-radius: 14px;
+    box-shadow: var(--bong-noi);
+  }
+
+  .cho-gui__dau {
+    padding: 14px 18px 12px;
+  }
+
+  .cho-gui__tom-tat {
+    margin: 12px 18px 0;
+  }
+
+  .cho-gui__danh-sach {
+    padding: 12px 18px 18px;
+  }
+}
+
+@media print {
+  .cho-gui-lop {
+    display: none !important;
+  }
+}

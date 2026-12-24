@@ -453,6 +453,7 @@
           if (!loiDauTien) loiDauTien = kq.loi || '';
           if (kq.choLai) break;
           danhDauLoi(muc.id, kq.loi);
+          capNhatNutChoGui();
         }
       } finally {
         if (daGui > 0) {
@@ -494,6 +495,37 @@
       }
       xoaKhoiHangDoi(muc.id, false);
       return { ok: false, choLai: false, ma: kq.ma, loi: kq.loi };
+    });
+  }
+
+  /**
+   * Gửi lại đúng một phiếu trong hàng đợi (nút "Gửi lại" ở bảng chờ gửi).
+   * Dùng chung khóa liên tab với bộ tự đồng bộ để không gửi trùng.
+   * Thành công: cập nhật bộ đếm theo số thực tế máy chủ trả về và xóa khỏi
+   * hàng đợi. Lỗi: giữ phiếu, ghi nhận số lần thử và lỗi cuối để hiển thị.
+   */
+  function guiLaiMotPhieu(id) {
+    return trongKhoaDongBo(async function () {
+      var muc = docMucTrongHangDoi(id);
+      if (!muc) {
+        return { ok: false, mat: true, loi: 'Phiếu không còn trong hàng đợi.' };
+      }
+      if (!dangCoMang()) {
+        var loiMang = 'Chưa có kết nối mạng.';
+        danhDauLoi(id, loiMang);
+        capNhatNutChoGui();
+        return { ok: false, choLai: true, ma: 'MANG', loi: loiMang };
+      }
+      var kq = await guiMotPhieu(muc);
+      if (kq.ok) {
+        capNhatBoDemTuKetQua(kq.data);
+        xoaKhoiHangDoi(id, false);
+        return { ok: true, data: kq.data };
+      }
+      var loi = kq.loi || 'Lỗi không rõ.';
+      danhDauLoi(id, loi);
+      capNhatNutChoGui();
+      return { ok: false, choLai: kq.choLai, ma: kq.ma, loi: loi };
     });
   }
 
@@ -564,15 +596,19 @@
   }
 
   // ===================================================================
-  // PHẦN 4 — NÚT "PHIẾU CHỜ GỬI" TRÊN THANH TRÊN
+  // PHẦN 4 — NÚT "PHIẾU CHỜ GỬI" + BẢNG DANH SÁCH PHIẾU CHỜ GỬI
   // ===================================================================
+
+  var bangChoGui = null;
+  var dangMoBangChoGui = false;
+  var dangGuiRieng = {};
 
   function capNhatNutChoGui() {
     var nut = document.getElementById('nut-cho-gui');
     var cham = document.getElementById('cham-cho-gui');
     var so = soPhieuChoGui();
     if (nut) {
-      var nhan = so > 0 ? 'Phiếu chờ gửi: ' + so + '. Bấm để gửi ngay.' : 'Phiếu chờ gửi';
+      var nhan = so > 0 ? 'Phiếu chờ gửi: ' + so + '. Bấm để xem danh sách.' : 'Phiếu chờ gửi';
       nut.title = nhan;
       nut.setAttribute('aria-label', nhan);
       nut.hidden = so === 0;
@@ -581,36 +617,256 @@
       cham.hidden = so === 0;
       cham.textContent = so > 99 ? '99+' : String(so);
     }
+    if (dangMoBangChoGui) veBangChoGui();
   }
 
   function ganNutChoGui() {
     var nut = document.getElementById('nut-cho-gui');
     if (!nut) return;
-    nut.addEventListener('click', async function () {
-      if (nut.disabled) return;
-      nut.disabled = true;
+    nut.addEventListener('click', function () {
+      moBangChoGui();
+    });
+  }
+
+  function damBaoBangChoGui() {
+    if (bangChoGui && document.body.contains(bangChoGui)) return bangChoGui;
+
+    var lop = document.createElement('div');
+    lop.className = 'lop-phu cho-gui-lop';
+    lop.id = 'bang-cho-gui';
+    lop.hidden = true;
+    lop.setAttribute('role', 'dialog');
+    lop.setAttribute('aria-modal', 'true');
+    lop.setAttribute('aria-labelledby', 'cho-gui-tieu-de');
+    lop.innerHTML =
+      '<div class="hop-thoai cho-gui-hop">' +
+        '<div class="cho-gui__dau">' +
+          '<h2 class="cho-gui__tieu-de" id="cho-gui-tieu-de">Phiếu chờ gửi</h2>' +
+          '<button class="nut nut--vien nut--icon nut--nho" type="button" id="cho-gui-dong" title="Đóng" aria-label="Đóng">' +
+            '<svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="cho-gui__tom-tat" id="cho-gui-tom-tat" hidden></div>' +
+        '<div class="cho-gui__danh-sach" id="cho-gui-danh-sach"></div>' +
+      '</div>';
+    document.body.appendChild(lop);
+    bangChoGui = lop;
+
+    lop.addEventListener('click', function (e) {
+      if (e.target === lop) dongBangChoGui();
+    });
+    var nutDong = lop.querySelector('#cho-gui-dong');
+    if (nutDong) nutDong.addEventListener('click', dongBangChoGui);
+    document.addEventListener('keydown', function (e) {
+      if (!dangMoBangChoGui) return;
+      if (e.key === 'Escape' || e.key === 'Esc') dongBangChoGui();
+    });
+    return lop;
+  }
+
+  function moBangChoGui() {
+    var lop = damBaoBangChoGui();
+    if (!lop) return;
+    dangMoBangChoGui = true;
+    lop.hidden = false;
+    if (document.body) document.body.classList.add('cho-gui-dang-mo');
+    veBangChoGui();
+    var nutDong = lop.querySelector('#cho-gui-dong');
+    if (nutDong && typeof nutDong.focus === 'function') {
       try {
-        var kq = await dayHangDoi();
-        if (kq.daGui > 0) {
-          bao('Đã gửi ' + kq.daGui + ' phiếu đang chờ.', 'thanh-cong');
-        } else if (kq.conLai > 0) {
+        nutDong.focus();
+      } catch (e) {
+        /* bỏ qua */
+      }
+    }
+  }
+
+  function dongBangChoGui() {
+    if (bangChoGui) bangChoGui.hidden = true;
+    dangMoBangChoGui = false;
+    if (document.body) document.body.classList.remove('cho-gui-dang-mo');
+    var nut = document.getElementById('nut-cho-gui');
+    if (nut && !nut.hidden && typeof nut.focus === 'function') {
+      try {
+        nut.focus();
+      } catch (e) {
+        /* bỏ qua */
+      }
+    }
+  }
+
+  function giaTriHienThi(v) {
+    var s = v === null || v === undefined ? '' : String(v).trim();
+    return s || '—';
+  }
+
+  function themDongThongTin(cha, nhan, giaTri, rong) {
+    var dong = document.createElement('div');
+    dong.className = 'cho-gui__dong' + (rong ? ' cho-gui__dong--rong' : '');
+    var n = document.createElement('span');
+    n.className = 'cho-gui__dong-nhan';
+    n.textContent = nhan;
+    var g = document.createElement('span');
+    g.className = 'cho-gui__dong-gia-tri';
+    g.textContent = giaTri;
+    dong.appendChild(n);
+    dong.appendChild(g);
+    cha.appendChild(dong);
+  }
+
+  function taoTheChoGui(muc) {
+    var duLieu = muc && muc.duLieu ? muc.duLieu : {};
+    var hienThi = muc && muc.hienThi ? muc.hienThi : {};
+    var id = String((muc && muc.id) || '');
+    var soLanThu = Number(muc && muc.soLanThu) || 0;
+    var dangGui = Boolean(dangGuiRieng[id]);
+
+    var the = document.createElement('article');
+    the.className = 'cho-gui__the';
+    the.setAttribute('data-id', id);
+
+    var trai = document.createElement('div');
+    trai.className = 'cho-gui__ben-trai';
+    var nhanSo = document.createElement('span');
+    nhanSo.className = 'cho-gui__nhan';
+    nhanSo.textContent = 'Số phiếu';
+    var soEl = document.createElement('strong');
+    soEl.className = 'cho-gui__so-phieu';
+    soEl.textContent = giaTriHienThi(duLieu.so_phieu || hienThi.soPhieu);
+    trai.appendChild(nhanSo);
+    trai.appendChild(soEl);
+    the.appendChild(trai);
+
+    var phai = document.createElement('div');
+    phai.className = 'cho-gui__ben-phai';
+    var thongTin = document.createElement('div');
+    thongTin.className = 'cho-gui__thong-tin';
+    themDongThongTin(thongTin, 'Số đơn', giaTriHienThi(hienThi.soDon));
+    themDongThongTin(thongTin, 'Ngày giao', giaTriHienThi(hienThi.ngayGiao));
+    themDongThongTin(thongTin, 'Công ty', giaTriHienThi(hienThi.khachHang), true);
+    themDongThongTin(thongTin, 'Công trình', giaTriHienThi(hienThi.congTrinh), true);
+    themDongThongTin(
+      thongTin,
+      'Lượng xuất',
+      giaTriHienThi(hienThi.luongXuat || duLieu.luong_xuat)
+    );
+    themDongThongTin(thongTin, 'Số lần thử', String(soLanThu));
+    themDongThongTin(thongTin, 'Tài xế', giaTriHienThi(hienThi.taiXe));
+    themDongThongTin(thongTin, 'Số xe', giaTriHienThi(hienThi.soXe));
+    phai.appendChild(thongTin);
+
+    var loiCuoi = String((muc && muc.loiCuoi) || '').trim();
+    if (loiCuoi) {
+      var pLoi = document.createElement('p');
+      pLoi.className = 'cho-gui__loi';
+      pLoi.textContent = 'Lỗi cuối: ' + loiCuoi;
+      phai.appendChild(pLoi);
+    }
+
+    var hangNut = document.createElement('div');
+    hangNut.className = 'cho-gui__nut';
+    var nutGui = document.createElement('button');
+    nutGui.type = 'button';
+    nutGui.className = 'nut nut--chinh nut--nho';
+    nutGui.textContent = dangGui ? 'Đang gửi...' : 'Gửi lại';
+    nutGui.disabled = dangGui;
+    nutGui.addEventListener('click', function () {
+      xuLyGuiLai(id);
+    });
+    var nutBo = document.createElement('button');
+    nutBo.type = 'button';
+    nutBo.className = 'nut nut--vien nut--nho cho-gui__nut-bo';
+    nutBo.textContent = 'Bỏ phiếu';
+    nutBo.disabled = dangGui;
+    nutBo.addEventListener('click', function () {
+      xuLyBoPhieu(id);
+    });
+    hangNut.appendChild(nutGui);
+    hangNut.appendChild(nutBo);
+    phai.appendChild(hangNut);
+
+    the.appendChild(phai);
+    return the;
+  }
+
+  function veBangChoGui() {
+    if (!bangChoGui) return;
+    var danhSach = bangChoGui.querySelector('#cho-gui-danh-sach');
+    var tomTat = bangChoGui.querySelector('#cho-gui-tom-tat');
+    if (!danhSach || !tomTat) return;
+
+    var ds = docHangDoi();
+    tomTat.hidden = ds.length === 0;
+    tomTat.textContent =
+      'Còn ' + ds.length + ' phiếu chờ gửi — sẽ tự gửi khi có mạng';
+    danhSach.textContent = '';
+
+    if (!ds.length) {
+      var trong = document.createElement('div');
+      trong.className = 'cho-gui__trong';
+      trong.innerHTML =
+        '<svg class="cho-gui__trong-anh" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M18 8h20l10 10v38H18z"/>' +
+          '<path d="M38 8v10h10"/>' +
+          '<path d="M24 30h16M24 38h16M24 46h10"/>' +
+        '</svg>' +
+        '<p>Không còn phiếu chờ gửi.</p>';
+      danhSach.appendChild(trong);
+      return;
+    }
+
+    for (var i = 0; i < ds.length; i++) {
+      danhSach.appendChild(taoTheChoGui(ds[i]));
+    }
+  }
+
+  function xuLyBoPhieu(id) {
+    if (dangGuiRieng[id]) return;
+    var muc = docMucTrongHangDoi(id);
+    var so = muc && muc.duLieu && muc.duLieu.so_phieu ? muc.duLieu.so_phieu : '(chưa có số)';
+    var dongY = window.confirm(
+      'Bỏ phiếu chờ gửi ' + so + '? Phiếu này sẽ không được gửi lên máy chủ nữa.'
+    );
+    if (!dongY) return;
+    xoaKhoiHangDoi(id, false);
+  }
+
+  function xuLyGuiLai(id) {
+    if (dangGuiRieng[id]) return;
+    var truoc = docMucTrongHangDoi(id);
+    var soPhieu =
+      truoc && truoc.duLieu && truoc.duLieu.so_phieu ? truoc.duLieu.so_phieu : '';
+    dangGuiRieng[id] = true;
+    veBangChoGui();
+    guiLaiMotPhieu(id).then(
+      function (kq) {
+        delete dangGuiRieng[id];
+        if (kq && kq.ok) {
+          var soCuoi = String((kq.data && kq.data.so_phieu) || soPhieu || '');
+          bao('Đã gửi phiếu ' + soCuoi + '.', 'thanh-cong');
+        } else if (!kq || !kq.mat) {
           bao(
-            'Còn ' +
-              kq.conLai +
-              ' phiếu chưa gửi được: ' +
-              (kq.loi || 'chưa có mạng') +
+            'Chưa gửi được phiếu ' +
+              (soPhieu || '') +
+              ': ' +
+              ((kq && kq.loi) || 'lỗi không rõ') +
               '.',
             'canh-bao',
-            6000
+            7000
           );
-        } else {
-          bao('Không còn phiếu chờ gửi.', 'thanh-cong');
         }
-      } finally {
-        nut.disabled = false;
         capNhatNutChoGui();
+      },
+      function (loi) {
+        delete dangGuiRieng[id];
+        capNhatNutChoGui();
+        bao(
+          'Không gửi được phiếu: ' + (loi && loi.message ? loi.message : 'lỗi không rõ'),
+          'loi',
+          7000
+        );
       }
-    });
+    );
   }
 
   // ===================================================================

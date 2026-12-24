@@ -9,7 +9,7 @@
 // (luôn có bản mới), chậm hoặc rớt mạng thì lấy bản đã lưu.
 // =====================================================================
 
-var PHIEN_BAN = 'tsgtnt-rust-0.4.0';
+var PHIEN_BAN = 'tsgtnt-rust-0.4.1';
 var CACHE_TINH = PHIEN_BAN + '-tinh';
 
 // Tài nguyên tĩnh cần có để app mở được ngay cả khi mất mạng.

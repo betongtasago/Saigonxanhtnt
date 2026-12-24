@@ -87,6 +87,7 @@ pub struct DonFormView {
     pub quay_ve_q: String,
 }
 
+#[derive(Clone)]
 pub struct CongTrinhGoiY {
     pub ten: String,
     pub nhan: String,

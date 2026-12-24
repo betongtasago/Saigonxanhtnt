@@ -34,3 +34,7 @@
 
 /* Nút đăng xuất trên thanh trên (form bọc nút) */
 .thanh-tren__dang-xuat { display: inline-flex; }
+
+/* Trang Dữ liệu chuyến: thanh nút chọn/xóa chuyến phía trên bảng */
+#thanh-xoa-chon { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 6px; }
+#thanh-xoa-chon [hidden] { display: none; }

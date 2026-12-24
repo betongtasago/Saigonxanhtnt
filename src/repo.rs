@@ -706,3 +706,66 @@ pub async fn ds_tong_hop_ngay(
         .await?;
     tu_danh_sach(rows)
 }
+
+
+// ---------------------------------------------------------------------
+// DỮ LIỆU CHUYẾN
+// ---------------------------------------------------------------------
+
+use crate::chuyen::{PhieuChuyen, TaiXeChuyen, XeChuyen};
+
+/// Toàn bộ chuyến (mọi phiếu, mọi đơn hàng) — đọc thẳng bảng phieu,
+/// cùng nguồn với trang in phiếu. Mới nhất trước, tối đa 2000 dòng.
+pub async fn ds_chuyen(sb: &Supabase, token: &str) -> Result<Vec<PhieuChuyen>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "phieu",
+            &[
+                (
+                    "select",
+                    "id, so_phieu, ngay_giao, khach_hang_ten, cong_trinh_ten, hang_muc, \
+ma_mac, mac_be_tong_ten, do_sut, don_vi, cap_ben, phu_gia, luong_xuat, so_km, bttd, \
+loai_chuyen, loai_bom, nv_giao_nhan, cong_trinh_id, dia_diem, ghi_chu, \
+tai_xe_id, tai_xe_ten, xe_id, so_xe, niem_chi, \
+gio_khoi_hanh, gio_den, gio_xa_bom, gio_cham_dut, \
+trang_thai, don_hang_id, created_at"
+                        .to_string(),
+                ),
+                ("order", "ngay_giao.desc,created_at.desc".to_string()),
+                ("limit", "2000".to_string()),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}
+
+/// Danh mục tài xế (gồm cả ngừng dùng) cho bảng tổng hợp theo tài xế.
+pub async fn ds_tai_xe_chuyen(sb: &Supabase, token: &str) -> Result<Vec<TaiXeChuyen>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "tai_di_xe",
+            &[
+                ("select", "id,ma,ho_ten,active".to_string()),
+                ("order", "ho_ten.asc".to_string()),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}
+
+/// Danh mục xe (gồm cả ngừng dùng) cho bộ lọc theo biển số và mã xe.
+pub async fn ds_xe_chuyen(sb: &Supabase, token: &str) -> Result<Vec<XeChuyen>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "xe",
+            &[
+                ("select", "id,ma,bien_so,active".to_string()),
+                ("order", "bien_so.asc".to_string()),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}

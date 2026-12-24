@@ -6,6 +6,7 @@
 
 pub mod auth_pages;
 pub mod bao_cao;
+pub mod chuyen;
 pub mod orders;
 pub mod print;
 
@@ -187,6 +188,13 @@ pub fn menu_theo_quyen(phien: &Phien, dang_o: &str) -> Vec<MenuItem> {
             nhan: "Đơn hàng".to_string(),
             href: "/don-hang".to_string(),
             dang_o: dang_o == "/don-hang",
+        });
+    }
+    if q.xem_tat_ca_phieu {
+        ds.push(MenuItem {
+            nhan: "Dữ liệu chuyến".to_string(),
+            href: "/du-lieu-chuyen".to_string(),
+            dang_o: dang_o == "/du-lieu-chuyen",
         });
     }
     // Báo cáo: mọi vai trò đăng nhập đều thấy trên menu (vai trò không

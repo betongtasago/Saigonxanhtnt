@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>{{ tieu_de }} · Cấp hàng bê tông TSG TNT</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/bao-cao.css">
+  <link rel="stylesheet" href="/css/du-lieu-chuyen.css">
+  <link rel="stylesheet" href="/app/tsgtnt.css">
+  <meta name="theme-color" content="#155e8c">
+  <link rel="stylesheet" href="/css/pro.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TSGTNT">
+</head>
+<body>
+
+  {% include "partials/thanh_tren.html" %}
+
+  {% match thong_bao %}
+  {% when Some with (tb) %}
+  <div class="khung-thong-bao" role="status" aria-live="polite">
+    <div class="thong-bao thong-bao--{{ tb.loai }}">
+      <span class="thong-bao__noi-dung">{{ tb.noi_dung }}</span>
+      <button class="thong-bao__dong" type="button" aria-label="Đóng thông báo" onclick="this.parentElement.remove()">×</button>
+    </div>
+  </div>
+  {% when None %}
+  {% endmatch %}
+
+  <main class="noi-dung">
+
+    <!-- ============================================================
+         ĐẦU TRANG
+         ============================================================ -->
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Dữ liệu chuyến</h1>
+      </div>
+      <div class="dau-trang__cap-nhat">
+        <span class="chu-mo chu-nho" id="trang-thai-cap-nhat">{{ cap_nhat_text }}</span>
+        {% if co_quyen %}
+        <a class="nut nut--chinh nut--vien-chu" id="nut-xuat-excel" href="{{ href_xuat_excel }}"
+           title="Xuất Excel theo đúng bảng đang xem (tab, bộ lọc xe)">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xuat"></use></svg>
+          Xuất Excel
+        </a>
+        {% endif %}
+        <a class="nut nut--vien nut--icon nut--nho" href="{{ href_tai_lai }}"
+           title="Tải lại" aria-label="Tải lại">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tai-lai"></use></svg>
+        </a>
+      </div>
+    </div>
+
+    {% if khong_co_quyen %}
+    <div class="hop-canh-bao mt" id="khong-co-quyen">
+      <strong>Vai trò của bạn không xem được dữ liệu chuyến của tất cả tài xế.</strong>
+      Dữ liệu chuyến dành cho quản trị viên, điều độ và kế toán.
+      Bạn vẫn xem và in được phiếu của mình ở trang
+      <a href="/bao-cao">Báo cáo</a>.
+    </div>
+    {% else %}
+
+    <div id="khu-chuyen">
+
+      <!-- ============================================================
+           NĂM THẺ SỐ LIỆU — tính trên TẤT CẢ chuyến, trừ chuyến đã hủy
+           ============================================================ -->
+      <section class="bang-dieu-khien" aria-label="Tổng quan chuyến">
+        <div class="the-chieu">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-xe"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Tổng số chuyến</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-so-chuyen">{{ so_chuyen_text }}</strong>
+          <span class="the-chieu__phu">không tính chuyến đã hủy</span>
+        </div>
+
+        <div class="the-chieu the-chieu--xanh">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-ghi-so"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Tổng khối lượng</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-khoi-luong">{{ khoi_luong_text }}</strong>
+          <span class="the-chieu__phu">cộng tất cả đơn hàng</span>
+        </div>
+
+        <div class="the-chieu the-chieu--la">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-loc"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Lớn / Nhỏ</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-lon-nho">{{ lon_nho_text }}</strong>
+          <span class="the-chieu__phu">theo loại xe 8 m3 / 10 m3</span>
+        </div>
+
+        <div class="the-chieu the-chieu--tim">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-xe"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">Tổng km</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-km">{{ km_text }}</strong>
+          <span class="the-chieu__phu" id="chi-so-km-phu">{{ km_phu_text }}</span>
+        </div>
+
+        <div class="the-chieu the-chieu--cam">
+          <div class="the-chieu__dau">
+            <span class="the-chieu__icon" aria-hidden="true">
+              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-tai-khoan"></use></svg>
+            </span>
+            <span class="the-chieu__nhan">BTTD</span>
+          </div>
+          <strong class="the-chieu__gia-tri" id="chi-so-bttd">{{ bttd_text }}</strong>
+          <span class="the-chieu__phu">BTTD cộng dồn các chuyến</span>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           CHỌN KIỂU BẢNG
+           ============================================================ -->
+      <div class="danh-sach-tab" id="tab-chuyen" role="tablist">
+        <a class="tab{% if la_tai_xe %} dang-o{% endif %}" href="{{ href_tab_tai_xe }}" role="tab"
+           aria-selected="{{ la_tai_xe }}">Tổng hợp theo tài xế</a>
+        <a class="tab{% if la_chi_tiet %} dang-o{% endif %}" href="{{ href_tab_chi_tiet }}" role="tab"
+           aria-selected="{{ la_chi_tiet }}">Chi tiết chuyến</a>
+      </div>
+
+      <!-- ============================================================
+           LỌC THEO XE — chỉ hiện ở tab Chi tiết chuyến
+           ============================================================ -->
+      {% if la_chi_tiet %}
+      <form class="loc-xe" id="loc-xe" method="get" action="/du-lieu-chuyen">
+        <input type="hidden" name="tab" value="chi-tiet">
+        <label class="loc-xe__nhan" for="o-loc-xe">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xe"></use></svg>
+          Lọc theo xe
+        </label>
+        <select class="o-chon loc-xe__o" id="o-loc-xe" name="xe" aria-label="Chọn xe để lọc chuyến"
+                {% if xe_chon_duoc %}{% else %} disabled{% endif %}>
+          <option value="">Tất cả các xe</option>
+          {% for op in ds_xe_loc %}
+          <option value="{{ op.gia_tri }}"{% if op.chon %} selected{% endif %}>{{ op.nhan }}</option>
+          {% endfor %}
+        </select>
+        {% if co_loc_xe %}
+        <a class="nut nut--vien nut--nho" id="nut-xoa-loc-xe" href="{{ href_bo_loc }}">Bỏ lọc</a>
+        {% endif %}
+        <noscript>
+          <button class="nut nut--vien nut--nho" type="submit">Lọc</button>
+        </noscript>
+        <span class="chu-mo chu-nho loc-xe__so" id="loc-xe-so">{{ loc_xe_so }}</span>
+      </form>
+      {% endif %}
+
+      <!-- ============================================================
+           BẢNG DỮ LIỆU CHUYẾN
+           ============================================================ -->
+      <section class="the the--goon">
+        <div class="the__dau">
+          <h2 id="tieu-de-bang">{{ tieu_de_bang }}</h2>
+          <span class="chu-mo chu-nho" id="so-dong-bang">{{ so_dong_bang }}</span>
+        </div>
+
+        {% if la_chi_tiet %}
+        <form id="form-xoa-chuyen" method="post" action="/du-lieu-chuyen/xoa" hidden>
+          <input type="hidden" name="tab" value="chi-tiet">
+          <input type="hidden" name="xe" value="{{ xe }}">
+          <input type="hidden" name="ids" id="o-ids-xoa" value="">
+        </form>
+        {% if la_quan_tri %}
+        <div class="hang-nut" id="thanh-xoa-chon">
+          <button class="nut nut--chon-tat-ca" type="button" id="nut-chon-tat-ca"
+                  title="Chọn tất cả các dòng đang hiển thị">
+            <span id="chu-chon-tat-ca">Chọn tất cả</span>
+          </button>
+          <button class="nut nut--nguy-hiem nut--xoa-chon" type="submit" form="form-xoa-chuyen" id="nut-xoa-da-chon" hidden
+                  data-xac-nhan="Xóa các phiếu đã chọn? Các phiếu này sẽ bị xóa HẲN khỏi hệ thống, không in lại được và không còn tính vào khối lượng ở Báo cáo. Không thể hoàn tác.">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa"></use></svg>
+            <span id="chu-xoa-da-chon">Xóa đã chọn</span>
+          </button>
+        </div>
+        {% endif %}
+        {% endif %}
+
+        <div class="khung-bang">
+          <table class="bang bang--card bang--chen bang--be-tro" id="bang-chuyen">
+            <thead>
+              {% if la_tai_xe %}
+              <tr>
+                <th>Mã tài xế</th>
+                <th>Tài xế</th>
+                <th>Mã xe</th>
+                <th>Biển số xe</th>
+                <th class="phai">Số chuyến</th>
+                <th class="phai">Lớn</th>
+                <th class="phai">Nhỏ</th>
+                <th class="phai">Khối lượng</th>
+                <th class="phai">BTTD (m3)</th>
+                <th class="phai">Tổng km</th>
+              </tr>
+              {% else %}
+              <tr>
+                {% if co_chon_xoa %}
+                <th class="o-chon__cot">
+                  <input type="checkbox" class="tich-dong tich-dong--tat-ca" id="chon-tat-ca"
+                         title="Chọn tất cả" aria-label="Chọn tất cả">
+                </th>
+                {% endif %}
+                <th>Ngày giao</th>
+                <th>Số phiếu</th>
+                <th>Mã tài xế</th>
+                <th>Tài xế</th>
+                <th>Mã xe</th>
+                <th>Biển số xe</th>
+                <th>Khách hàng</th>
+                <th>Công trình</th>
+                <th>Mác</th>
+                <th class="phai">Lượng xuất</th>
+                <th class="phai">BTTD (m3)</th>
+                <th>Loại chuyến</th>
+                <th class="phai">Km</th>
+                <th>Giờ chuyến</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+              {% endif %}
+            </thead>
+            <tbody>
+              {% if co_dong %}
+              {% if la_tai_xe %}
+              {% for d in ds_tai_xe %}
+              <tr>
+                <td data-label="Mã tài xế">{{ d.ma }}</td>
+                <td data-label="Tài xế">{{ d.ten }}</td>
+                <td data-label="Mã xe" class="o-nhieu-dong">{{ d.ma_xe }}</td>
+                <td data-label="Biển số xe" class="o-nhieu-dong">{{ d.bien_so }}</td>
+                <td data-label="Số chuyến" class="phai so">{{ d.so_chuyen }}</td>
+                <td data-label="Lớn" class="phai so">{{ d.lon }}</td>
+                <td data-label="Nhỏ" class="phai so">{{ d.nho }}</td>
+                <td data-label="Khối lượng" class="phai so">{{ d.khoi_luong }}</td>
+                <td data-label="BTTD (m3)" class="phai so">{{ d.bttd }}</td>
+                <td data-label="Tổng km" class="phai so">{{ d.km }}</td>
+              </tr>
+              {% endfor %}
+              {% else %}
+              {% for d in ds_chi_tiet %}
+              <tr>
+                {% if co_chon_xoa %}
+                <td data-label="Chọn" class="o-chon__cot">
+                  {% if d.da_huy %}
+                  <input type="checkbox" class="tich-dong" form="form-xoa-chuyen" name="xoa" value="{{ d.id }}"
+                         disabled title="Dòng này không xóa được" aria-label="Chọn dòng {{ d.so_phieu }}">
+                  {% else %}
+                  <input type="checkbox" class="tich-dong" form="form-xoa-chuyen" name="xoa" value="{{ d.id }}"
+                         aria-label="Chọn dòng {{ d.so_phieu }}">
+                  {% endif %}
+                </td>
+                {% endif %}
+                <td data-label="Ngày giao">{{ d.ngay_giao }}</td>
+                <td data-label="Số phiếu"><span class="so-don">{{ d.so_phieu }}</span></td>
+                <td data-label="Mã tài xế">{{ d.ma_tai_xe }}</td>
+                <td data-label="Tài xế">{{ d.tai_xe }}</td>
+                <td data-label="Mã xe">{{ d.ma_xe }}</td>
+                <td data-label="Biển số xe">{{ d.bien_so }}</td>
+                <td data-label="Khách hàng">{{ d.khach_hang }}</td>
+                <td data-label="Công trình">{{ d.cong_trinh }}</td>
+                <td data-label="Mác">{{ d.mac }}</td>
+                <td data-label="Lượng xuất" class="phai so">{{ d.luong_xuat }}</td>
+                <td data-label="BTTD (m3)" class="phai so">{{ d.bttd }}</td>
+                <td data-label="Loại chuyến">{{ d.loai_chuyen }}</td>
+                <td data-label="Km" class="phai so">{{ d.km }}</td>
+                <td data-label="Giờ chuyến">{{ d.gio_chuyen }}</td>
+                <td data-label="Trạng thái">
+                  <span class="nhan-trang-thai {{ d.trang_thai_class }}">{{ d.trang_thai_text }}</span>
+                </td>
+                <td data-label="Thao tác">
+                  <div class="nut-hang">
+                    <a class="nut nut--vien nut--icon nut--nho" href="{{ d.in_href }}" target="_blank" rel="noopener"
+                       title="In phiếu" aria-label="In phiếu">
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-in"></use></svg>
+                    </a>
+                    {% if la_quan_tri %}
+                    <button class="nut nut--vien nut--icon nut--nho" type="submit" form="form-xoa-chuyen"
+                            name="xoa_mot" value="{{ d.id }}" title="Xóa phiếu" aria-label="Xóa phiếu"
+                            data-xac-nhan="{{ d.xoa_xac_nhan }}">
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa"></use></svg>
+                    </button>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+              {% endif %}
+              {% else %}
+              <tr>
+                <td class="bang__trong" colspan="{% if la_tai_xe %}10{% else %}{% if co_chon_xoa %}17{% else %}16{% endif %}{% endif %}">{{ dong_trong_text }}</td>
+              </tr>
+              {% endif %}
+            </tbody>
+            {% if co_dong %}
+            <tfoot>
+              {% if la_tai_xe %}
+              <tr>
+                <td>{{ ft_nhan }}</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td class="phai so">{{ ft_so_chuyen }}</td>
+                <td class="phai so">{{ ft_lon }}</td>
+                <td class="phai so">{{ ft_nho }}</td>
+                <td class="phai so">{{ ft_khoi_luong }}</td>
+                <td class="phai so">{{ ft_bttd }}</td>
+                <td class="phai so">{{ ft_km }}</td>
+              </tr>
+              {% else %}
+              <tr>
+                {% if co_chon_xoa %}<td></td>{% endif %}
+                <td>Tổng</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td class="phai so">{{ chi_tiet_tong_khoi_luong }}</td>
+                <td class="phai so">{{ chi_tiet_tong_bttd }}</td>
+                <td></td>
+                <td class="phai so">{{ chi_tiet_tong_km }}</td>
+                <td></td>
+                <td></td>
+                <td></td>
+              </tr>
+              {% endif %}
+            </tfoot>
+            {% endif %}
+          </table>
+        </div>
+      </section>
+
+    </div>
+    {% endif %}
+
+  </main>
+
+  {% include "partials/chan_trang.html" %}
+
+  <script src="/app/du-lieu-chuyen.js" defer></script>
+</body>
+</html>

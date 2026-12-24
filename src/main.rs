@@ -12,6 +12,7 @@
 
 mod auth;
 mod bao_cao;
+mod chuyen;
 mod config;
 mod format;
 mod handlers;
@@ -143,6 +144,18 @@ async fn main() {
         .route(
             "/bao-cao/xuat-excel",
             get(handlers::bao_cao::xuat_excel_bao_cao),
+        )
+        .route(
+            "/du-lieu-chuyen",
+            get(handlers::chuyen::trang_du_lieu_chuyen),
+        )
+        .route(
+            "/du-lieu-chuyen/xuat-excel",
+            get(handlers::chuyen::xuat_excel_chuyen),
+        )
+        .route(
+            "/du-lieu-chuyen/xoa",
+            post(handlers::chuyen::xu_ly_xoa_chuyen),
         )
         .fallback(phuc_vu_tinh)
         .with_state(state);

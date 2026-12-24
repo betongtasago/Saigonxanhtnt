@@ -126,6 +126,14 @@ pub fn gio_hien_tai_vn() -> String {
         .to_string()
 }
 
+/// Mốc thời gian đặt tên file: "YYYYMMDD-HHMM" theo giờ Việt Nam.
+pub fn ma_thoi_gian_vn() -> String {
+    Utc::now()
+        .with_timezone(&mui_gio_vn())
+        .format("%Y%m%d-%H%M")
+        .to_string()
+}
+
 /// 'HH:MM' + ngày YYYY-MM-DD -> ISO timestamp (giờ Việt Nam, +07:00).
 pub fn gio_iso_tu_gio(gio: &str, ngay: &str) -> Option<String> {
     let gio = gio.trim();

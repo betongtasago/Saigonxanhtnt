@@ -1,0 +1,15 @@
+{
+  "name": "tsgtnt-zalo-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bot Zalo cá nhân đọc ảnh báo cáo sản xuất trong nhóm, tổng hợp theo công ty - công trình - ngày",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node selftest.js"
+  },
+  "dependencies": {
+    "zca-js": "2.4.0"
+  }
+}

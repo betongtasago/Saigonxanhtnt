@@ -2,3 +2,5 @@ target
 .git
 www
 node_modules
+bot/data
+data

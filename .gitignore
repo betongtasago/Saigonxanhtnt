@@ -4,6 +4,9 @@
 .perch/
 node_modules/
 
+# Phiên đăng nhập Zalo của bot (cookies) — tuyệt đối không đưa lên GitHub
+bot/data/
+
 # Thư mục gom để đóng gói app (sinh lại bằng: npm run dong-goi)
 www/
 

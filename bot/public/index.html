@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#155e8c">
+  <title>Bot Zalo — Báo cáo sản xuất</title>
+  <link rel="stylesheet" href="/bot/style.css">
+</head>
+<body>
+  <main class="trang">
+    <header class="dau">
+      <img class="logo" src="/assets/icon.png" alt="TSGTNT" width="44" height="44">
+      <div>
+        <p class="nhan-nho">TSGTNT · BOT ZALO</p>
+        <h1>Báo cáo sản xuất từ ảnh trong nhóm</h1>
+      </div>
+    </header>
+
+    <div id="loi-he-thong" class="thong-bao loi" hidden></div>
+
+    <section id="the-mat-khau" class="the" hidden>
+      <h2>Mở khoá trang bot</h2>
+      <p class="ghi-chu">Trang này điều khiển tài khoản Zalo của bạn. Nhập mật khẩu đã đặt cho bot (BOT_PASSWORD).</p>
+      <form id="form-mat-khau" class="form">
+        <label>Mật khẩu
+          <input id="o-mat-khau" type="password" autocomplete="current-password" required>
+        </label>
+        <div class="hang-nut">
+          <button class="nut chinh" type="submit">Mở trang</button>
+        </div>
+        <p id="loi-mat-khau" class="thong-bao loi" hidden></p>
+      </form>
+    </section>
+
+    <div id="noi-dung-chinh" hidden>
+      <section class="the" id="the-ket-noi">
+        <div class="hang-tieu-de">
+          <h2>Kết nối Zalo</h2>
+          <span id="cham-trang-thai" class="cham xam" aria-hidden="true"></span>
+        </div>
+        <p id="trang-thai-text" class="trang-thai">Chưa đăng nhập Zalo</p>
+        <p id="trang-thai-mo-ta" class="ghi-chu"></p>
+
+        <div id="vung-qr" class="vung-qr" hidden>
+          <img id="anh-qr" alt="Mã QR đăng nhập Zalo" width="230" height="230">
+          <p class="ghi-chu">
+            Mở <b>Zalo</b> trên điện thoại → biểu tượng <b>Quét mã QR</b> → quét mã này → bấm
+            <b>Xác nhận đăng nhập</b> trên điện thoại. Mã chỉ dùng một lần, hết hạn thì bấm “Tạo mã QR mới”.
+          </p>
+        </div>
+
+        <div class="hang-nut">
+          <button id="nut-dang-nhap" class="nut chinh" type="button">Đăng nhập bằng mã QR</button>
+          <button id="nut-tao-ma-moi" class="nut chinh" type="button" hidden>Tạo mã QR mới</button>
+          <button id="nut-ket-noi-lai" class="nut" type="button" hidden>Kết nối lại</button>
+          <button id="nut-dang-xuat" class="nut nguy-hiem" type="button" hidden>Đăng xuất</button>
+        </div>
+
+        <div id="thong-tin-tai-khoan" class="thong-tin" hidden></div>
+        <div id="canh-bao-gemini" class="thong-bao canh-bao" hidden></div>
+        <div id="loi-ket-noi" class="thong-bao loi" hidden></div>
+      </section>
+
+      <section class="the" id="the-bao-cao">
+        <h2>Lập báo cáo từ nhóm</h2>
+        <p class="ghi-chu">Chọn nhóm, ngày cần báo cáo rồi bấm tạo. Bot sẽ đọc ảnh báo cáo trong nhóm của ngày đó, tổng hợp theo từng công ty – công trình.</p>
+        <form id="form-bao-cao" class="form">
+          <label>Nhóm Zalo
+            <select id="chon-nhom" required>
+              <option value="">Chưa có nhóm</option>
+            </select>
+          </label>
+          <div class="hai-cot">
+            <label>Ngày cần báo cáo
+              <input id="chon-ngay" type="date" required>
+            </label>
+            <label>Từ khoá (không bắt buộc)
+              <input id="o-tu-khoa" type="text" maxlength="80" placeholder="VD: Cty ABC">
+            </label>
+          </div>
+          <label class="o-kiem"><input id="o-gui-nhom" type="checkbox" checked> Gửi báo cáo vào nhóm Zalo</label>
+          <div class="hang-nut">
+            <button id="nut-lap" class="nut chinh" type="submit">Tạo báo cáo</button>
+            <button id="nut-tai-nhom" class="nut" type="button">Tải lại nhóm</button>
+          </div>
+          <div id="loi-nhom" class="thong-bao loi" hidden></div>
+          <div id="tien-do" class="tien-do" hidden>
+            <span id="tien-do-text"></span>
+            <div class="thanh"><i id="thanh-day"></i></div>
+          </div>
+          <div id="loi-bao-cao" class="thong-bao loi" hidden></div>
+        </form>
+
+        <div id="ket-qua" hidden>
+          <div class="hang-tieu-de">
+            <h3>Kết quả</h3>
+            <button id="nut-chep" class="nut nho" type="button">Chép văn bản</button>
+          </div>
+          <pre id="van-ban-bao-cao"></pre>
+          <p id="da-gui" class="ghi-chu"></p>
+        </div>
+      </section>
+
+      <section class="the" id="the-lenh">
+        <h2>Ra lệnh trong nhóm Zalo</h2>
+        <p class="ghi-chu">Gõ lệnh ngay trong nhóm có tài khoản bot. Lệnh phải bắt đầu bằng dấu <code>/</code> hoặc <code>!</code> để bot không trả lời nhầm câu chuyện thường ngày.</p>
+        <ul class="ds-lenh">
+          <li><code>/baocao 24/12/2026</code> — đọc ảnh gửi trong ngày và gửi báo cáo vào nhóm</li>
+          <li><code>/baocao 24/12</code> — tự lấy năm nay</li>
+          <li><code>/baocao hôm nay</code> · <code>/baocao hôm qua</code></li>
+          <li><code>/baocao 24/12 Cty ABC</code> — chỉ lọc công ty/công trình khớp từ khoá</li>
+          <li><code>/baocao</code> — báo cáo hôm nay</li>
+          <li><code>/help</code> — xem hướng dẫn</li>
+        </ul>
+
+        <div class="the-nho">
+          <h3>Thêm bot vào nhóm mới</h3>
+          <p class="ghi-chu">Cách 1: dùng Zalo trên điện thoại thêm tài khoản bot vào nhóm như thành viên. Cách 2: nhắn riêng cho bot hoặc dán link mời nhóm <code>https://zalo.me/g/...</code> vào đây.</p>
+          <form id="form-vao-nhom" class="form hang-form">
+            <input id="o-link-nhom" type="url" placeholder="https://zalo.me/g/..." required>
+            <button class="nut" type="submit">Vào nhóm</button>
+          </form>
+          <div id="ket-qua-vao-nhom" class="thong-bao" hidden></div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="chan-trang">
+      <p>Bot dùng tài khoản Zalo cá nhân qua thư viện không chính thức zca-js. Nên dùng một tài khoản riêng cho bot và không mở Zalo Web cùng lúc.</p>
+      <p><a href="/">← Về ứng dụng TSGTNT</a></p>
+    </footer>
+  </main>
+  <script src="/bot/app.js"></script>
+</body>
+</html>

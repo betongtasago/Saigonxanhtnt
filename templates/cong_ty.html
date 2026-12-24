@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <title>{{ tieu_de }} · Cấp hàng bê tông TSG TNT</title>
-  <link rel="icon" type="image/png" href="/assets/favicon.png">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/don-hang.css">
-  <link rel="stylesheet" href="/app/tsgtnt.css">
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=0.3.2">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=0.3.2">
+  <link rel="manifest" href="/manifest.webmanifest?v=0.3.2">
+  <link rel="stylesheet" href="/css/style.css?v=0.3.2">
+  <link rel="stylesheet" href="/css/don-hang.css?v=0.3.2">
+  <link rel="stylesheet" href="/app/tsgtnt.css?v=0.3.2">
   <meta name="theme-color" content="#155e8c">
-  <link rel="stylesheet" href="/css/pro.css">
+  <link rel="stylesheet" href="/css/pro.css?v=0.3.2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -44,9 +44,9 @@
         <a class="nut nut--chinh nut--icon" href="{{ href_them }}"
            title="Thêm công ty" aria-label="Thêm công ty">
           {% if form_mo %}
-          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-dong"></use></svg>
           {% else %}
-          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-them"></use></svg>
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-them"></use></svg>
           {% endif %}
         </a>
       </div>
@@ -99,20 +99,20 @@
                 <div class="nut-hang" style="justify-content:flex-end;">
                   <a class="nut nut--vien nut--icon nut--nho" href="{{ d.href_sua }}"
                      title="Sửa" aria-label="Sửa">
-                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-sua"></use></svg>
+                    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-sua"></use></svg>
                   </a>
                   <form method="post" action="{{ d.action_trang_thai }}">
                     <input type="hidden" name="active" value="{{ d.active_moi }}">
                     <button class="nut nut--vien nut--icon nut--nho" type="submit"
                             title="{{ d.nhan_trang_thai }}" aria-label="{{ d.nhan_trang_thai }}"{% if d.co_xac_nhan %} data-xac-nhan="{{ d.xac_nhan }}"{% endif %}>
-                      <svg class="bieu-tuong" aria-hidden="true">{% if d.ngung %}<use href="/assets/icons.svg#ico-dung-lai"></use>{% else %}<use href="/assets/icons.svg#ico-ngung"></use>{% endif %}</svg>
+                      <svg class="bieu-tuong" aria-hidden="true">{% if d.ngung %}<use href="/assets/icons.svg?v=0.3.2#ico-dung-lai"></use>{% else %}<use href="/assets/icons.svg?v=0.3.2#ico-ngung"></use>{% endif %}</svg>
                     </button>
                   </form>
                   {% if la_quan_tri %}
                   <form method="post" action="{{ d.action_xoa }}">
                     <button class="nut nut--vien nut--icon nut--nho" type="submit"
                             title="Xóa công ty" aria-label="Xóa công ty" data-xac-nhan="{{ d.xac_nhan_xoa }}">
-                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa"></use></svg>
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-xoa"></use></svg>
                     </button>
                   </form>
                   {% endif %}
@@ -140,7 +140,7 @@
         <h2 id="tieu-de-form-dm">{{ f.tieu_de }}</h2>
         <a class="nut nut--vien nut--icon nut--nho" href="{{ href_dong_form }}"
            title="Đóng" aria-label="Đóng">
-          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-dong"></use></svg>
         </a>
       </div>
 
@@ -170,11 +170,11 @@
         <div class="hang-nut mt">
           <button class="nut nut--chinh nut--icon" type="submit" id="nut-luu-dm"
                   title="Lưu" aria-label="Lưu">
-            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-luu"></use></svg>
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-luu"></use></svg>
           </button>
           <a class="nut nut--vien nut--icon" href="{{ href_dong_form }}"
              title="Hủy" aria-label="Hủy">
-            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-dong"></use></svg>
           </a>
         </div>
       </form>
@@ -188,6 +188,6 @@
 
   {% include "partials/chan_trang.html" %}
 
-  <script src="/app/danh-muc.js" defer></script>
+  <script src="/app/danh-muc.js?v=0.3.2" defer></script>
 </body>
 </html>

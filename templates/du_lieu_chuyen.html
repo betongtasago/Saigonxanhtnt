@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <title>{{ tieu_de }} · Cấp hàng bê tông TSG TNT</title>
-  <link rel="icon" type="image/png" href="/assets/favicon.png">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/bao-cao.css">
-  <link rel="stylesheet" href="/css/du-lieu-chuyen.css">
-  <link rel="stylesheet" href="/app/tsgtnt.css">
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=0.3.2">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=0.3.2">
+  <link rel="manifest" href="/manifest.webmanifest?v=0.3.2">
+  <link rel="stylesheet" href="/css/style.css?v=0.3.2">
+  <link rel="stylesheet" href="/css/bao-cao.css?v=0.3.2">
+  <link rel="stylesheet" href="/css/du-lieu-chuyen.css?v=0.3.2">
+  <link rel="stylesheet" href="/app/tsgtnt.css?v=0.3.2">
   <meta name="theme-color" content="#155e8c">
-  <link rel="stylesheet" href="/css/pro.css">
+  <link rel="stylesheet" href="/css/pro.css?v=0.3.2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -48,13 +48,13 @@
         {% if co_quyen %}
         <a class="nut nut--chinh nut--vien-chu" id="nut-xuat-excel" href="{{ href_xuat_excel }}"
            title="Xuất Excel theo đúng bảng đang xem (tab, bộ lọc xe, từ khóa tìm kiếm)">
-          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xuat"></use></svg>
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-xuat"></use></svg>
           Xuất Excel
         </a>
         {% endif %}
         <a class="nut nut--vien nut--icon nut--nho" href="{{ href_tai_lai }}"
            title="Tải lại" aria-label="Tải lại">
-          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tai-lai"></use></svg>
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-tai-lai"></use></svg>
         </a>
       </div>
     </div>
@@ -77,7 +77,7 @@
         <div class="the-chieu">
           <div class="the-chieu__dau">
             <span class="the-chieu__icon" aria-hidden="true">
-              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-xe"></use></svg>
+              <svg class="bieu-tuong"><use href="/assets/icons.svg?v=0.3.2#ico-xe"></use></svg>
             </span>
             <span class="the-chieu__nhan">Tổng số chuyến</span>
           </div>
@@ -88,7 +88,7 @@
         <div class="the-chieu the-chieu--xanh">
           <div class="the-chieu__dau">
             <span class="the-chieu__icon" aria-hidden="true">
-              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-ghi-so"></use></svg>
+              <svg class="bieu-tuong"><use href="/assets/icons.svg?v=0.3.2#ico-ghi-so"></use></svg>
             </span>
             <span class="the-chieu__nhan">Tổng khối lượng</span>
           </div>
@@ -99,7 +99,7 @@
         <div class="the-chieu the-chieu--la">
           <div class="the-chieu__dau">
             <span class="the-chieu__icon" aria-hidden="true">
-              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-loc"></use></svg>
+              <svg class="bieu-tuong"><use href="/assets/icons.svg?v=0.3.2#ico-loc"></use></svg>
             </span>
             <span class="the-chieu__nhan">Lớn / Nhỏ</span>
           </div>
@@ -110,7 +110,7 @@
         <div class="the-chieu the-chieu--tim">
           <div class="the-chieu__dau">
             <span class="the-chieu__icon" aria-hidden="true">
-              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-xe"></use></svg>
+              <svg class="bieu-tuong"><use href="/assets/icons.svg?v=0.3.2#ico-xe"></use></svg>
             </span>
             <span class="the-chieu__nhan">Tổng km</span>
           </div>
@@ -121,7 +121,7 @@
         <div class="the-chieu the-chieu--cam">
           <div class="the-chieu__dau">
             <span class="the-chieu__icon" aria-hidden="true">
-              <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-tai-khoan"></use></svg>
+              <svg class="bieu-tuong"><use href="/assets/icons.svg?v=0.3.2#ico-tai-khoan"></use></svg>
             </span>
             <span class="the-chieu__nhan">BTTD</span>
           </div>
@@ -147,7 +147,7 @@
         <input type="hidden" name="tab" value="{% if la_chi_tiet %}chi-tiet{% else %}tai-xe{% endif %}">
         <div class="loc-chuyen__truong">
           <label class="loc-xe__nhan" for="loc-tim-kiem">
-            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tim"></use></svg>
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-tim"></use></svg>
             Tìm nhanh
           </label>
           <input class="o-nhap loc-xe__o loc-chuyen__tim" id="loc-tim-kiem" name="q" type="search"
@@ -156,7 +156,7 @@
         {% if la_chi_tiet %}
         <div class="loc-chuyen__truong loc-chuyen__truong--xe">
           <label class="loc-xe__nhan" for="o-loc-xe">
-            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xe"></use></svg>
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-xe"></use></svg>
             Lọc theo xe
           </label>
           <select class="o-chon loc-xe__o" id="o-loc-xe" name="xe" aria-label="Chọn xe để lọc chuyến"
@@ -174,11 +174,11 @@
         <div class="loc-chuyen__nut">
           <button class="nut nut--chinh nut--icon" type="submit" id="nut-tim-chuyen"
                   title="Tìm" aria-label="Tìm">
-            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tim"></use></svg>
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-tim"></use></svg>
           </button>
           <a class="nut nut--vien nut--icon" id="nut-xoa-trang-chuyen" href="{{ href_xoa_trang }}"
              title="Xóa trắng" aria-label="Xóa trắng">
-            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa-trang"></use></svg>
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-xoa-trang"></use></svg>
           </a>
         </div>
         <span class="chu-mo chu-nho loc-xe__so" id="loc-xe-so">{{ loc_xe_so }}</span>
@@ -211,7 +211,7 @@
           </button>
           <button class="nut nut--nguy-hiem nut--xoa-chon" type="submit" form="form-xoa-chuyen" id="nut-xoa-da-chon" hidden
                   data-xac-nhan="Xóa các phiếu đã chọn? Các phiếu này sẽ bị xóa HẲN khỏi hệ thống, không in lại được và không còn tính vào khối lượng ở Báo cáo. Không thể hoàn tác.">
-            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa"></use></svg>
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-xoa"></use></svg>
             <span id="chu-xoa-da-chon">Xóa đã chọn</span>
           </button>
         </div>
@@ -313,13 +313,13 @@
                   <div class="nut-hang">
                     <a class="nut nut--vien nut--icon nut--nho" href="{{ d.in_href }}" target="_blank" rel="noopener"
                        title="In phiếu" aria-label="In phiếu">
-                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-in"></use></svg>
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-in"></use></svg>
                     </a>
                     {% if la_quan_tri %}
                     <button class="nut nut--vien nut--icon nut--nho" type="submit" form="form-xoa-chuyen"
                             name="xoa_mot" value="{{ d.id }}" title="Xóa phiếu" aria-label="Xóa phiếu"
                             data-xac-nhan="{{ d.xoa_xac_nhan }}">
-                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa"></use></svg>
+                      <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-xoa"></use></svg>
                     </button>
                     {% endif %}
                   </div>
@@ -382,6 +382,6 @@
 
   {% include "partials/chan_trang.html" %}
 
-  <script src="/app/du-lieu-chuyen.js" defer></script>
+  <script src="/app/du-lieu-chuyen.js?v=0.3.2" defer></script>
 </body>
 </html>

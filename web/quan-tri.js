@@ -433,7 +433,7 @@
         nutXoa.className = 'nut nut--vien nut--icon nut--nho';
         nutXoa.title = 'Xóa';
         nutXoa.setAttribute('aria-label', 'Xóa');
-        nutXoa.innerHTML = '<svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xoa"></use></svg>';
+        nutXoa.innerHTML = '<svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-xoa"></use></svg>';
         nutXoa.addEventListener('click', function () {
           var dsMoi = docSoMaMay().filter(function (_, j) { return j !== i; });
           if (ghiSoMaMay(dsMoi)) veSoMaMay();

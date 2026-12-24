@@ -644,7 +644,7 @@
         '<div class="cho-gui__dau">' +
           '<h2 class="cho-gui__tieu-de" id="cho-gui-tieu-de">Phiếu chờ gửi</h2>' +
           '<button class="nut nut--vien nut--icon nut--nho" type="button" id="cho-gui-dong" title="Đóng" aria-label="Đóng">' +
-            '<svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>' +
+            '<svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-dong"></use></svg>' +
           '</button>' +
         '</div>' +
         '<div class="cho-gui__tom-tat" id="cho-gui-tom-tat" hidden></div>' +

@@ -352,10 +352,10 @@
     lop.innerHTML =
       '<div class="hop-thoai huong-dan-iphone-hop">' +
         '<div class="huong-dan-iphone__dau">' +
-          '<img class="huong-dan-iphone__anh" src="/assets/icon.png" alt="">' +
+          '<img class="huong-dan-iphone__anh" src="/assets/icon.png?v=0.3.2" alt="">' +
           '<h2 class="huong-dan-iphone__tieu-de" id="huong-dan-iphone-tieu-de">Cài TSGTNT vào iPhone</h2>' +
           '<button class="nut nut--vien nut--icon nut--nho" type="button" id="huong-dan-iphone-dong" title="Đóng" aria-label="Đóng">' +
-            '<svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>' +
+            '<svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg?v=0.3.2#ico-dong"></use></svg>' +
           '</button>' +
         '</div>' +
         '<div class="huong-dan-iphone__danh-sach">' +

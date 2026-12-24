@@ -101,7 +101,7 @@
     if (layHam()) return Promise.resolve();
     return new Promise(function (xong, loi) {
       var s = document.createElement('script');
-      s.src = '/vendor/html2canvas-pro.min.js';
+      s.src = '/vendor/html2canvas-pro.min.js?v=0.3.2';
       s.onload = xong;
       s.onerror = function () { loi(new Error('Không tải được thư viện chụp ảnh.')); };
       document.head.appendChild(s);

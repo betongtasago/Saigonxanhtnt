@@ -37,8 +37,8 @@ impl Config {
 
         let ky_hieu_phieu = bien("KY_HIEU_PHIEU").unwrap_or_else(|| "TSG".to_string());
 
-        let logo_phieu =
-            bien("LOGO_PHIEU").unwrap_or_else(|| "assets/logo-tsg-tnt.webp".to_string());
+        let logo_phieu = bien("LOGO_PHIEU")
+            .unwrap_or_else(|| "assets/logo-tsg-tnt.webp?v=0.3.2".to_string());
 
         let ma = bien("MA_MAY_MAC_DINH")
             .unwrap_or_else(|| "A".to_string())

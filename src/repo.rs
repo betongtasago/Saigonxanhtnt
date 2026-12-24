@@ -647,3 +647,62 @@ pub async fn so_thu_tu_tiep_theo(
     }
     Ok(1)
 }
+
+
+// ---------------------------------------------------------------------
+// BÁO CÁO NGÀY
+// ---------------------------------------------------------------------
+
+use crate::bao_cao::{DongNgay, PhieuNgay};
+
+/// Toàn bộ phiếu của một ngày (đọc view v_phieu, RLS vẫn lọc theo quyền).
+pub async fn ds_phieu_bao_cao(
+    sb: &Supabase,
+    token: &str,
+    ngay: &str,
+) -> Result<Vec<PhieuNgay>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "v_phieu",
+            &[
+                (
+                    "select",
+                    "id,so_phieu,khach_hang_id,khach_hang_ten,cong_trinh_id,cong_trinh_ten,\
+dia_diem,ma_mac,mac_be_tong_ten,do_sut,hang_muc,luong_xuat,don_vi,loai_bom,\
+gio_khoi_hanh,gio_den,gio_xa_bom,gio_cham_dut,nv_giao_nhan,tai_xe_ten,so_xe,\
+trang_thai,created_at,updated_at"
+                        .to_string(),
+                ),
+                ("ngay_giao", format!("eq.{ngay}")),
+                ("order", "created_at.asc".to_string()),
+                ("limit", "2000".to_string()),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}
+
+/// Tổng khối lượng (không tính hủy) theo từng ngày trong khoảng.
+pub async fn ds_tong_hop_ngay(
+    sb: &Supabase,
+    token: &str,
+    tu_ngay: &str,
+    den_ngay: &str,
+) -> Result<Vec<DongNgay>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "v_tong_hop_theo_ngay",
+            &[
+                (
+                    "select",
+                    "ngay_giao,so_chuyen,tong_khoi_luong".to_string(),
+                ),
+                ("ngay_giao", format!("gte.{tu_ngay}")),
+                ("ngay_giao", format!("lte.{den_ngay}")),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}

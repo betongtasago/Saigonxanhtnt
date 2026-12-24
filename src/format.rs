@@ -99,8 +99,31 @@ pub fn gio_vn(iso: &str) -> String {
     }
 }
 
+/// ISO timestamp -> "09/12/2026 14:30" theo giờ Việt Nam.
+pub fn gio_phut_vn(iso: &str) -> String {
+    let t = iso.trim();
+    if t.is_empty() {
+        return String::new();
+    }
+    match DateTime::parse_from_rfc3339(t) {
+        Ok(dt) => dt
+            .with_timezone(&mui_gio_vn())
+            .format("%d/%m/%Y %H:%M")
+            .to_string(),
+        Err(_) => String::new(),
+    }
+}
+
 pub fn gio_vn_opt(iso: Option<&str>) -> String {
     iso.map(gio_vn).unwrap_or_default()
+}
+
+/// Giờ hiện tại "HH:MM:SS" theo giờ Việt Nam (dòng "Cập nhật lúc ...").
+pub fn gio_hien_tai_vn() -> String {
+    Utc::now()
+        .with_timezone(&mui_gio_vn())
+        .format("%H:%M:%S")
+        .to_string()
 }
 
 /// 'HH:MM' + ngày YYYY-MM-DD -> ISO timestamp (giờ Việt Nam, +07:00).

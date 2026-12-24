@@ -11,6 +11,7 @@
 // =====================================================================
 
 mod auth;
+mod bao_cao;
 mod config;
 mod format;
 mod handlers;
@@ -130,6 +131,19 @@ async fn main() {
         .route("/phieu/:id/sua", post(handlers::orders::xu_ly_sua_phieu))
         .route("/phieu/:id/xoa", post(handlers::orders::xu_ly_xoa_phieu))
         .route("/in-phieu", get(handlers::print::trang_in_phieu))
+        .route("/bao-cao", get(handlers::bao_cao::trang_bao_cao))
+        .route(
+            "/bao-cao/noi-dung",
+            get(handlers::bao_cao::noi_dung_bao_cao),
+        )
+        .route(
+            "/bao-cao/phien-ban",
+            get(handlers::bao_cao::phien_ban_bao_cao),
+        )
+        .route(
+            "/bao-cao/xuat-excel",
+            get(handlers::bao_cao::xuat_excel_bao_cao),
+        )
         .fallback(phuc_vu_tinh)
         .with_state(state);
 

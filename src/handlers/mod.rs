@@ -5,6 +5,7 @@
 // =====================================================================
 
 pub mod auth_pages;
+pub mod bao_cao;
 pub mod orders;
 pub mod print;
 
@@ -188,6 +189,13 @@ pub fn menu_theo_quyen(phien: &Phien, dang_o: &str) -> Vec<MenuItem> {
             dang_o: dang_o == "/don-hang",
         });
     }
+    // Báo cáo: mọi vai trò đăng nhập đều thấy trên menu (vai trò không
+    // được xem báo cáo sẽ thấy lời nhắc ngay trong trang, như bản JS).
+    ds.push(MenuItem {
+        nhan: "Báo cáo".to_string(),
+        href: "/bao-cao".to_string(),
+        dang_o: dang_o == "/bao-cao",
+    });
     ds
 }
 

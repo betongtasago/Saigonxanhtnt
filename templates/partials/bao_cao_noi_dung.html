@@ -1,0 +1,175 @@
+<div id="noi-dung-bao-cao" data-phien-ban="{{ noi_dung.phien_ban_du_lieu }}" data-excel-href="{{ noi_dung.excel_href }}">
+  <p class="chu-mo chu-nho" id="trang-thai-cap-nhat">{{ noi_dung.cap_nhat_text }}</p>
+
+  <!-- ============================================================
+       BẢNG ĐIỀU KHIỂN: KL SẢN XUẤT NGÀY / LŨY KẾ THÁNG / LŨY KẾ NĂM
+       ============================================================ -->
+  <section class="bang-dieu-khien" aria-label="Khối lượng sản xuất">
+    <div class="the-chieu the-chieu--xanh">
+      <div class="the-chieu__dau">
+        <span class="the-chieu__icon" aria-hidden="true">
+          <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-bay-ngay"></use></svg>
+        </span>
+        <span class="the-chieu__nhan">KL sản xuất ngày</span>
+      </div>
+      <strong class="the-chieu__gia-tri" id="chi-so-khoi-luong">{{ noi_dung.kl_ngay_text }}</strong>
+      <span class="the-chieu__phu" id="chi-so-ngay-phu">{{ noi_dung.ngay_phu_text }}</span>
+    </div>
+
+    <div class="the-chieu the-chieu--la">
+      <div class="the-chieu__dau">
+        <span class="the-chieu__icon" aria-hidden="true">
+          <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-thang-nay"></use></svg>
+        </span>
+        <span class="the-chieu__nhan">Lũy kế tháng</span>
+      </div>
+      <strong class="the-chieu__gia-tri" id="chi-so-luy-ke-thang">{{ noi_dung.luy_ke_thang_text }}</strong>
+      <span class="the-chieu__phu" id="chi-so-thang-phu">{{ noi_dung.thang_phu_text }}</span>
+    </div>
+
+    <div class="the-chieu the-chieu--to">
+      <div class="the-chieu__dau">
+        <span class="the-chieu__icon" aria-hidden="true">
+          <svg class="bieu-tuong"><use href="/assets/icons.svg#ico-lich"></use></svg>
+        </span>
+        <span class="the-chieu__nhan">Lũy kế năm</span>
+      </div>
+      <strong class="the-chieu__gia-tri" id="chi-so-luy-ke-nam">{{ noi_dung.luy_ke_nam_text }}</strong>
+      <span class="the-chieu__phu" id="chi-so-nam-phu">{{ noi_dung.nam_phu_text }}</span>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       BẢNG BÁO CÁO NGÀY — mỗi dòng một công ty / công trình
+       ============================================================ -->
+  <section class="the the--goon">
+    <div class="the__dau">
+      <h2 id="tieu-de-bang">{{ noi_dung.tieu_de_bang }}</h2>
+      <span class="chu-mo chu-nho" id="so-dong-bang">{{ noi_dung.so_dong_text }}</span>
+    </div>
+
+    <div class="khung-bang">
+      <table class="bang bang--card" id="bang-bao-cao">
+        <thead>
+          <tr>
+            <th>Công ty / Công trình</th>
+            <th>Mã mác</th>
+            <th class="giua">Độ sụt</th>
+            <th>Hạng mục</th>
+            <th class="giua">Lũy kế khối lượng</th>
+            <th class="giua">Loại bơm</th>
+            <th class="giua">Thời gian cấp</th>
+            <th class="giua">NV giao nhận</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if noi_dung.co_nhom %}
+          {% for g in noi_dung.ds_nhom %}
+          <tr>
+            <td data-label="Công ty / Công trình">
+              <div>
+                <a class="lien-ket-ten" href="{{ g.href_chi_tiet }}" data-cty="{{ g.ten_cong_ty_data }}"
+                   title="Xem các chuyến đã cấp cho {{ g.khach_hang_ten }}">{{ g.khach_hang_ten }}</a>
+                <div class="chu-mo">{{ g.cong_trinh }}</div>
+                {% if g.co_dia_diem %}
+                <div class="chu-mo chu-nho">{{ g.dia_diem }}</div>
+                {% endif %}
+              </div>
+            </td>
+            <td data-label="Mã mác">{{ g.ma_mac }}</td>
+            <td data-label="Độ sụt" class="giua">{{ g.do_sut }}</td>
+            <td data-label="Hạng mục">{{ g.hang_muc }}</td>
+            <td data-label="Lũy kế khối lượng" class="giua">{{ g.khoi_luong_text }}</td>
+            <td data-label="Loại bơm" class="giua">{{ g.loai_bom }}</td>
+            <td data-label="Thời gian cấp" class="giua">{{ g.thoi_gian }}</td>
+            <td data-label="NV giao nhận" class="giua">{{ g.nv_giao_nhan }}</td>
+          </tr>
+          {% endfor %}
+          {% else %}
+          <tr><td class="bang__trong" colspan="8">{{ noi_dung.dong_trong_text }}</td></tr>
+          {% endif %}
+        </tbody>
+        {% if noi_dung.co_nhom %}
+        <tfoot>
+          <tr>
+            <td>Tổng</td>
+            <td></td>
+            <td class="giua"></td>
+            <td></td>
+            <td class="giua">{{ noi_dung.tong_text }}</td>
+            <td class="giua"></td>
+            <td class="giua"></td>
+            <td class="giua"></td>
+          </tr>
+        </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       CHUYẾN ĐÃ CẤP CỦA MỘT CÔNG TY (bấm tên công ty trong bảng)
+       ============================================================ -->
+  {% match noi_dung.chi_tiet %}
+  {% when Some with (ct) %}
+  <section class="the the--goon" id="khu-chuyen-ky">
+    <div class="the__dau">
+      <h2>{{ ct.tieu_de }}</h2>
+      <a class="nut nut--vien nut--nho" id="nut-dong-chuyen-ky" href="{{ ct.href_dong }}">Đóng</a>
+    </div>
+
+    <div class="khung-bang">
+      <table class="bang bang--card bang--chen" id="bang-chuyen-ky">
+        <thead>
+          <tr>
+            <th class="giua">Số phiếu</th>
+            <th>Công trình</th>
+            <th>Mã mác</th>
+            <th class="giua">Khối lượng</th>
+            <th class="giua">Loại bơm</th>
+            <th class="giua">Thời gian cấp</th>
+            <th class="giua">NV giao nhận</th>
+            <th class="giua">Trạng thái</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if ct.co_chuyen %}
+          {% for c in ct.ds_chuyen %}
+          <tr>
+            <td data-label="Số phiếu" class="giua">
+              <a class="lien-ket-ten" href="{{ c.in_href }}" target="_blank" rel="noopener"
+                 title="In phiếu {{ c.so_phieu }}">{{ c.so_phieu }}</a>
+            </td>
+            <td data-label="Công trình">{{ c.cong_trinh }}</td>
+            <td data-label="Mã mác">{{ c.ma_mac }}</td>
+            <td data-label="Khối lượng" class="giua">{{ c.khoi_luong_text }}</td>
+            <td data-label="Loại bơm" class="giua">{{ c.loai_bom }}</td>
+            <td data-label="Thời gian cấp" class="giua">{{ c.thoi_gian }}</td>
+            <td data-label="NV giao nhận" class="giua">{{ c.nv_giao_nhan }}</td>
+            <td data-label="Trạng thái" class="giua">{{ c.trang_thai_text }}</td>
+          </tr>
+          {% endfor %}
+          {% else %}
+          <tr><td class="bang__trong" colspan="8">{{ ct.trong_text }}</td></tr>
+          {% endif %}
+        </tbody>
+        {% if ct.co_chuyen %}
+        <tfoot>
+          <tr>
+            <td class="giua"></td>
+            <td>{{ ct.tong_nhan }}</td>
+            <td></td>
+            <td class="giua">{{ ct.tong_text }}</td>
+            <td class="giua"></td>
+            <td class="giua"></td>
+            <td class="giua"></td>
+            <td class="giua"></td>
+          </tr>
+        </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </section>
+  {% when None %}
+  {% endmatch %}
+</div>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>{{ tieu_de }} · Cấp hàng bê tông TSG TNT</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/du-lieu-chuyen.css">
+  <link rel="stylesheet" href="/css/bao-cao.css">
+  <link rel="stylesheet" href="/app/tsgtnt.css">
+  <meta name="theme-color" content="#155e8c">
+  <link rel="stylesheet" href="/css/pro.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TSGTNT">
+</head>
+<body>
+
+  {% include "partials/thanh_tren.html" %}
+
+  {% match thong_bao %}
+  {% when Some with (tb) %}
+  <div class="khung-thong-bao" role="status" aria-live="polite">
+    <div class="thong-bao thong-bao--{{ tb.loai }}">
+      <span class="thong-bao__noi-dung">{{ tb.noi_dung }}</span>
+      <button class="thong-bao__dong" type="button" aria-label="Đóng thông báo" onclick="this.parentElement.remove()">×</button>
+    </div>
+  </div>
+  {% when None %}
+  {% endmatch %}
+
+  <main class="noi-dung">
+
+    <div class="dau-trang">
+      <div>
+        <h1 class="dau-trang__tieu-de">Báo cáo ngày</h1>
+      </div>
+      <div class="dau-trang__cap-nhat">
+        <a class="nut nut--vien nut--icon nut--nho" href="{{ href_tai_lai }}"
+           title="Tải lại" aria-label="Tải lại">
+          <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tai-lai"></use></svg>
+        </a>
+      </div>
+    </div>
+
+    {% if khong_co_quyen %}
+    <div class="hop-canh-bao mt" id="khong-co-quyen">
+      <strong>Vai trò của bạn không được xem báo cáo.</strong>
+      Báo cáo dành cho quản trị viên, điều độ và kế toán.
+      Bạn vẫn xem và in được phiếu của mình ở trang
+      <a href="/don-hang">Đơn hàng</a>.
+    </div>
+    {% else %}
+    <section class="the mt khu-tim">
+      <div class="the__dau">
+        <h2>Chọn ngày báo cáo</h2>
+        <div class="hang-nut">
+          <a class="nut nut--vien nut--nho" id="nut-hom-nay" href="{{ href_hom_nay }}">Hôm nay</a>
+          <a class="nut nut--chinh nut--vien-chu" id="nut-xuat-excel" href="{{ href_xuat_excel }}"
+             title="Xuất Excel theo mẫu báo cáo sản xuất">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xuat"></use></svg>
+            Xuất Excel
+          </a>
+        </div>
+      </div>
+
+      <form id="form-loc" class="form-loc-gon" method="get" action="/bao-cao" novalidate>
+        <div class="truong">
+          <label class="nhan" for="ngay-bao-cao">Ngày giao bê tông</label>
+          <input class="o-nhap" id="ngay-bao-cao" name="ngay" type="date" required value="{{ ngay }}">
+        </div>
+
+        <div class="truong">
+          <label class="nhan" for="loc-tim-kiem">Tìm nhanh</label>
+          <input class="o-nhap" id="loc-tim-kiem" name="q" type="search" value="{{ q }}"
+                 placeholder="Công ty, công trình, mác, NV giao nhận, tài xế">
+        </div>
+
+        <div class="form-loc-gon__nut">
+          <button class="nut nut--chinh nut--icon" type="submit" id="nut-loc"
+                  title="Tìm" aria-label="Tìm">
+            <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-tim"></use></svg>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <div id="khu-noi-dung" data-hom-nay="{{ hom_nay }}">
+      {% include "partials/bao_cao_noi_dung.html" %}
+    </div>
+    {% endif %}
+
+  </main>
+
+  {% include "partials/chan_trang.html" %}
+
+  <script src="/app/bao-cao.js" defer></script>
+</body>
+</html>

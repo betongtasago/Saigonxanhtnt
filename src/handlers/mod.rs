@@ -11,6 +11,7 @@ pub mod cong_trinh;
 pub mod cong_ty;
 pub mod orders;
 pub mod print;
+pub mod quan_tri;
 
 use std::sync::Arc;
 
@@ -220,6 +221,13 @@ pub fn menu_theo_quyen(phien: &Phien, dang_o: &str) -> Vec<MenuItem> {
         href: "/bao-cao".to_string(),
         dang_o: dang_o == "/bao-cao",
     });
+    if q.quan_ly_danh_muc {
+        ds.push(MenuItem {
+            nhan: "Quản trị".to_string(),
+            href: "/quan-tri".to_string(),
+            dang_o: dang_o == "/quan-tri",
+        });
+    }
     ds
 }
 

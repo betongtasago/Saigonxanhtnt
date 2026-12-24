@@ -115,7 +115,13 @@ pub struct MacBeTong {
 pub struct TaiDiXe {
     pub id: String,
     #[serde(default)]
+    pub ma: String,
+    #[serde(default)]
     pub ho_ten: String,
+    #[serde(default)]
+    pub dien_thoai: String,
+    #[serde(default)]
+    pub user_id: Option<String>,
     #[serde(default)]
     pub active: Option<bool>,
 }
@@ -124,11 +130,15 @@ pub struct TaiDiXe {
 pub struct Xe {
     pub id: String,
     #[serde(default)]
+    pub ma: String,
+    #[serde(default)]
     pub bien_so: String,
     #[serde(default)]
     pub tai_xe_id: Option<String>,
     #[serde(default)]
     pub cong_suat_m3: Option<f64>,
+    #[serde(default)]
+    pub bi_xe_kg: Option<f64>,
     #[serde(default)]
     pub active: Option<bool>,
 }
@@ -184,7 +194,10 @@ pub async fn ds_tai_di_xe(sb: &Supabase, token: &str) -> Result<Vec<TaiDiXe>, Ap
             token,
             "tai_di_xe",
             &[
-                ("select", "id,ho_ten,active".to_string()),
+                (
+                    "select",
+                    "id,ma,ho_ten,dien_thoai,user_id,active".to_string(),
+                ),
                 ("order", "ho_ten.asc".to_string()),
             ],
         )
@@ -200,7 +213,7 @@ pub async fn ds_xe(sb: &Supabase, token: &str) -> Result<Vec<Xe>, ApiError> {
             &[
                 (
                     "select",
-                    "id,bien_so,tai_xe_id,cong_suat_m3,active".to_string(),
+                    "id,ma,bien_so,tai_xe_id,cong_suat_m3,bi_xe_kg,active".to_string(),
                 ),
                 ("order", "bien_so.asc".to_string()),
             ],
@@ -817,4 +830,214 @@ pub async fn xoa_bang(
 ) -> Result<bool, ApiError> {
     let rows = sb.delete(token, bang, &[("id", format!("eq.{id}"))]).await?;
     Ok(!rows.is_empty())
+}
+
+// ---------------------------------------------------------------------
+// TRANG QUẢN TRỊ: tài khoản, lịch sử thao tác, khôi phục đơn
+// ---------------------------------------------------------------------
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct HoSoDayDu {
+    pub id: String,
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub ho_ten: String,
+    #[serde(default)]
+    pub vai_tro: String,
+    #[serde(default = "mac_dinh_active")]
+    pub active: bool,
+    #[serde(default)]
+    pub created_at: Option<String>,
+}
+
+pub async fn ds_tat_ca_ho_so(sb: &Supabase, token: &str) -> Result<Vec<HoSoDayDu>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "profiles",
+            &[
+                (
+                    "select",
+                    "id,email,ho_ten,vai_tro,active,created_at".to_string(),
+                ),
+                ("order", "created_at.asc".to_string()),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}
+
+pub async fn tao_tai_khoan(
+    sb: &Supabase,
+    token: &str,
+    email: &str,
+    mat_khau: &str,
+    ho_ten: &str,
+    vai_tro: &str,
+) -> Result<(), ApiError> {
+    sb.rpc(
+        token,
+        "tao_tai_khoan",
+        &json!({
+            "p_email": email,
+            "p_mat_khau": mat_khau,
+            "p_ho_ten": ho_ten,
+            "p_vai_tro": vai_tro,
+        }),
+    )
+    .await
+    .map(|_| ())
+}
+
+pub async fn dat_lai_mat_khau(
+    sb: &Supabase,
+    token: &str,
+    user_id: &str,
+    mat_khau: &str,
+) -> Result<(), ApiError> {
+    sb.rpc(
+        token,
+        "dat_lai_mat_khau",
+        &json!({ "p_user_id": user_id, "p_mat_khau": mat_khau }),
+    )
+    .await
+    .map(|_| ())
+}
+
+pub async fn xoa_tai_khoan(sb: &Supabase, token: &str, user_id: &str) -> Result<(), ApiError> {
+    sb.rpc(token, "xoa_tai_khoan", &json!({ "p_user_id": user_id }))
+        .await
+        .map(|_| ())
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct TaiKhoanTaiXe {
+    pub id: String,
+    #[serde(default)]
+    pub ho_ten: String,
+}
+
+pub async fn ds_tai_khoan_tai_xe(
+    sb: &Supabase,
+    token: &str,
+) -> Result<Vec<TaiKhoanTaiXe>, ApiError> {
+    let v = sb.rpc(token, "ds_tai_khoan_tai_xe", &json!({})).await?;
+    let arr = v.as_array().cloned().unwrap_or_default();
+    tu_danh_sach(arr)
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct NhatKy {
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub bang: String,
+    #[serde(default)]
+    pub ban_ghi_id: Option<String>,
+    #[serde(default)]
+    pub hanh_dong: String,
+    #[serde(default)]
+    pub nguoi_ten: String,
+    #[serde(default)]
+    pub luc: Option<String>,
+    #[serde(default)]
+    pub ly_do: Option<String>,
+    #[serde(default)]
+    pub gia_tri_truoc: Option<Value>,
+    #[serde(default)]
+    pub gia_tri_sau: Option<Value>,
+}
+
+pub async fn ds_nhat_ky(
+    sb: &Supabase,
+    token: &str,
+    gioi_han: u32,
+) -> Result<Vec<NhatKy>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "nhat_ky",
+            &[
+                (
+                    "select",
+                    "id,bang,ban_ghi_id,hanh_dong,nguoi_ten,luc,ly_do,gia_tri_truoc,gia_tri_sau"
+                        .to_string(),
+                ),
+                ("order", "luc.desc".to_string()),
+                ("limit", gioi_han.to_string()),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}
+
+pub async fn xoa_dong_nhat_ky(sb: &Supabase, token: &str, id: i64) -> Result<(), ApiError> {
+    sb.rpc(token, "xoa_dong_nhat_ky", &json!({ "p_id": id }))
+        .await
+        .map(|_| ())
+}
+
+/// Danh sách đơn hàng gồm cả đơn đã hủy / đã xóa (để biết đơn nào còn
+/// hủy mà hiện nút Khôi phục trong Lịch sử thao tác).
+pub async fn ds_don_hang_gom_huy(
+    sb: &Supabase,
+    token: &str,
+    gioi_han: u32,
+) -> Result<Vec<DonHang>, ApiError> {
+    let rows = sb
+        .select(
+            token,
+            "don_hang",
+            &[
+                ("select", "*".to_string()),
+                ("order", "ngay_giao.desc,created_at.desc".to_string()),
+                ("limit", gioi_han.to_string()),
+            ],
+        )
+        .await?;
+    tu_danh_sach(rows)
+}
+
+/// Khôi phục đơn đã hủy HOẶC đã xóa về trạng thái Mới.
+pub async fn khoi_phuc_don_hang(
+    sb: &Supabase,
+    token: &str,
+    id: &str,
+) -> Result<Option<DonHang>, ApiError> {
+    let rows = sb
+        .update(
+            token,
+            "don_hang",
+            &[
+                ("id", format!("eq.{id}")),
+                ("trang_thai", "in.(huy,xoa)".to_string()),
+            ],
+            &json!({ "trang_thai": "moi", "ly_do_huy": null }),
+        )
+        .await?;
+    match rows.into_iter().next() {
+        Some(v) => Ok(Some(tu_json(v)?)),
+        None => Ok(None),
+    }
+}
+
+/// Đánh dấu đơn đã xóa (trang_thai = 'xoa') — khôi phục được.
+pub async fn xoa_mem_don_hang(
+    sb: &Supabase,
+    token: &str,
+    id: &str,
+) -> Result<Option<DonHang>, ApiError> {
+    let rows = sb
+        .update(
+            token,
+            "don_hang",
+            &[("id", format!("eq.{id}"))],
+            &json!({ "trang_thai": "xoa" }),
+        )
+        .await?;
+    match rows.into_iter().next() {
+        Some(v) => Ok(Some(tu_json(v)?)),
+        None => Ok(None),
+    }
 }

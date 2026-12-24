@@ -17,6 +17,7 @@ mod config;
 mod format;
 mod handlers;
 mod ma_mac;
+mod quan_tri;
 mod repo;
 mod session;
 mod supabase;
@@ -187,6 +188,63 @@ async fn main() {
         .route(
             "/cong-trinh/:id/xoa",
             post(handlers::cong_trinh::xu_ly_xoa_cong_trinh),
+        )
+        .route("/quan-tri", get(handlers::quan_tri::trang_quan_tri))
+        .route(
+            "/quan-tri/tai-khoan/tao",
+            post(handlers::quan_tri::xu_ly_tao_tai_khoan),
+        )
+        .route(
+            "/quan-tri/tai-khoan/:id/ho-ten",
+            post(handlers::quan_tri::xu_ly_sua_ho_ten),
+        )
+        .route(
+            "/quan-tri/tai-khoan/:id/mat-khau",
+            post(handlers::quan_tri::xu_ly_dat_lai_mat_khau),
+        )
+        .route(
+            "/quan-tri/tai-khoan/:id/vai-tro",
+            post(handlers::quan_tri::xu_ly_doi_vai_tro),
+        )
+        .route(
+            "/quan-tri/tai-khoan/:id/trang-thai",
+            post(handlers::quan_tri::xu_ly_khoa_tai_khoan),
+        )
+        .route(
+            "/quan-tri/tai-khoan/:id/xoa",
+            post(handlers::quan_tri::xu_ly_xoa_tai_khoan),
+        )
+        .route(
+            "/quan-tri/danh-muc/:bang/tao",
+            post(handlers::quan_tri::xu_ly_tao_danh_muc),
+        )
+        .route(
+            "/quan-tri/danh-muc/:bang/:id/sua",
+            post(handlers::quan_tri::xu_ly_sua_danh_muc),
+        )
+        .route(
+            "/quan-tri/danh-muc/:bang/:id/trang-thai",
+            post(handlers::quan_tri::xu_ly_trang_thai_danh_muc),
+        )
+        .route(
+            "/quan-tri/danh-muc/:bang/:id/xoa",
+            post(handlers::quan_tri::xu_ly_xoa_danh_muc),
+        )
+        .route(
+            "/quan-tri/ma-may",
+            post(handlers::quan_tri::xu_ly_luu_ma_may),
+        )
+        .route(
+            "/quan-tri/nhat-ky/:id/xoa",
+            post(handlers::quan_tri::xu_ly_xoa_dong_nhat_ky),
+        )
+        .route(
+            "/quan-tri/nhat-ky/khoi-phuc/:id",
+            post(handlers::quan_tri::xu_ly_khoi_phuc_don),
+        )
+        .route(
+            "/quan-tri/nhat-ky/xoa-don/:id",
+            post(handlers::quan_tri::xu_ly_xoa_don_trong_lich_su),
         )
         .fallback(phuc_vu_tinh)
         .with_state(state);

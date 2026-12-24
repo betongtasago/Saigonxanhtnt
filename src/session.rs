@@ -74,3 +74,13 @@ pub fn cookie_phien(ma: &str) -> String {
 pub fn cookie_xoa_phien() -> String {
     format!("{}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0", TEN_COOKIE)
 }
+
+/// Cookie nhớ mã máy cấp hàng của máy này (một chữ cái A–Z, 10 năm).
+pub fn cookie_ma_may(ma: &str) -> String {
+    format!(
+        "{}={}; Path=/; SameSite=Lax; Max-Age={}",
+        TEN_COOKIE_MA_MAY,
+        ma,
+        10 * 365 * 24 * 3600
+    )
+}

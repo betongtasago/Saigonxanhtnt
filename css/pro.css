@@ -551,3 +551,149 @@ body.cho-gui-dang-mo {
     display: none !important;
   }
 }
+
+/* ---------------------------------------------------------------------
+   8. HƯỚNG DẪN CÀI ỨNG DỤNG TRÊN IPHONE — bảng trượt lên từ đáy màn hình
+   --------------------------------------------------------------------- */
+body.huong-dan-iphone-dang-mo {
+  overflow: hidden;
+}
+
+.hop-dang-nhap .nut--cai-tren-dang-nhap {
+  margin-top: 12px;
+}
+
+.huong-dan-iphone-lop {
+  padding: 0;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.huong-dan-iphone-hop {
+  width: 100%;
+  max-width: 100%;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-radius: 18px 18px 0 0;
+  box-shadow: var(--bong-noi);
+  animation: huong-dan-truot-len 0.22s ease-out;
+}
+
+@keyframes huong-dan-truot-len {
+  from {
+    transform: translateY(100%);
+    opacity: 0.8;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.huong-dan-iphone__dau {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.huong-dan-iphone__anh {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--mau-vien);
+}
+
+.huong-dan-iphone__tieu-de {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+
+.huong-dan-iphone__danh-sach {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.huong-dan-iphone__buoc {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px;
+  background: var(--mau-nen-the);
+  border: 1px solid var(--mau-vien);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.huong-dan-iphone__icon {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--mau-chinh-nhat);
+  color: var(--mau-chinh);
+}
+
+.huong-dan-iphone__icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.huong-dan-iphone__chu {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--mau-chinh);
+}
+
+.huong-dan-iphone__noi-dung {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.huong-dan-iphone__dong-chinh {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--mau-chu);
+  line-height: 1.3;
+}
+
+.huong-dan-iphone__phu {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.76rem;
+  color: var(--mau-chu-mo);
+  line-height: 1.35;
+}
+
+.huong-dan-iphone__hieu {
+  min-height: 44px;
+}
+
+@media (min-width: 720px) {
+  .huong-dan-iphone-hop {
+    max-width: 460px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .huong-dan-iphone-hop {
+    animation: none;
+  }
+}

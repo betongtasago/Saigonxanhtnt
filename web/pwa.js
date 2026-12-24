@@ -269,14 +269,63 @@
   }
 
   // -------------------------------------------------------------------
-  // 4. Cài ứng dụng (PWA)
+  // 4. Cài ứng dụng (PWA) + hướng dẫn cài trên iPhone Safari
   // -------------------------------------------------------------------
+  var KHOA_DA_HIEU_IPHONE = 'tsgtnt.da_hieu_cai_iphone';
   var suKienCai = null;
   var nutCaiDat = document.getElementById('nut-cai-dat');
+  var huongDanIphone = null;
+  var dangMoHuongDanIphone = false;
+
+  function laSafariTrenIphone() {
+    if (typeof navigator === 'undefined') return false;
+    var ua = String(navigator.userAgent || '');
+    if (!/iPhone/i.test(ua)) return false;
+    if (!/Safari/i.test(ua)) return false;
+    if (/(CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|YaBrowser|DuckDuckGo)/i.test(ua)) return false;
+    return true;
+  }
+
+  function dangOChuongTrinhUngDung() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.standalone === true) return true;
+      if (
+        window.matchMedia &&
+        window.matchMedia('(display-mode: standalone)').matches
+      ) {
+        return true;
+      }
+    } catch (e) {
+      /* bỏ qua */
+    }
+    return false;
+  }
+
+  function daHieuCaiIphone() {
+    try {
+      return window.sessionStorage.getItem(KHOA_DA_HIEU_IPHONE) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function danhDauDaHieuCaiIphone() {
+    try {
+      window.sessionStorage.setItem(KHOA_DA_HIEU_IPHONE, '1');
+    } catch (e) {
+      /* bỏ qua */
+    }
+  }
+
+  function canHuongDanIphone() {
+    return laSafariTrenIphone() && !dangOChuongTrinhUngDung() && !daHieuCaiIphone();
+  }
 
   function capNhatNutCai() {
-    if (!nutCaiDat) nutCaiDat = document.getElementById('nut-cai-dat');
-    if (nutCaiDat) nutCaiDat.hidden = !suKienCai;
+    if (!nutCaiDat || !document.body || !document.body.contains(nutCaiDat)) {
+      nutCaiDat = document.getElementById('nut-cai-dat');
+    }
+    if (nutCaiDat) nutCaiDat.hidden = !(suKienCai || canHuongDanIphone());
   }
 
   window.addEventListener('beforeinstallprompt', function (suKien) {
@@ -290,8 +339,127 @@
     capNhatNutCai();
   });
 
+  function taoHuongDanIphone() {
+    if (huongDanIphone && document.body.contains(huongDanIphone)) return huongDanIphone;
+
+    var lop = document.createElement('div');
+    lop.className = 'lop-phu huong-dan-iphone-lop';
+    lop.id = 'huong-dan-iphone';
+    lop.hidden = true;
+    lop.setAttribute('role', 'dialog');
+    lop.setAttribute('aria-modal', 'true');
+    lop.setAttribute('aria-labelledby', 'huong-dan-iphone-tieu-de');
+    lop.innerHTML =
+      '<div class="hop-thoai huong-dan-iphone-hop">' +
+        '<div class="huong-dan-iphone__dau">' +
+          '<img class="huong-dan-iphone__anh" src="/assets/icon.png" alt="">' +
+          '<h2 class="huong-dan-iphone__tieu-de" id="huong-dan-iphone-tieu-de">Cài TSGTNT vào iPhone</h2>' +
+          '<button class="nut nut--vien nut--icon nut--nho" type="button" id="huong-dan-iphone-dong" title="Đóng" aria-label="Đóng">' +
+            '<svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="huong-dan-iphone__danh-sach">' +
+          '<div class="huong-dan-iphone__buoc">' +
+            '<span class="huong-dan-iphone__icon" aria-hidden="true">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/>' +
+                '<path d="M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/>' +
+              '</svg>' +
+            '</span>' +
+            '<div class="huong-dan-iphone__noi-dung">' +
+              '<strong class="huong-dan-iphone__dong-chinh">Bấm nút Chia sẻ trên thanh Safari.</strong>' +
+              '<span class="huong-dan-iphone__phu">Biểu tượng ô vuông có mũi tên hướng lên.</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="huong-dan-iphone__buoc">' +
+            '<span class="huong-dan-iphone__icon" aria-hidden="true">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>' +
+              '</svg>' +
+            '</span>' +
+            '<div class="huong-dan-iphone__noi-dung">' +
+              '<strong class="huong-dan-iphone__dong-chinh">Chọn “Thêm vào Màn hình chính”.</strong>' +
+              '<span class="huong-dan-iphone__phu">Trong bảng Chia sẻ hiện ra, cuộn xuống nếu cần.</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="huong-dan-iphone__buoc">' +
+            '<span class="huong-dan-iphone__icon" aria-hidden="true">' +
+              '<span class="huong-dan-iphone__chu">Thêm</span>' +
+            '</span>' +
+            '<div class="huong-dan-iphone__noi-dung">' +
+              '<strong class="huong-dan-iphone__dong-chinh">Bấm “Thêm” để hoàn tất.</strong>' +
+              '<span class="huong-dan-iphone__phu">Biểu tượng TSGTNT sẽ nằm trên màn hình chính.</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<button class="nut nut--chinh nut--rong huong-dan-iphone__hieu" type="button" id="huong-dan-iphone-hieu">Đã hiểu</button>' +
+      '</div>';
+    document.body.appendChild(lop);
+    huongDanIphone = lop;
+
+    lop.addEventListener('click', function (e) {
+      if (e.target === lop) dongHuongDanIphone(false);
+    });
+    var nutDong = lop.querySelector('#huong-dan-iphone-dong');
+    if (nutDong) {
+      nutDong.addEventListener('click', function () {
+        dongHuongDanIphone(false);
+      });
+    }
+    var nutHieu = lop.querySelector('#huong-dan-iphone-hieu');
+    if (nutHieu) {
+      nutHieu.addEventListener('click', function () {
+        dongHuongDanIphone(true);
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (!dangMoHuongDanIphone) return;
+      if (e.key === 'Escape' || e.key === 'Esc') dongHuongDanIphone(false);
+    });
+    return lop;
+  }
+
+  function moHuongDanIphone() {
+    var lop = taoHuongDanIphone();
+    if (!lop) return;
+    dangMoHuongDanIphone = true;
+    lop.hidden = false;
+    if (document.body) document.body.classList.add('huong-dan-iphone-dang-mo');
+    var nutDong = lop.querySelector('#huong-dan-iphone-dong');
+    if (nutDong && typeof nutDong.focus === 'function') {
+      try {
+        nutDong.focus();
+      } catch (e) {
+        /* bỏ qua */
+      }
+    }
+  }
+
+  function dongHuongDanIphone(daHieu) {
+    if (daHieu) danhDauDaHieuCaiIphone();
+    if (huongDanIphone) huongDanIphone.hidden = true;
+    dangMoHuongDanIphone = false;
+    if (document.body) document.body.classList.remove('huong-dan-iphone-dang-mo');
+    if (daHieu) {
+      capNhatNutCai();
+      return;
+    }
+    var nut = document.getElementById('nut-cai-dat');
+    if (nut && !nut.hidden && typeof nut.focus === 'function') {
+      try {
+        nut.focus();
+      } catch (e) {
+        /* bỏ qua */
+      }
+    }
+  }
+
   if (nutCaiDat) {
     nutCaiDat.addEventListener('click', async function () {
+      if (canHuongDanIphone()) {
+        moHuongDanIphone();
+        return;
+      }
       if (!suKienCai) {
         window.tsgtntBao(
           'Trình duyệt chưa cho cài lúc này. Trên iPhone: mở Safari → Chia sẻ → Thêm vào MH chính.',
@@ -358,6 +526,11 @@
       try {
         window.localStorage.removeItem(KHOA_HO_SO);
         window.localStorage.removeItem('tsgtnt.danh_muc');
+      } catch (e) {
+        /* bỏ qua */
+      }
+      try {
+        window.sessionStorage.removeItem(KHOA_DA_HIEU_IPHONE);
       } catch (e) {
         /* bỏ qua */
       }

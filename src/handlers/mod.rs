@@ -34,7 +34,7 @@ pub struct AppState {
     pub kho_phien: Arc<KhoPhien>,
 }
 
-pub const PHIEN_BAN: &str = "0.4.0";
+pub const PHIEN_BAN: &str = "0.3.2 Pro";
 
 #[derive(Clone, Debug)]
 pub struct NguoiDungView {

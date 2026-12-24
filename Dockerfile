@@ -1,5 +1,5 @@
 # ---------- Giai đoạn biên dịch ----------
-FROM rust:1.83-bookworm AS build
+FROM rust:1-bookworm AS build
 WORKDIR /src
 
 COPY . .

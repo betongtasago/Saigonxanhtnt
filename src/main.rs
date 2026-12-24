@@ -69,10 +69,21 @@ fn phan_hoi_tinh(du_lieu: Vec<u8>, loai: &'static str) -> Response {
     resp
 }
 
-/// Phục vụ tệp tĩnh dùng lại của bản JS: /css/*, /assets/*, /app/* (JS mới)
-/// và /vendor/* (thư viện nội bộ như html2canvas-pro).
+/// Phục vụ tệp tĩnh dùng lại của bản JS: /css/*, /assets/*, /app/* (JS mới),
+/// /vendor/* (thư viện nội bộ như html2canvas-pro) và hai tệp PWA ở gốc.
 async fn phuc_vu_tinh(uri: Uri) -> Response {
     let duong = uri.path();
+    if duong == "/manifest.webmanifest" || duong == "/sw.js" {
+        let ten_file = if duong == "/sw.js" {
+            "web/sw.js"
+        } else {
+            "web/manifest.webmanifest"
+        };
+        return match tokio::fs::read(ten_file).await {
+            Ok(du_lieu) => phan_hoi_tinh(du_lieu, loai_noi_dung(duong)),
+            Err(_) => (StatusCode::NOT_FOUND, "Không tìm thấy trang").into_response(),
+        };
+    }
     let (tien_to, thu_muc) = if duong.starts_with("/css/") {
         ("/css/", "css")
     } else if duong.starts_with("/assets/") {
@@ -123,6 +134,7 @@ async fn main() {
         .route("/", get(handlers::auth_pages::trang_dang_nhap))
         .route("/dang-nhap", post(handlers::auth_pages::xu_ly_dang_nhap))
         .route("/dang-xuat", post(handlers::auth_pages::dang_xuat))
+        .route("/api/mang", get(handlers::api_mang))
         .route("/don-hang", get(handlers::orders::trang_don_hang))
         .route("/don-hang/tao", post(handlers::orders::xu_ly_tao_don))
         .route("/don-hang/:id/sua", post(handlers::orders::xu_ly_sua_don))
@@ -134,6 +146,10 @@ async fn main() {
         .route(
             "/don-hang/:id/phieu",
             post(handlers::orders::xu_ly_tao_phieu),
+        )
+        .route(
+            "/don-hang/:id/phieu-ngoai-tuyen",
+            post(handlers::orders::xu_ly_tao_phieu_ngoai_tuyen),
         )
         .route("/phieu/:id/sua", post(handlers::orders::xu_ly_sua_phieu))
         .route("/phieu/:id/xoa", post(handlers::orders::xu_ly_xoa_phieu))

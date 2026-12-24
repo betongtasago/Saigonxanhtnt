@@ -38,6 +38,9 @@ pub const PHIEN_BAN: &str = "0.4.0";
 
 #[derive(Clone, Debug)]
 pub struct NguoiDungView {
+    pub user_id: String,
+    pub email: String,
+    pub vai_tro: String,
     pub ho_ten: String,
     pub ten_vai_tro: String,
 }
@@ -177,9 +180,20 @@ pub async fn xac_thuc(st: &St, headers: &HeaderMap, quay_lai: &str) -> Result<Ph
 
 pub fn nguoi_dung_view(phien: &Phien) -> NguoiDungView {
     NguoiDungView {
+        user_id: phien.user_id.clone(),
+        email: phien.email.clone(),
+        vai_tro: phien.vai_tro.clone(),
         ho_ten: phien.ho_ten.clone(),
         ten_vai_tro: crate::auth::ten_vai_tro(&phien.vai_tro).to_string(),
     }
+}
+
+/// Thăm dò máy chủ rất nhẹ cho thanh báo mạng (không cần đăng nhập).
+pub async fn api_mang() -> Response {
+    let mut resp = axum::Json(serde_json::json!({ "ok": true })).into_response();
+    resp.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    resp
 }
 
 /// Menu lọc theo quyền — giống js/thanh-tren.js (MENU + quyenCanCo).

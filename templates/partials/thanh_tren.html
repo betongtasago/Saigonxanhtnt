@@ -13,9 +13,24 @@
     <a href="{{ muc.href }}" data-trang="{{ muc.href }}"{% if muc.dang_o %} class="dang-o"{% endif %}>{{ muc.nhan }}</a>
     {% endfor %}
   </nav>
+  <button class="nut nut--vien nut--icon thanh-tren__cho-gui" type="button" id="nut-cho-gui" hidden
+          title="Phiếu chờ gửi" aria-label="Phiếu chờ gửi">
+    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-gui"></use></svg>
+    <span class="cham-cho-gui" id="cham-cho-gui" hidden></span>
+  </button>
+  <button class="nut nut--vien nut--icon thanh-tren__cai-dat" type="button" id="nut-cai-dat" hidden
+          title="Cài đặt ứng dụng" aria-label="Cài đặt ứng dụng">
+    <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-xuat"></use></svg>
+  </button>
   <form method="post" action="/dang-xuat" class="thanh-tren__dang-xuat">
     <button class="nut nut--vien nut--icon thanh-tren__thoat" type="submit" title="Đăng xuất" aria-label="Đăng xuất">
       <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dang-xuat"></use></svg>
     </button>
   </form>
+  <div id="tsgtnt-ho-so" hidden
+       data-user-id="{{ nguoi_dung.user_id }}"
+       data-email="{{ nguoi_dung.email }}"
+       data-ho-ten="{{ nguoi_dung.ho_ten }}"
+       data-vai-tro="{{ nguoi_dung.vai_tro }}"
+       data-ten-vai-tro="{{ nguoi_dung.ten_vai_tro }}"></div>
 </header>

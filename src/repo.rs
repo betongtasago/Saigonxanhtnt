@@ -507,6 +507,10 @@ pub struct Phieu {
     #[serde(default)]
     pub chu_ky_luc: Option<String>,
     #[serde(default)]
+    pub thiet_bi: String,
+    #[serde(default)]
+    pub so_thu_tu: Option<i64>,
+    #[serde(default)]
     pub trang_thai: Option<String>,
     #[serde(default)]
     pub ly_do_huy: Option<String>,

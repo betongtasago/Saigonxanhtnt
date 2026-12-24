@@ -7,7 +7,8 @@
 use askama::Template;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::HeaderMap;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -57,6 +58,7 @@ pub struct DonHangTemplate {
     pub trang_thai_loc: String,
     pub cap_hang: Option<CapHangView>,
     pub json_danh_muc: String,
+    pub ma_may: String,
 }
 
 pub struct DonFormView {
@@ -691,6 +693,7 @@ pub async fn trang_don_hang(
         trang_thai_loc: String::new(),
         cap_hang: None,
         json_danh_muc: "{}".to_string(),
+        ma_may: ma_may_cua(&headers, &st.cfg),
     };
 
     if !quyen.xem_don_hang {
@@ -2174,6 +2177,260 @@ pub async fn xu_ly_xoa_phieu(
 #[allow(dead_code)]
 fn _giu_import_ma_mac(p: &Phieu) -> String {
     ma_mac_hien_thi(&p.ma_mac, &p.do_sut, &p.cap_ben, &p.phu_gia)
+}
+
+// =====================================================================
+// POST /don-hang/:id/phieu-ngoai-tuyen — nhận phiếu lập lúc mất mạng
+// (hàng đợi trên máy gửi lên). Dữ liệu do máy chủ tự dựng lại theo đơn
+// và danh mục hiện tại; id phiếu do máy khách sinh để gửi lại không trùng.
+// =====================================================================
+
+#[derive(Deserialize, Debug, Default)]
+pub struct YeuCauPhieuNgoaiTuyen {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub so_phieu: String,
+    #[serde(default)]
+    pub thiet_bi: String,
+    #[serde(default)]
+    pub so_thu_tu: i64,
+    #[serde(default)]
+    pub luong_xuat: String,
+    #[serde(default)]
+    pub tai_xe_id: String,
+    #[serde(default)]
+    pub xe_id: String,
+    #[serde(default)]
+    pub niem_chi: String,
+    #[serde(default)]
+    pub so_km: String,
+    #[serde(default)]
+    pub bttd: String,
+    #[serde(default)]
+    pub gio_khoi_hanh: String,
+    #[serde(default)]
+    pub ghi_chu: String,
+    #[serde(default)]
+    pub chu_ky: String,
+}
+
+fn id_hop_le(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+fn ma_may_hop_le(s: &str) -> bool {
+    s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase()
+}
+
+pub async fn xu_ly_tao_phieu_ngoai_tuyen(
+    State(st): State<St>,
+    headers: HeaderMap,
+    Path(don_id): Path<String>,
+    Json(yc): Json<YeuCauPhieuNgoaiTuyen>,
+) -> Response {
+    let phien = match xac_thuc(&st, &headers, "/don-hang").await {
+        Ok(p) => p,
+        Err(_) => {
+            return Json(json!({
+                "ok": false,
+                "ma": "PHIEN",
+                "loi": "Phiên đăng nhập đã hết hạn."
+            }))
+            .into_response();
+        }
+    };
+    let quyen = quyen_cua(&phien.vai_tro);
+    if !quyen.tao_phieu {
+        return Json(json!({
+            "ok": false,
+            "ma": "QUYEN",
+            "loi": "Bạn không có quyền lập phiếu. Chỉ quản trị viên và điều độ được cấp hàng."
+        }))
+        .into_response();
+    }
+
+    let mut id = yc.id.trim().to_string();
+    if id.is_empty() {
+        id = uuid::Uuid::new_v4().to_string();
+    }
+    if !id_hop_le(&id) {
+        return Json(json!({
+            "ok": false,
+            "ma": "DU_LIEU",
+            "loi": "Mã phiếu không hợp lệ."
+        }))
+        .into_response();
+    }
+
+    // Đã gửi thành công trước đó (gửi lại sau khi mất mạng): coi là xong.
+    if let Ok(Some(cu)) = repo::doc_phieu(&st.sb, &phien.access_token, &id).await {
+        return Json(json!({
+            "ok": true,
+            "id": cu.id,
+            "so_phieu": cu.so_phieu,
+            "thiet_bi": cu.thiet_bi,
+            "so_thu_tu": cu.so_thu_tu.unwrap_or(0),
+            "da_co": true
+        }))
+        .into_response();
+    }
+
+    let don = match repo::doc_don_hang(&st.sb, &phien.access_token, &don_id).await {
+        Ok(Some(d)) => d,
+        Ok(None) => {
+            return Json(json!({
+                "ok": false,
+                "ma": "DON",
+                "loi": "Không tìm thấy đơn hàng."
+            }))
+            .into_response();
+        }
+        Err(e) => {
+            return Json(json!({
+                "ok": false,
+                "ma": e.code.clone(),
+                "loi": e.hien_thi()
+            }))
+            .into_response();
+        }
+    };
+    if don.trang_thai.as_deref() == Some("huy") {
+        return Json(json!({
+            "ok": false,
+            "ma": "DON",
+            "loi": "Đơn này đã hủy, không cấp hàng được."
+        }))
+        .into_response();
+    }
+
+    let dm = match tai_danh_muc(&st, &phien).await {
+        Ok(d) => d,
+        Err(e) => {
+            return Json(json!({
+                "ok": false,
+                "ma": "MANG",
+                "loi": format!("Không tải được danh mục: {}", e.hien_thi())
+            }))
+            .into_response();
+        }
+    };
+
+    let ct_id = dam_bao_cong_trinh(
+        &st,
+        &phien,
+        &dm,
+        &don.cong_trinh_ten,
+        don.khach_hang_id.as_deref(),
+        &don.dia_diem,
+    )
+    .await;
+
+    let form = FormPhieu {
+        quay_ve_loai: String::new(),
+        quay_ve_ngay: String::new(),
+        quay_ve_q: String::new(),
+        quay_ve_don: String::new(),
+        luong_xuat: yc.luong_xuat.clone(),
+        tai_xe_id: yc.tai_xe_id.clone(),
+        xe_id: yc.xe_id.clone(),
+        niem_chi: yc.niem_chi.clone(),
+        so_km: yc.so_km.clone(),
+        bttd: yc.bttd.clone(),
+        gio_khoi_hanh: yc.gio_khoi_hanh.clone(),
+        ghi_chu: yc.ghi_chu.clone(),
+        chu_ky: yc.chu_ky.clone(),
+    };
+    let du_lieu = match than_phieu_moi(&don, &dm, &form, ct_id, &st.cfg.ky_hieu_phieu) {
+        Ok(v) => v,
+        Err(loi) => {
+            return Json(json!({
+                "ok": false,
+                "ma": "DU_LIEU",
+                "loi": loi
+            }))
+            .into_response();
+        }
+    };
+
+    let ma_may = if ma_may_hop_le(yc.thiet_bi.trim()) {
+        yc.thiet_bi.trim().to_string()
+    } else {
+        ma_may_cua(&headers, &st.cfg)
+    };
+    let mut so_thu_tu = if yc.so_thu_tu > 0 {
+        yc.so_thu_tu
+    } else {
+        // Suy từ so_phieu máy khách gửi (nếu có), không thì 1.
+        yc.so_phieu
+            .trim()
+            .strip_prefix(ma_may.as_str())
+            .and_then(|s| s.parse::<i64>().ok())
+            .filter(|n| *n > 0)
+            .unwrap_or(1)
+    };
+
+    for _ in 0..20 {
+        let so_phieu = format!("{}{:04}", ma_may, so_thu_tu.max(0));
+        let mut body = du_lieu.clone();
+        if let Value::Object(ref mut m) = body {
+            m.insert("id".to_string(), json!(id));
+            m.insert("so_phieu".to_string(), json!(so_phieu));
+            m.insert("thiet_bi".to_string(), json!(ma_may));
+            m.insert("so_thu_tu".to_string(), json!(so_thu_tu));
+        }
+        match repo::tao_phieu(&st.sb, &phien.access_token, &body).await {
+            Ok(p) => {
+                return Json(json!({
+                    "ok": true,
+                    "id": p.id,
+                    "so_phieu": p.so_phieu,
+                    "thiet_bi": ma_may,
+                    "so_thu_tu": so_thu_tu
+                }))
+                .into_response();
+            }
+            Err(e) if e.code == "23505" => {
+                if let Ok(Some(cu)) = repo::doc_phieu(&st.sb, &phien.access_token, &id).await {
+                    return Json(json!({
+                        "ok": true,
+                        "id": cu.id,
+                        "so_phieu": cu.so_phieu,
+                        "thiet_bi": cu.thiet_bi,
+                        "so_thu_tu": cu.so_thu_tu.unwrap_or(so_thu_tu),
+                        "da_co": true
+                    }))
+                    .into_response();
+                }
+                // Trùng số phiếu (máy khác đã dùng): nhảy sang số server cho.
+                let tiep = repo::so_thu_tu_tiep_theo(&st.sb, &phien.access_token, &ma_may)
+                    .await
+                    .ok()
+                    .map(|n| n.max(1))
+                    .unwrap_or(so_thu_tu + 1);
+                so_thu_tu = if tiep > so_thu_tu { tiep } else { so_thu_tu + 1 };
+                continue;
+            }
+            Err(e) => {
+                return Json(json!({
+                    "ok": false,
+                    "ma": e.code.clone(),
+                    "loi": e.hien_thi()
+                }))
+                .into_response();
+            }
+        }
+    }
+
+    Json(json!({
+        "ok": false,
+        "ma": "SO_PHIEU",
+        "loi": "Không cấp được số phiếu còn trống. Thử lại sau."
+    }))
+    .into_response()
 }
 
 #[cfg(test)]

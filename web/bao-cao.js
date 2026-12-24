@@ -23,6 +23,17 @@
   var choTai = null; // tham số của lần tải đang chờ (nếu có)
   var demNhap = null;
   var ctyDangMo = '';
+  try {
+    ctyDangMo = new URLSearchParams(window.location.search).get('cty') || '';
+  } catch (e) { /* bỏ qua */ }
+
+  // Tự đóng thông báo sau một lúc
+  document.querySelectorAll('.khung-thong-bao .thong-bao').forEach(function (hop) {
+    setTimeout(function () {
+      hop.classList.add('thong-bao--an');
+      setTimeout(function () { hop.remove(); }, 300);
+    }, 6000);
+  });
 
   function homNay() {
     return khu.dataset.homNay || '';
@@ -77,9 +88,15 @@
     fetch(url, { headers: { 'Accept': 'text/html' }, credentials: 'same-origin' })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
+        // Hết phiên đăng nhập: máy chủ chuyển về trang đăng nhập — đi theo luôn.
+        if (r.redirected && r.url.indexOf('/bao-cao/noi-dung') === -1) {
+          window.location.href = r.url;
+          return '';
+        }
         return r.text();
       })
       .then(function (html) {
+        if (!html) return;
         khu.innerHTML = html;
         capNhatNutXuat();
         capNhatDiaChi(ngay, q, cty);

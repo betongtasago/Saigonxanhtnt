@@ -613,6 +613,6 @@ mod tests {
         .expect("tạo được file xlsx");
         // File .xlsx là gói zip — hai byte đầu là "PK"
         assert!(bytes.len() > 1000);
-        assert_eq!(&bytes[..2], b"PK");
+        assert_eq!(&bytes[..2], &b"PK"[..]);
     }
 }

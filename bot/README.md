@@ -50,6 +50,7 @@ Trang `/bot` cũng có form chọn nhóm + ngày + từ khoá để lập báo c
 | `GEMINI_API_KEY` | (trống) | Khoá Gemini API để đọc ảnh. Tạo miễn phí tại https://aistudio.google.com/apikey |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Tên mô hình Gemini. Nếu mô hình bị Google gỡ (HTTP 404), bot tự lấy danh sách mô hình hiện có và chuyển sang bản flash phù hợp. |
 | `BOT_PASSWORD` | (trống) | Mật khẩu bảo vệ trang `/bot` và API điều khiển. Đặt càng tốt (trong FreeMilk nhập qua mục khoá `BOT_PASSWORD`). Trống = ai có link cũng điều khiển được. |
+| `BOT_PASSWORD_2` | (trống) | Mật khẩu mới thay thế khi cần đổi mật khẩu: nếu có giá trị thì `BOT_PASSWORD_2` được dùng thay cho `BOT_PASSWORD`. |
 | `BOT_MAX_IMAGES` | `30` | Số ảnh tối đa đọc trong một báo cáo (1–100) |
 | `BOT_AI_RPM` | `0` | Giới hạn lượt gọi Gemini mỗi phút (0 = không giới hạn). Gói miễn phí nên đặt 8–10 để tránh lỗi 429. |
 | `BOT_DATA_DIR` | `bot/data` | Nơi lưu `zalo-session.json` (cookies đăng nhập). Trên Docker nên gắn volume vào `/app/bot/data`. |

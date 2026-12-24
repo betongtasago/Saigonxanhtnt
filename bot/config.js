@@ -24,7 +24,8 @@ export const CAU_HINH = {
   geminiKey: String(process.env.GEMINI_API_KEY || '').trim(),
   geminiModel: String(process.env.GEMINI_MODEL || MODEL_MAC_DINH).trim() || MODEL_MAC_DINH,
   // Tự đặt để bảo vệ trang /bot và các API điều khiển. Để trống = không bắt mật khẩu.
-  botPassword: String(process.env.BOT_PASSWORD || '').trim(),
+  // BOT_PASSWORD_2 (nếu đã nhập) được ưu tiên để đổi mật khẩu mà không cần sửa khoá cũ.
+  botPassword: String(process.env.BOT_PASSWORD_2 || process.env.BOT_PASSWORD || '').trim(),
   // Số ảnh tối đa đọc trong một báo cáo (1–100, mặc định 30).
   maxImages: Math.min(100, Math.max(1, soNguyenDuong(process.env.BOT_MAX_IMAGES, 30))),
   // Giới hạn số lượt gọi Gemini mỗi phút (0 = không giới hạn). Gói miễn phí nên đặt 8–10.

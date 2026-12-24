@@ -445,7 +445,6 @@ pub fn tao_excel_cham_cong(
         ws.merge_range(row, 6, row, 11, "(Ký, ghi rõ họ tên)", &dd.ky_nho)?;
 
         ws.set_landscape();
-        let _ = ws.fit_to_pages(1, 0);
         let _ = ws.set_freeze_panes(5, 2);
     }
 

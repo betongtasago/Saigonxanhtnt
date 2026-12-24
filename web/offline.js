@@ -15,6 +15,7 @@
   var KHOA_BO_DEM = 'tsgtnt.bo_dem';
   var KHOA_HANG_DOI = 'tsgtnt.hang_doi';
   var KHOA_DANH_MUC = 'tsgtnt.danh_muc';
+  var KHOA_NHAP_PHIEU = 'tsgtnt.nhap_phieu.';
   var KHOA_KHOA_DONG_BO = 'tsgtnt.khoa_dong_bo';
   var TEN_KHOA_TRINH_DUYET = 'tsgtnt.dong_bo_phieu';
   var COOKIE_MA_MAY = 'tsgtnt_ma_may';
@@ -910,6 +911,137 @@
   }
 
   // ===================================================================
+  // PHẦN 5B — NHÁP PHIẾU ĐANG NHẬP (lưu theo từng đơn)
+  // ===================================================================
+
+  var TRUONG_NHAP = [
+    { khoa: 'luong_xuat', id: 'ch-luong-xuat' },
+    { khoa: 'tai_xe_id', id: 'ch-tai-xe' },
+    { khoa: 'xe_id', id: 'ch-so-xe' },
+    { khoa: 'niem_chi', id: 'ch-niem-chi' },
+    { khoa: 'so_km', id: 'ch-so-km' },
+    { khoa: 'bttd', id: 'ch-bttd' },
+    { khoa: 'gio_khoi_hanh', id: 'ch-gio-khoi-hanh' },
+    { khoa: 'ghi_chu', id: 'ch-ghi-chu' }
+  ];
+  var nhapPhieu = null;
+
+  function khoaNhapPhieu(donId) {
+    return KHOA_NHAP_PHIEU + donId;
+  }
+
+  function docNhapPhieu(donId) {
+    return docJson(khoaNhapPhieu(donId), null);
+  }
+
+  function ghiNhapPhieu(donId, duLieu) {
+    return ghiJson(khoaNhapPhieu(donId), duLieu);
+  }
+
+  function xoaNhapPhieu(donId) {
+    try {
+      window.localStorage.removeItem(khoaNhapPhieu(donId));
+    } catch (e) {
+      /* bỏ qua */
+    }
+  }
+
+  function docGiaTriNhap() {
+    var giaTri = {};
+    for (var i = 0; i < TRUONG_NHAP.length; i++) {
+      var o = document.getElementById(TRUONG_NHAP[i].id);
+      giaTri[TRUONG_NHAP[i].khoa] = o ? String(o.value || '') : '';
+    }
+    return giaTri;
+  }
+
+  function datGiaTriNhap(duLieu) {
+    if (!duLieu || typeof duLieu !== 'object' || Array.isArray(duLieu)) return;
+    for (var i = 0; i < TRUONG_NHAP.length; i++) {
+      var truong = TRUONG_NHAP[i];
+      if (!Object.prototype.hasOwnProperty.call(duLieu, truong.khoa)) continue;
+      var o = document.getElementById(truong.id);
+      if (!o) continue;
+      var gt =
+        duLieu[truong.khoa] === null || duLieu[truong.khoa] === undefined
+          ? ''
+          : String(duLieu[truong.khoa]);
+      if (o.tagName === 'SELECT') {
+        if (gt === '') {
+          o.value = '';
+          continue;
+        }
+        var co = false;
+        for (var j = 0; j < o.options.length; j++) {
+          if (o.options[j].value === gt) {
+            co = true;
+            break;
+          }
+        }
+        if (co) o.value = gt;
+      } else {
+        o.value = gt;
+      }
+    }
+  }
+
+  function layFormNhap() {
+    var form = document.getElementById('form-cap-hang');
+    if (!form) return null;
+    var action = String(form.getAttribute('action') || '');
+    var m = action.match(/^\/don-hang\/([^/]+)\/phieu$/);
+    // Không áp dụng cho form sửa phiếu (/phieu/:id/sua).
+    if (!m) return null;
+    return { form: form, donId: m[1] };
+  }
+
+  function xuLyNhapThayDoi(e) {
+    if (!nhapPhieu) return;
+    var id = e && e.target && e.target.id ? String(e.target.id) : '';
+    var laTruong = false;
+    for (var i = 0; i < TRUONG_NHAP.length; i++) {
+      if (TRUONG_NHAP[i].id === id) {
+        laTruong = true;
+        break;
+      }
+    }
+    if (!laTruong) return;
+    ghiNhapPhieu(nhapPhieu.donId, docGiaTriNhap());
+  }
+
+  function xuLyXoaNhap() {
+    if (!nhapPhieu) return;
+    xoaNhapPhieu(nhapPhieu.donId);
+    datGiaTriNhap(nhapPhieu.banDau);
+    var oLuong = document.getElementById('ch-luong-xuat');
+    if (oLuong && typeof oLuong.focus === 'function') {
+      try {
+        oLuong.focus();
+      } catch (e) {
+        /* bỏ qua */
+      }
+    }
+  }
+
+  function khoiTaoNhapPhieu() {
+    var f = layFormNhap();
+    if (!f) return;
+    // Chụp giá trị ban đầu (trước khi khôi phục nháp) để nút "Xóa nháp"
+    // đưa form về đúng trạng thái lúc mới mở.
+    var banDau = docGiaTriNhap();
+    var daLuu = docNhapPhieu(f.donId);
+    if (daLuu && typeof daLuu === 'object' && !Array.isArray(daLuu)) {
+      // Chỉ khôi phục 8 ô của phiếu, không đụng tới chữ ký đã cài.
+      datGiaTriNhap(daLuu);
+    }
+    nhapPhieu = { form: f.form, donId: f.donId, banDau: banDau };
+    f.form.addEventListener('input', xuLyNhapThayDoi);
+    f.form.addEventListener('change', xuLyNhapThayDoi);
+    var nutXoa = document.getElementById('nut-xoa-nhap');
+    if (nutXoa) nutXoa.addEventListener('click', xuLyXoaNhap);
+  }
+
+  // ===================================================================
   // PHẦN 6 — LẬP PHIẾU (kể cả khi mất mạng)
   // ===================================================================
 
@@ -1119,12 +1251,14 @@
       var kq = await guiNgayMuc({ id: id, duLieu: duLieu, hienThi: hienThi });
 
       if (kq.ok) {
+        xoaNhapPhieu(donId);
         var soCuoi = String((kq.data && kq.data.so_phieu) || duLieu.so_phieu);
         chuyenVeDon(donId, 'Đã lưu phiếu ' + soCuoi + '.');
         return;
       }
 
       if (kq.choLai) {
+        xoaNhapPhieu(donId);
         lamMoiSauKhiLuu(cap.thietBi);
         if (kq.ma === 'PHIEN') {
           bao(
@@ -1169,6 +1303,7 @@
 
     var form = document.getElementById('form-cap-hang');
     if (form) form.addEventListener('submit', xuLyGuiPhieu);
+    khoiTaoNhapPhieu();
 
     ganNutChoGui();
     capNhatNutChoGui();

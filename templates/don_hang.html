@@ -338,6 +338,10 @@
              title="Đóng form" aria-label="Đóng form">
             <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-dong"></use></svg>
           </a>
+          {% if pf.la_sua %}{% else %}
+          <button class="nut nut--vien nut--lon" type="button" id="nut-xoa-nhap"
+                  title="Xóa nháp phiếu đang nhập" aria-label="Xóa nháp">Xóa nháp</button>
+          {% endif %}
           <button class="nut nut--chinh nut--icon nut--lon" type="submit" id="nut-luu-phieu"
                   title="Lưu phiếu" aria-label="Lưu phiếu">
             <svg class="bieu-tuong" aria-hidden="true"><use href="/assets/icons.svg#ico-luu"></use></svg>
